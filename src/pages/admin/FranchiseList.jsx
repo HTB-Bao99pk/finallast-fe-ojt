@@ -1,0 +1,381 @@
+import { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router';
+import { Plus, Search, Building2, Eye, Edit2, FileText, Settings, Globe, ChevronUp, ChevronDown, X, AlertTriangle, Power, Ban, CheckCircle, } from 'lucide-react';
+// ── Mock Data ─────────────────────────────────────────────────────────────────
+const MOCK = [
+    { franchiseId: 'fr-001', franchiseCode: 'CC-HN-001', franchiseName: 'Capital Coffee Hoàn Kiếm', region: 'North', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', createdAt: '2025-01-10', updatedAt: '2026-02-28' },
+    { franchiseId: 'fr-002', franchiseCode: 'CC-HN-002', franchiseName: 'Capital Coffee Đống Đa', region: 'North', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', createdAt: '2025-02-15', updatedAt: '2026-03-01' },
+    { franchiseId: 'fr-003', franchiseCode: 'CC-HCM-001', franchiseName: 'Capital Coffee District 1', region: 'South', timezone: 'Asia/Ho_Chi_Minh', status: 'PENDING', onboardingStatus: 'IN_PROGRESS', createdAt: '2026-01-20', updatedAt: '2026-03-05' },
+    { franchiseId: 'fr-004', franchiseCode: 'CC-HCM-002', franchiseName: 'Capital Coffee District 7', region: 'South', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', createdAt: '2025-05-10', updatedAt: '2026-02-20' },
+    { franchiseId: 'fr-005', franchiseCode: 'CC-DN-001', franchiseName: 'Capital Coffee Đà Nẵng', region: 'Central', timezone: 'Asia/Ho_Chi_Minh', status: 'SUSPENDED', onboardingStatus: 'COMPLETE', createdAt: '2024-11-01', updatedAt: '2026-01-15' },
+    { franchiseId: 'fr-006', franchiseCode: 'CC-CT-001', franchiseName: 'Capital Coffee Cần Thơ', region: 'South', timezone: 'Asia/Ho_Chi_Minh', status: 'INACTIVE', onboardingStatus: 'NOT_STARTED', createdAt: '2026-02-01', updatedAt: '2026-02-01' },
+    { franchiseId: 'fr-007', franchiseCode: 'CC-HP-001', franchiseName: 'Capital Coffee Hải Phòng', region: 'North', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', createdAt: '2025-03-22', updatedAt: '2026-03-07' },
+    { franchiseId: 'fr-008', franchiseCode: 'CC-BD-001', franchiseName: 'Capital Coffee Bình Dương', region: 'South', timezone: 'Asia/Ho_Chi_Minh', status: 'PENDING', onboardingStatus: 'IN_PROGRESS', createdAt: '2026-02-10', updatedAt: '2026-03-09' },
+    { franchiseId: 'fr-009', franchiseCode: 'CC-HUE-001', franchiseName: 'Capital Coffee Huế', region: 'Central', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', createdAt: '2025-07-01', updatedAt: '2026-02-10' },
+    { franchiseId: 'fr-010', franchiseCode: 'CC-QNH-001', franchiseName: 'Capital Coffee Quy Nhơn', region: 'Central', timezone: 'Asia/Ho_Chi_Minh', status: 'INACTIVE', onboardingStatus: 'NOT_STARTED', createdAt: '2026-03-01', updatedAt: '2026-03-01' },
+];
+const STATUS_CFG = {
+    ACTIVE: { label: 'Active', cls: 'bg-green-100 text-green-700' },
+    SUSPENDED: { label: 'Suspended', cls: 'bg-red-100 text-red-700' },
+    PENDING: { label: 'Pending', cls: 'bg-yellow-100 text-yellow-700' },
+    INACTIVE: { label: 'Inactive', cls: 'bg-gray-100 text-gray-600' },
+};
+const OB_CFG = {
+    COMPLETE: { label: 'Complete', cls: 'bg-blue-100 text-blue-700' },
+    IN_PROGRESS: { label: 'In Progress', cls: 'bg-amber-100 text-amber-700' },
+    NOT_STARTED: { label: 'Not Started', cls: 'bg-gray-100 text-gray-500' },
+};
+const TIMEZONES = ['Asia/Ho_Chi_Minh', 'Asia/Bangkok', 'Asia/Singapore', 'Asia/Tokyo', 'Europe/London', 'America/New_York'];
+const REGIONS = ['North', 'Central', 'South'];
+// ── Pre-activation checklist ───────────────────────────────────────────────────
+const ACTIVATE_CHECKLIST = [
+    { key: 'contract', label: 'Active contract exists', ok: (id) => id === 'fr-001' || id === 'fr-002' || id === 'fr-004' || id === 'fr-007' || id === 'fr-009' },
+    { key: 'hours', label: 'Opening hours configured', ok: (id) => id !== 'fr-006' && id !== 'fr-010' },
+    { key: 'menu', label: 'Menu profile assigned', ok: (id) => id !== 'fr-006' && id !== 'fr-010' && id !== 'fr-008' },
+    { key: 'warehouse', label: 'Warehouse mapping configured', ok: (id) => id !== 'fr-006' && id !== 'fr-010' },
+];
+// ── Helpers ────────────────────────────────────────────────────────────────────
+function SortIcon({ col, sortKey, sortDir }) {
+    if (col !== sortKey)
+        return <span className="w-3 h-3 ml-1 opacity-30"><ChevronUp className="w-3 h-3"/></span>;
+    return sortDir === 'asc' ? <ChevronUp className="w-3 h-3 ml-1 text-amber-600"/> : <ChevronDown className="w-3 h-3 ml-1 text-amber-600"/>;
+}
+// ── Create Franchise Modal ─────────────────────────────────────────────────────
+function CreateFranchiseModal({ onClose }) {
+    const [form, setForm] = useState({ name: '', code: '', address: '', region: 'North', timezone: 'Asia/Ho_Chi_Minh', ownerId: '' });
+    const [submitted, setSubmitted] = useState(false);
+    const [success, setSuccess] = useState(false);
+    const errors = {
+        name: submitted && !form.name ? 'Franchise name is required' : '',
+        code: submitted && !form.code ? 'Franchise code is required' : submitted && MOCK.some(f => f.franchiseCode === form.code) ? 'Code already exists' : '',
+        address: submitted && !form.address ? 'Address is required' : '',
+    };
+    const handleSubmit = () => {
+        setSubmitted(true);
+        if (!form.name || !form.code || !form.address)
+            return;
+        setSuccess(true);
+    };
+    if (success)
+        return (<div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-8 text-center">
+        <CheckCircle className="w-14 h-14 text-green-500 mx-auto mb-4"/>
+        <h3 className="text-xl font-bold text-gray-900 mb-2">Franchise Created</h3>
+        <p className="text-gray-600 mb-6">
+          <span className="font-medium">{form.name}</span> has been created with code <span className="font-medium">{form.code}</span>.
+        </p>
+        <button onClick={onClose} className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-medium transition-colors">Done</button>
+      </div>
+    </div>);
+    return (<div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        {/* Modal Header */}
+        <div className="flex items-center justify-between p-6 border-b border-gray-200">
+          <h2 className="text-xl font-bold text-gray-900">Create Franchise</h2>
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-lg transition-colors"><X className="w-5 h-5 text-gray-500"/></button>
+        </div>
+
+        {/* Form */}
+        <div className="p-6 space-y-4">
+          {/* Franchise Name */}
+          <div>
+            <label htmlFor="cf-name" className="block text-sm font-medium text-gray-700 mb-1">Franchise Name <span className="text-red-500">*</span></label>
+            <input id="cf-name" type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Capital Coffee Hà Nội" className={`w-full px-4 py-2.5 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 ${errors.name ? 'border-red-400 bg-red-50' : 'border-gray-200'}`}/>
+            {errors.name && <p className="text-xs text-red-600 mt-1">{errors.name}</p>}
+          </div>
+
+          {/* Franchise Code */}
+          <div>
+            <label htmlFor="cf-code" className="block text-sm font-medium text-gray-700 mb-1">Franchise Code <span className="text-red-500">*</span></label>
+            <input id="cf-code" type="text" value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))} placeholder="e.g. CC-HN-003" className={`w-full px-4 py-2.5 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 ${errors.code ? 'border-red-400 bg-red-50' : 'border-gray-200'}`}/>
+            {errors.code && <p className="text-xs text-red-600 mt-1">{errors.code}</p>}
+          </div>
+
+          {/* Address */}
+          <div>
+            <label htmlFor="cf-address" className="block text-sm font-medium text-gray-700 mb-1">Address <span className="text-red-500">*</span></label>
+            <input id="cf-address" type="text" value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} placeholder="Full address" className={`w-full px-4 py-2.5 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 ${errors.address ? 'border-red-400 bg-red-50' : 'border-gray-200'}`}/>
+            {errors.address && <p className="text-xs text-red-600 mt-1">{errors.address}</p>}
+          </div>
+
+          {/* Region + Timezone */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="cf-region" className="block text-sm font-medium text-gray-700 mb-1">Region</label>
+              <select id="cf-region" value={form.region} onChange={e => setForm(f => ({ ...f, region: e.target.value }))} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                {REGIONS.map(r => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="cf-tz" className="block text-sm font-medium text-gray-700 mb-1">Timezone</label>
+              <select id="cf-tz" value={form.timezone} onChange={e => setForm(f => ({ ...f, timezone: e.target.value }))} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                {TIMEZONES.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+          </div>
+
+          {/* Owner ID (optional) */}
+          <div>
+            <label htmlFor="cf-owner" className="block text-sm font-medium text-gray-700 mb-1">Owner ID <span className="text-gray-400 font-normal">(optional)</span></label>
+            <input id="cf-owner" type="text" value={form.ownerId} onChange={e => setForm(f => ({ ...f, ownerId: e.target.value }))} placeholder="user-XXX" className="w-full px-4 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"/>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex gap-3 p-6 pt-0">
+          <button onClick={onClose} className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
+          <button onClick={handleSubmit} className="flex-1 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-medium transition-colors">Create Franchise</button>
+        </div>
+      </div>
+    </div>);
+}
+// ── Activate Dialog ────────────────────────────────────────────────────────────
+function ActivateDialog({ franchise, onClose }) {
+    const checks = ACTIVATE_CHECKLIST.map(c => ({ ...c, passed: c.ok(franchise.franchiseId) }));
+    const allPassed = checks.every(c => c.passed);
+    const [confirmed, setConfirmed] = useState(false);
+    if (confirmed)
+        return (<div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-8 text-center">
+        <CheckCircle className="w-14 h-14 text-green-500 mx-auto mb-4"/>
+        <h3 className="text-xl font-bold text-gray-900 mb-2">Franchise Activated</h3>
+        <p className="text-gray-600 mb-6"><span className="font-medium">{franchise.franchiseName}</span> is now active.</p>
+        <button onClick={onClose} className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-medium transition-colors">Done</button>
+      </div>
+    </div>);
+    return (<div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md">
+        <div className="flex items-center justify-between p-6 border-b border-gray-200">
+          <h2 className="text-xl font-bold text-gray-900">Activate Franchise</h2>
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5 text-gray-500"/></button>
+        </div>
+        <div className="p-6">
+          <p className="text-gray-600 mb-1 text-sm">Activating: <span className="font-semibold text-gray-900">{franchise.franchiseName}</span></p>
+          <p className="text-gray-500 text-xs mb-5">Current status: <span className="font-medium">{franchise.status}</span></p>
+
+          <h3 className="text-sm font-semibold text-gray-800 mb-3">Pre-activation Checklist</h3>
+          <div className="space-y-2.5">
+            {checks.map(c => (<div key={c.key} className="flex items-center gap-3">
+                {c.passed
+                ? <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0"/>
+                : <X className="w-5 h-5 text-red-500 flex-shrink-0"/>}
+                <span className={`text-sm ${c.passed ? 'text-gray-700' : 'text-red-600 font-medium'}`}>{c.label}</span>
+              </div>))}
+          </div>
+
+          {!allPassed && (<div className="mt-4 p-3 bg-red-50 rounded-lg flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5"/>
+              <p className="text-sm text-red-700">Please complete all checklist items before activating.</p>
+            </div>)}
+        </div>
+        <div className="flex gap-3 p-6 pt-0">
+          <button onClick={onClose} className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50">Cancel</button>
+          <button onClick={() => allPassed && setConfirmed(true)} disabled={!allPassed} className={`flex-1 py-2.5 rounded-lg text-sm font-medium transition-colors ${allPassed ? 'bg-green-600 hover:bg-green-700 text-white' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}>
+            Activate
+          </button>
+        </div>
+      </div>
+    </div>);
+}
+// ── Suspend Dialog ─────────────────────────────────────────────────────────────
+function SuspendDialog({ franchise, onClose }) {
+    const [reason, setReason] = useState('');
+    const [submitted, setSubmitted] = useState(false);
+    const [confirmed, setConfirmed] = useState(false);
+    const error = submitted && !reason ? 'Suspension reason is required' : '';
+    if (confirmed)
+        return (<div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-8 text-center">
+        <Ban className="w-14 h-14 text-red-400 mx-auto mb-4"/>
+        <h3 className="text-xl font-bold text-gray-900 mb-2">Franchise Suspended</h3>
+        <p className="text-gray-600 mb-6"><span className="font-medium">{franchise.franchiseName}</span> has been suspended.</p>
+        <button onClick={onClose} className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-medium">Done</button>
+      </div>
+    </div>);
+    return (<div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md">
+        <div className="flex items-center justify-between p-6 border-b border-gray-200">
+          <h2 className="text-xl font-bold text-gray-900">Suspend Franchise</h2>
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5 text-gray-500"/></button>
+        </div>
+        <div className="p-6">
+          <div className="p-3 bg-yellow-50 rounded-lg flex items-start gap-2 mb-5">
+            <AlertTriangle className="w-4 h-4 text-yellow-600 flex-shrink-0 mt-0.5"/>
+            <p className="text-sm text-yellow-800">Suspending this franchise will halt all operations. Please provide a reason.</p>
+          </div>
+          <p className="text-sm text-gray-600 mb-4">Franchise: <span className="font-semibold text-gray-900">{franchise.franchiseName}</span></p>
+          <label htmlFor="suspend-reason" className="block text-sm font-medium text-gray-700 mb-1">Suspension Reason <span className="text-red-500">*</span></label>
+          <textarea id="suspend-reason" rows={4} value={reason} onChange={e => setReason(e.target.value)} placeholder="Describe the reason for suspending this franchise..." className={`w-full px-4 py-3 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none ${error ? 'border-red-400 bg-red-50' : 'border-gray-200'}`}/>
+          {error && <p className="text-xs text-red-600 mt-1">{error}</p>}
+        </div>
+        <div className="flex gap-3 p-6 pt-0">
+          <button onClick={onClose} className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50">Cancel</button>
+          <button onClick={() => { setSubmitted(true); if (reason)
+        setConfirmed(true); }} className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition-colors">
+            Suspend
+          </button>
+        </div>
+      </div>
+    </div>);
+}
+// ── Main Component ─────────────────────────────────────────────────────────────
+export function FranchiseList() {
+    const navigate = useNavigate();
+    const [search, setSearch] = useState('');
+    const [statusFilter, setStatusFilter] = useState('ALL');
+    const [sortKey, setSortKey] = useState('updatedAt');
+    const [sortDir, setSortDir] = useState('desc');
+    const [page, setPage] = useState(1);
+    const PAGE_SIZE = 7;
+    const [showCreate, setShowCreate] = useState(false);
+    const [activateTarget, setActivateTarget] = useState(null);
+    const [suspendTarget, setSuspendTarget] = useState(null);
+    const handleSort = (key) => {
+        if (key === sortKey)
+            setSortDir(d => d === 'asc' ? 'desc' : 'asc');
+        else {
+            setSortKey(key);
+            setSortDir('asc');
+        }
+    };
+    const filtered = useMemo(() => {
+        let list = [...MOCK];
+        if (search)
+            list = list.filter(f => f.franchiseName.toLowerCase().includes(search.toLowerCase()) || f.franchiseCode.toLowerCase().includes(search.toLowerCase()));
+        if (statusFilter !== 'ALL')
+            list = list.filter(f => f.status === statusFilter);
+        list.sort((a, b) => {
+            const av = a[sortKey];
+            const bv = b[sortKey];
+            return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+        });
+        return list;
+    }, [search, statusFilter, sortKey, sortDir]);
+    const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+    const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const statusCounts = useMemo(() => ({
+        ALL: MOCK.length,
+        ACTIVE: MOCK.filter(f => f.status === 'ACTIVE').length,
+        PENDING: MOCK.filter(f => f.status === 'PENDING').length,
+        SUSPENDED: MOCK.filter(f => f.status === 'SUSPENDED').length,
+        INACTIVE: MOCK.filter(f => f.status === 'INACTIVE').length,
+    }), []);
+    return (<div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Franchise Management</h1>
+          <p className="text-gray-600 mt-1">Manage all franchise locations — S14 View All · S12 Create</p>
+        </div>
+        <button onClick={() => setShowCreate(true)} className="flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition-colors text-sm font-medium">
+          <Plus className="w-4 h-4"/> Create Franchise
+        </button>
+      </div>
+
+      {/* Status filter tabs */}
+      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 w-fit">
+        {['ALL', 'ACTIVE', 'PENDING', 'SUSPENDED', 'INACTIVE'].map(s => (<button key={s} onClick={() => { setStatusFilter(s); setPage(1); }} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${statusFilter === s ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
+            {s} <span className="ml-1 text-xs text-gray-400">({statusCounts[s]})</span>
+          </button>))}
+      </div>
+
+      {/* Search + table */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        {/* Search bar */}
+        <div className="p-4 border-b border-gray-100">
+          <div className="relative max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"/>
+            <input type="text" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search by name or code..." className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-200 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"/>
+          </div>
+        </div>
+
+        {/* Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 border-b border-gray-200">
+              <tr>
+                {([
+            { key: 'franchiseCode', label: 'Code' },
+            { key: 'franchiseName', label: 'Franchise Name' },
+            { key: 'region', label: 'Region' },
+            { key: 'status', label: 'Status' },
+            { key: 'updatedAt', label: 'Updated At' },
+        ]).map(col => (<th key={col.key} onClick={() => handleSort(col.key)} className="text-left py-3 px-4 text-gray-600 font-medium cursor-pointer hover:text-amber-700 select-none">
+                    <span className="flex items-center gap-1">{col.label}<SortIcon col={col.key} sortKey={sortKey} sortDir={sortDir}/></span>
+                  </th>))}
+                <th className="text-left py-3 px-4 text-gray-600 font-medium">Onboarding</th>
+                <th className="text-center py-3 px-4 text-gray-600 font-medium">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {paged.map(fr => {
+            const sc = STATUS_CFG[fr.status];
+            const oc = OB_CFG[fr.onboardingStatus];
+            return (<tr key={fr.franchiseId} className="border-b border-gray-100 hover:bg-amber-50 transition-colors">
+                    <td className="py-3 px-4">
+                      <span className="font-mono text-xs bg-gray-100 px-2 py-0.5 rounded">{fr.franchiseCode}</span>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-2">
+                        <Building2 className="w-4 h-4 text-amber-600 flex-shrink-0"/>
+                        <span className="font-medium text-gray-900">{fr.franchiseName}</span>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 text-gray-600">
+                      <span className="flex items-center gap-1"><Globe className="w-3.5 h-3.5"/>{fr.region}</span>
+                    </td>
+                    <td className="py-3 px-4">
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${sc.cls}`}>{sc.label}</span>
+                    </td>
+                    <td className="py-3 px-4 text-gray-500 text-xs">{fr.updatedAt}</td>
+                    <td className="py-3 px-4">
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${oc.cls}`}>{oc.label}</span>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="flex items-center justify-center gap-1">
+                        <button onClick={() => navigate(`/admin/franchise-detail?id=${fr.franchiseId}`)} title="View Detail" className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors">
+                          <Eye className="w-4 h-4 text-gray-500"/>
+                        </button>
+                        <button title="Edit" className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors">
+                          <Edit2 className="w-4 h-4 text-gray-500"/>
+                        </button>
+                        {fr.status !== 'ACTIVE' && (<button onClick={() => setActivateTarget(fr)} title="Activate" className="p-1.5 hover:bg-green-50 rounded-lg transition-colors">
+                            <Power className="w-4 h-4 text-green-600"/>
+                          </button>)}
+                        {fr.status === 'ACTIVE' && (<button onClick={() => setSuspendTarget(fr)} title="Suspend" className="p-1.5 hover:bg-red-50 rounded-lg transition-colors">
+                            <Ban className="w-4 h-4 text-red-500"/>
+                          </button>)}
+                        <button onClick={() => navigate(`/admin/franchise-detail?id=${fr.franchiseId}&tab=contracts`)} title="View Contracts" className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors">
+                          <FileText className="w-4 h-4 text-gray-500"/>
+                        </button>
+                        <button onClick={() => navigate(`/admin/franchise-detail?id=${fr.franchiseId}&tab=config`)} title="View Configuration" className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors">
+                          <Settings className="w-4 h-4 text-gray-500"/>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>);
+        })}
+              {paged.length === 0 && (<tr><td colSpan={7} className="py-12 text-center text-gray-500">
+                  <Building2 className="w-10 h-10 mx-auto mb-2 text-gray-300"/><p>No franchises found.</p>
+                </td></tr>)}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        {totalPages > 1 && (<div className="flex items-center justify-between px-4 py-3 border-t border-gray-100">
+            <p className="text-sm text-gray-500">Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length}</p>
+            <div className="flex gap-1">
+              <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg disabled:opacity-40 hover:bg-gray-50 transition-colors">Previous</button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(n => (<button key={n} onClick={() => setPage(n)} className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${page === n ? 'bg-amber-600 text-white' : 'border border-gray-200 hover:bg-gray-50'}`}>{n}</button>))}
+              <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg disabled:opacity-40 hover:bg-gray-50 transition-colors">Next</button>
+            </div>
+          </div>)}
+      </div>
+
+      {/* Modals */}
+      {showCreate && <CreateFranchiseModal onClose={() => setShowCreate(false)}/>}
+      {activateTarget && <ActivateDialog franchise={activateTarget} onClose={() => setActivateTarget(null)}/>}
+      {suspendTarget && <SuspendDialog franchise={suspendTarget} onClose={() => setSuspendTarget(null)}/>}
+    </div>);
+}
