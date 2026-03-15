@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router';
-import { User, Mail, Phone, MapPin, Building, Shield, Save, Edit, Camera, Award, TrendingUp, Star, Eye, EyeOff, UserRound, } from 'lucide-react';
+import { User, Mail, Phone, MapPin, Building, Shield, Save, Edit, Camera, Award, TrendingUp, Star, Eye, EyeOff, UserRound, Loader } from 'lucide-react';
+import { fetchUserProfile, updateUserProfile } from '../features/auth/api/mockAuthApi';
 function useRole() {
     const { pathname } = useLocation();
     if (pathname.startsWith('/admin'))
@@ -11,34 +12,98 @@ function useRole() {
 }
 function AdminProfile() {
     const [isEditing, setIsEditing] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
     const [formData, setFormData] = useState({
-        name: 'John Anderson',
-        email: 'john.anderson@capitalcoffee.com',
-        phone: '+1 (555) 123-4567',
-        role: 'Admin',
-        department: 'Operations',
-        location: 'New York, NY',
-        franchiseId: 'HQ-001',
-        permissions: ['Full System Access', 'User Management', 'Financial Reports', 'Compliance Management'],
+        name: '',
+        email: '',
+        phone: '',
+        role: '',
+        department: '',
+        location: '',
+        franchiseId: '',
+        permissions: [],
     });
-    const handleSave = () => setIsEditing(false);
+
+    useEffect(() => {
+        const loadUserProfile = async () => {
+            try {
+                setLoading(true);
+                const response = await fetchUserProfile('admin');
+                if (response.success) {
+                    setFormData(response.data);
+                } else {
+                    setError('Failed to load profile');
+                }
+            } catch (err) {
+                setError(err.message || 'Error loading profile');
+                console.error('Profile load error:', err);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        loadUserProfile();
+    }, []);
+
+    const handleSave = async () => {
+        try {
+            setLoading(true);
+            const response = await updateUserProfile('admin', formData);
+            if (response.success) {
+                setIsEditing(false);
+            } else {
+                setError('Failed to save profile');
+            }
+        } catch (err) {
+            setError(err.message || 'Error saving profile');
+        } finally {
+            setLoading(false);
+        }
+    };
     return (<div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">User Profile</h1>
           <p className="text-gray-600 mt-1">Manage your account information and preferences</p>
         </div>
-        <button onClick={() => (isEditing ? handleSave() : setIsEditing(true))} className="flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition-colors">
-          {isEditing ? <><Save className="w-4 h-4"/>Save Changes</> : <><Edit className="w-4 h-4"/>Edit Profile</>}
+        <button onClick={() => (isEditing ? handleSave() : setIsEditing(true))} disabled={loading} className="flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+          {loading ? (
+            <>
+              <Loader className="w-4 h-4 animate-spin" />
+              {isEditing ? 'Saving...' : 'Loading...'}
+            </>
+          ) : isEditing ? (
+            <>
+              <Save className="w-4 h-4" />
+              Save Changes
+            </>
+          ) : (
+            <>
+              <Edit className="w-4 h-4" />
+              Edit Profile
+            </>
+          )}
         </button>
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-6">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <div className="flex flex-col items-center">
-            <div className="relative">
-              <div className="w-32 h-32 bg-amber-600 rounded-full flex items-center justify-center">
-                <span className="text-4xl font-bold text-white">JA</span>
+      {error && (
+        <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+          {error}
+        </div>
+      )}
+
+      {loading && !formData.name ? (
+        <div className="flex items-center justify-center h-64">
+          <Loader className="w-8 h-8 animate-spin text-amber-600" />
+        </div>
+      ) : (
+        <div className="grid lg:grid-cols-3 gap-6">
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <div className="flex flex-col items-center">
+              <div className="relative">
+                <div className="w-32 h-32 bg-amber-600 rounded-full flex items-center justify-center">
+                  <span className="text-4xl font-bold text-white">JA</span>
               </div>
               {isEditing && (<button className="absolute bottom-0 right-0 bg-white rounded-full p-2 shadow-lg border border-gray-200 hover:bg-gray-50">
                   <Camera className="w-4 h-4 text-gray-600"/>
@@ -125,23 +190,64 @@ function AdminProfile() {
           </div>
         </div>
       </div>
+      )}
     </div>);
 }
 function ManagerProfile() {
     const [isEditing, setIsEditing] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
     const [formData, setFormData] = useState({
-        name: 'Michael Chen',
-        email: 'michael.chen@capitalcoffee.com',
-        phone: '+1 (555) 301-4488',
-        role: 'Store Manager',
-        department: 'Store Operations',
-        location: 'Los Angeles, CA',
-        storeId: 'FR-008',
-        storeName: 'Riverside Brew #08',
-        hireDate: '2021-07-15',
-        permissions: ['Staff Scheduling', 'Inventory Management', 'Sales Reporting', 'Daily Operations'],
+        name: '',
+        email: '',
+        phone: '',
+        role: '',
+        department: '',
+        location: '',
+        storeId: '',
+        storeName: '',
+        hireDate: '',
+        permissions: [],
     });
+
+    useEffect(() => {
+        const loadUserProfile = async () => {
+            try {
+                setLoading(true);
+                const response = await fetchUserProfile('manager');
+                if (response.success) {
+                    setFormData(response.data);
+                } else {
+                    setError('Failed to load profile');
+                }
+            } catch (err) {
+                setError(err.message || 'Error loading profile');
+                console.error('Profile load error:', err);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        loadUserProfile();
+    }, []);
+
     const handleChange = (field, value) => setFormData((prev) => ({ ...prev, [field]: value }));
+
+    const handleSave = async () => {
+        try {
+            setLoading(true);
+            const response = await updateUserProfile('manager', formData);
+            if (response.success) {
+                setIsEditing(false);
+            } else {
+                setError('Failed to save profile');
+            }
+        } catch (err) {
+            setError(err.message || 'Error saving profile');
+        } finally {
+            setLoading(false);
+        }
+    };
     const achievements = [
         { title: 'Store of the Month', date: 'February 2026', icon: Award, color: 'text-amber-500' },
         { title: 'Top Revenue Q4 2025', date: 'December 2025', icon: TrendingUp, color: 'text-green-500' },
@@ -160,17 +266,43 @@ function ManagerProfile() {
           <h1 className="text-3xl font-bold text-gray-900">My Profile</h1>
           <p className="text-gray-600 mt-1">Manage your account information</p>
         </div>
-        <button onClick={() => (isEditing ? setIsEditing(false) : setIsEditing(true))} className="flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition-colors">
-          {isEditing ? <><Save className="w-4 h-4"/>Save Changes</> : <><Edit className="w-4 h-4"/>Edit Profile</>}
+        <button onClick={() => (isEditing ? handleSave() : setIsEditing(true))} disabled={loading} className="flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+          {loading ? (
+            <>
+              <Loader className="w-4 h-4 animate-spin" />
+              {isEditing ? 'Saving...' : 'Loading...'}
+            </>
+          ) : isEditing ? (
+            <>
+              <Save className="w-4 h-4" />
+              Save Changes
+            </>
+          ) : (
+            <>
+              <Edit className="w-4 h-4" />
+              Edit Profile
+            </>
+          )}
         </button>
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-6">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <div className="flex flex-col items-center">
-            <div className="relative">
-              <div className="w-32 h-32 bg-amber-600 rounded-full flex items-center justify-center">
-                <span className="text-4xl font-bold text-white">MC</span>
+      {error && (
+        <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+          {error}
+        </div>
+      )}
+
+      {loading && !formData.name ? (
+        <div className="flex items-center justify-center h-64">
+          <Loader className="w-8 h-8 animate-spin text-amber-600" />
+        </div>
+      ) : (
+        <div className="grid lg:grid-cols-3 gap-6">
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <div className="flex flex-col items-center">
+              <div className="relative">
+                <div className="w-32 h-32 bg-amber-600 rounded-full flex items-center justify-center">
+                  <span className="text-4xl font-bold text-white">MC</span>
               </div>
               {isEditing && (<button className="absolute bottom-0 right-0 bg-white rounded-full p-2 shadow-lg border border-gray-200 hover:bg-gray-50">
                   <Camera className="w-4 h-4 text-gray-600"/>
@@ -273,28 +405,75 @@ function ManagerProfile() {
           </div>
         </div>
       </div>
+      )}
     </div>);
 }
 function CustomerProfile() {
-    const defaultUser = {
-        name: 'John Doe',
-        email: 'john.doe@example.com',
-        phone: '0901 234 567',
-        dob: '1995-08-15',
-        address: '123 Lê Lợi, P. Bến Nghé, Quận 1, TP.HCM',
-        tier: 'Silver',
-        joinDate: 'Tháng 3, 2024',
-        totalOrders: 48,
-        totalSpend: '4,350,000đ',
-    };
-    const [user, setUser] = useState(defaultUser);
+    const [user, setUser] = useState({
+        name: '',
+        email: '',
+        phone: '',
+        dob: '',
+        address: '',
+        tier: '',
+        memberSince: '',
+        totalOrders: 0,
+        totalSpend: '',
+    });
     const [editing, setEditing] = useState(false);
     const [showPw, setShowPw] = useState(false);
     const [saved, setSaved] = useState(false);
-    const handleSave = () => {
-        setEditing(false);
-        setSaved(true);
-        setTimeout(() => setSaved(false), 2500);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+
+    useEffect(() => {
+        const loadUserProfile = async () => {
+            try {
+                setLoading(true);
+                const response = await fetchUserProfile('customer');
+                if (response.success) {
+                    const data = response.data;
+                    setUser({
+                        name: data.name || '',
+                        email: data.email || '',
+                        phone: data.phone || '',
+                        dob: data.dob || '',
+                        address: data.address || '',
+                        tier: data.tier || '',
+                        memberSince: data.memberSince || '',
+                        totalOrders: data.totalOrders || 0,
+                        totalSpend: data.totalSpend || '',
+                    });
+                } else {
+                    setError('Failed to load profile');
+                }
+            } catch (err) {
+                setError(err.message || 'Error loading profile');
+                console.error('Profile load error:', err);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        loadUserProfile();
+    }, []);
+
+    const handleSave = async () => {
+        try {
+            setLoading(true);
+            const response = await updateUserProfile('customer', user);
+            if (response.success) {
+                setEditing(false);
+                setSaved(true);
+                setTimeout(() => setSaved(false), 2500);
+            } else {
+                setError('Failed to save profile');
+            }
+        } catch (err) {
+            setError(err.message || 'Error saving profile');
+        } finally {
+            setLoading(false);
+        }
     };
     const fields = [
         { label: 'Họ và tên', key: 'name', icon: <UserRound className="w-4 h-4"/> },
@@ -312,7 +491,18 @@ function CustomerProfile() {
           Đã lưu thay đổi thành công!
         </div>)}
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      {error && (
+        <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm font-medium">
+          {error}
+        </div>
+      )}
+
+      {loading && !user.name ? (
+        <div className="flex items-center justify-center h-64">
+          <Loader className="w-8 h-8 animate-spin text-amber-600" />
+        </div>
+      ) : (
+        <div className="grid gap-6 xl:grid-cols-3">
         <div className="xl:col-span-1 space-y-4">
           <div className="bg-white rounded-xl border border-gray-200 p-6 flex flex-col items-center text-center">
             <div className="relative mb-4">
@@ -325,7 +515,7 @@ function CustomerProfile() {
             </div>
             <p className="text-lg font-bold text-gray-900">{user.name}</p>
             <p className="text-sm text-amber-600 font-medium">{user.tier} Member</p>
-            <p className="text-xs text-gray-400 mt-1">Thành viên từ {user.joinDate}</p>
+            <p className="text-xs text-gray-400 mt-1">Thành viên từ {user.memberSince}</p>
             <div className="mt-4 w-full grid grid-cols-2 gap-3">
               <div className="bg-gray-50 rounded-xl p-3 text-center">
                 <p className="text-xl font-bold text-gray-900">{user.totalOrders}</p>
@@ -343,8 +533,23 @@ function CustomerProfile() {
           <div className="bg-white rounded-xl border border-gray-200 p-6">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-base font-semibold text-gray-900">Thông tin cá nhân</h2>
-              <button onClick={() => (editing ? handleSave() : setEditing(true))} className="flex items-center gap-1.5 text-sm font-medium px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white transition-colors">
-                {editing ? <><Save className="w-4 h-4"/>Lưu</> : <><Edit className="w-4 h-4"/>Chỉnh sửa</>}
+              <button onClick={() => (editing ? handleSave() : setEditing(true))} disabled={loading} className="flex items-center gap-1.5 text-sm font-medium px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                {loading ? (
+                  <>
+                    <Loader className="w-4 h-4 animate-spin" />
+                    {editing ? 'Lưu...' : 'Loading...'}
+                  </>
+                ) : editing ? (
+                  <>
+                    <Save className="w-4 h-4" />
+                    Lưu
+                  </>
+                ) : (
+                  <>
+                    <Edit className="w-4 h-4" />
+                    Chỉnh sửa
+                  </>
+                )}
               </button>
             </div>
             <div className="grid sm:grid-cols-2 gap-4">
@@ -384,6 +589,7 @@ function CustomerProfile() {
           </div>
         </div>
       </div>
+      )}
     </div>);
 }
 export function Profile() {

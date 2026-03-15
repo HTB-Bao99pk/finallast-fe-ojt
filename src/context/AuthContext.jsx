@@ -1,40 +1,38 @@
 import { createContext, useContext, useState } from 'react';
+import { fetchUserProfile } from '../features/auth/api/mockAuthApi';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
+    const [loading, setLoading] = useState(false);
 
-    const login = (role) => {
-        // role comes from login selection: 'admin'|'franchise'|'supplier'|'customer'
-        const roleMap = {
-            admin: 'ADMIN',
-            franchise: 'MANAGER',
-            supplier: 'SUPPLIER',
-            customer: 'CUSTOMER',
-            staff: 'STAFF',
-        };
-        const normalizedRole = roleMap[role] ?? role.toUpperCase();
-
-        const userIdMap = {
-            ADMIN: 'ADMIN-001',
-            MANAGER: 'MANAGER-001',
-            SUPPLIER: 'SUPPLIER-001',
-            STAFF: 'STAFF-001',
-            CUSTOMER: 'CUST-001',
-        };
-        const usernameMap = {
-            ADMIN: 'admin_super',
-            MANAGER: 'manager_user',
-            SUPPLIER: 'supplier_test',
-            STAFF: 'staff_user',
-            CUSTOMER: 'customer_test',
-        };
-        setUser({
-            id: userIdMap[normalizedRole] || 'USER-000',
-            username: usernameMap[normalizedRole] || 'guest',
-            role: normalizedRole,
-        });
+    const login = async (email, password) => {
+        try {
+            setLoading(true);
+            // Check all roles to find matching email/password
+            const roles = ['admin', 'manager', 'supplier', 'customer', 'franchise'];
+            
+            for (const role of roles) {
+                const response = await fetchUserProfile(role);
+                if (response.success) {
+                    const userData = response.data;
+                    if (userData.email === email && userData.password === password) {
+                        setUser({
+                            ...userData,
+                            role: role,
+                        });
+                        return { success: true, role };
+                    }
+                }
+            }
+            
+            return { success: false, message: 'Invalid email or password' };
+        } catch (err) {
+            return { success: false, message: 'Login failed' };
+        } finally {
+            setLoading(false);
+        }
     };
 
     const logout = () => {
@@ -42,7 +40,7 @@ export function AuthProvider({ children }) {
     };
 
     return (
-        <AuthContext.Provider value={{ user, login, logout }}>
+        <AuthContext.Provider value={{ user, login, logout, loading }}>
             {children}
         </AuthContext.Provider>
     );

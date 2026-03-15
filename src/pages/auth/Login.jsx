@@ -1,26 +1,48 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { Coffee, Lock, Mail, Eye, EyeOff, Loader, AlertCircle } from 'lucide-react';
+import { RegisterModal } from '../../components/RegisterModal';
 import { useAuth } from '../../context/AuthContext';
-import { Coffee, Lock, Mail, Eye, EyeOff } from 'lucide-react';
+
 export function Login() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
-    const [selectedRole, setSelectedRole] = useState('admin');
+    const [isRegisterOpen, setIsRegisterOpen] = useState(false);
+    const [error, setError] = useState('');
     const navigate = useNavigate();
-    const { login } = useAuth();
+    const { login, loading } = useAuth();
+
     const roles = [
-        { id: 'admin', label: 'Admin', description: 'Full system access', redirect: '/admin' },
-        { id: 'franchise', label: 'Franchise Owner', description: 'Manage franchise operations', redirect: '/manager' },
-        { id: 'supplier', label: 'Supplier', description: 'Supply chain management', redirect: '/supplier' },
-        { id: 'customer', label: 'Customer', description: 'Loyalty and orders', redirect: '/customer' },
+        { id: 'customer', label: 'Customer', description: 'Loyalty and orders' },
+        { id: 'manager', label: 'Manager', description: 'Store operations' },
+        { id: 'supplier', label: 'Supplier', description: 'Supply chain management' },
+        { id: 'franchise', label: 'Franchise Owner', description: 'Manage franchise operations' },
     ];
-    const handleLogin = (e) => {
+
+    const handleLogin = async (e) => {
         e.preventDefault();
-        // Mock login - in production, this would validate credentials
-        login(selectedRole);
-        const target = roles.find((r) => r.id === selectedRole)?.redirect || '/';
-        navigate(target);
+        setError('');
+
+        if (!email || !password) {
+            setError('Please enter email and password');
+            return;
+        }
+
+        const result = await login(email, password);
+        if (result.success) {
+            // Redirect based on role
+            const roleRoutes = {
+                admin: '/admin',
+                manager: '/manager/profile',
+                supplier: '/supplier/products',
+                customer: '/customer/profile',
+                franchise: '/manager/profile', // or appropriate franchisee route
+            };
+            navigate(roleRoutes[result.role] || '/');
+        } else {
+            setError(result.message || 'Invalid email or password');
+        }
     };
     return (<div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-amber-50 flex items-center justify-center p-4">
       <div className="w-full max-w-6xl grid md:grid-cols-2 gap-8 items-center">
@@ -79,20 +101,13 @@ export function Login() {
           </div>
 
           <form onSubmit={handleLogin} className="space-y-6">
-            {/* Role Selection */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-3">
-                Select Your Role
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                {roles.map((role) => (<button key={role.id} type="button" onClick={() => setSelectedRole(role.id)} className={`p-4 border-2 rounded-lg text-left transition-all ${selectedRole === role.id
-                ? 'border-amber-600 bg-amber-50'
-                : 'border-gray-200 hover:border-gray-300'}`}>
-                    <p className="font-medium text-gray-900 text-sm">{role.label}</p>
-                    <p className="text-xs text-gray-500 mt-1">{role.description}</p>
-                  </button>))}
+            {/* Error Message */}
+            {error && (
+              <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
+                <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                <span className="text-sm">{error}</span>
               </div>
-            </div>
+            )}
 
             {/* Email */}
             <div>
@@ -101,7 +116,7 @@ export function Login() {
               </label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400"/>
-                <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="john@capitalcoffee.com" className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent" required/>
+                <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="sarah.johnson@email.com" className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent" required/>
               </div>
             </div>
 
@@ -125,24 +140,45 @@ export function Login() {
                 <input type="checkbox" className="w-4 h-4 text-amber-600 border-gray-300 rounded focus:ring-amber-500"/>
                 <span className="text-sm text-gray-600">Remember me</span>
               </label>
-              <a href="#" className="text-sm text-amber-600 hover:text-amber-700 font-medium">
+              <button 
+                type="button"
+                onClick={() => navigate('/forgot-password')}
+                className="text-sm text-amber-600 hover:text-amber-700 font-medium transition-colors"
+              >
                 Forgot password?
-              </a>
+              </button>
             </div>
 
             {/* Submit Button */}
-            <button type="submit" className="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3 rounded-lg transition-colors">
-              Sign In
+            <button type="submit" disabled={loading} className="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+              {loading ? (
+                <>
+                  <Loader className="w-4 h-4 animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                'Sign In'
+              )}
             </button>
 
-            {/* Demo Credentials */}
-            <div className="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
-              <p className="text-xs text-gray-600 mb-2 font-medium">Demo Credentials:</p>
-              <p className="text-xs text-gray-500">Email: demo@capitalcoffee.com</p>
-              <p className="text-xs text-gray-500">Password: demo123</p>
+            {/* Register Link */}
+            <div className="text-center mt-6">
+              <p className="text-sm text-gray-600">
+                Chưa có tài khoản?{' '}
+                <button
+                  type="button"
+                  onClick={() => setIsRegisterOpen(true)}
+                  className="text-amber-600 hover:text-amber-700 font-medium"
+                >
+                  Đăng kí ngay
+                </button>
+              </p>
             </div>
           </form>
         </div>
       </div>
+
+      {/* Register Modal */}
+      <RegisterModal open={isRegisterOpen} onOpenChange={setIsRegisterOpen} />
     </div>);
 }

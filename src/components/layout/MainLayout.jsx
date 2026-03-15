@@ -1,12 +1,21 @@
 import { useState } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router';
 import { Bell, Search, LogOut, Menu, X, Coffee, Settings, User, } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+
 // ── Component ─────────────────────────────────────────────────────────────────
-export function MainLayout({ navItems, portalLabel, user, searchPlaceholder = 'Search...', profilePath, settingsPath, }) {
+export function MainLayout({ navItems, portalLabel, searchPlaceholder = 'Search...', profilePath, settingsPath, }) {
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [userMenuOpen, setUserMenuOpen] = useState(false);
     const navigate = useNavigate();
     const location = useLocation();
+    const { user, logout } = useAuth();
+
+    if (!user) {
+        navigate('/login');
+        return null;
+    }
+
     const isActive = (path) => {
         // root-level portals need exact match, everything else prefix-match
         if (path === '/' || path === '/customer' || path === '/admin') {
@@ -14,7 +23,9 @@ export function MainLayout({ navItems, portalLabel, user, searchPlaceholder = 'S
         }
         return location.pathname.startsWith(path);
     };
+
     const handleLogout = () => {
+        logout();
         navigate('/login');
     };
     return (<div className="flex h-screen bg-gray-50">
