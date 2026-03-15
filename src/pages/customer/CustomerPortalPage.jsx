@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams } from "react-router";
-import { Home, User, Activity, MapPin, LogHistory, Settings, Edit2 } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
+import { Home, User, Activity, MapPin, History, Settings, Edit2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Badge } from "../../components/ui/badge";
@@ -21,7 +22,7 @@ const menuItems = [
   { id: "profile", label: "Profile", icon: User, apiRef: "CUS-01, CUS-04" },
   { id: "activity", label: "Activity", icon: Activity, apiRef: "CUS-14" },
   { id: "addresses", label: "Addresses", icon: MapPin, apiRef: "CUS-19" },
-  { id: "audit", label: "Audit", icon: LogHistory, apiRef: "CUS-18" },
+  { id: "audit", label: "Audit", icon: History, apiRef: "CUS-18" },
   { id: "settings", label: "Settings", icon: Settings, apiRef: "CUS-20" },
 ];
 
@@ -358,21 +359,27 @@ function SettingsView({ customer }) {
 
 // ── Main Component ────────────────────────────────────────────────────────
 export default function CustomerPortalPage() {
+  const { user } = useAuth();
   const [activeView, setActiveView] = useState("dashboard");
   const [customer, setCustomer] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const loadCustomer = async () => {
+      if (!user || user.role !== 'CUSTOMER') {
+        setLoading(false);
+        return;
+      }
+
       try {
-        const res = await getCurrentCustomerProfile();
+        const res = await getCurrentCustomerProfile(user.id);
         setCustomer(res.data);
       } catch (error) {
         console.error("Error loading customer:", error);
         setCustomer({
-          id: "CUST-001",
-          name: "Nguyễn Văn A",
-          email: "customer@example.com",
+          id: user.id,
+          name: user.username || "Nguyễn Văn A",
+          email: user.email || "customer@example.com",
           phone: "+84912345678",
           loyaltyPoints: 2430,
           totalOrders: 28,
@@ -386,7 +393,7 @@ export default function CustomerPortalPage() {
       }
     };
     loadCustomer();
-  }, []);
+  }, [user]);
 
   if (loading) {
     return <div className="text-center py-12 text-gray-500">Loading customer data...</div>;

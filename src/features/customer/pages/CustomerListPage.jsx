@@ -1,12 +1,24 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../../context/AuthContext";
+import { getCustomers } from "../api/customerApi";
 import CustomerTable from "../components/CustomerTable";
 import { Button } from "../../../components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogHeader, AlertDialogTitle } from "../../../components/ui/alert-dialog";
 
 export default function CustomerListPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const [customers, setCustomers] = useState([]);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
+
+  useEffect(() => {
+    if (!user) return;
+
+    getCustomers(user).then((res) => {
+      setCustomers(res.data?.customers ?? []);
+    });
+  }, [user]);
 
   const handleSelectCustomer = (customerId) => {
     navigate(`/customers/${customerId}`);
@@ -39,6 +51,7 @@ export default function CustomerListPage() {
       </div>
 
       <CustomerTable
+        customers={customers}
         onSelect={handleSelectCustomer}
         onEdit={handleEditCustomer}
         onDelete={handleDeleteCustomer}

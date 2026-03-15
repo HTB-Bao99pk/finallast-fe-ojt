@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { useAuth } from '../../context/AuthContext';
 import { Coffee, Lock, Mail, Eye, EyeOff } from 'lucide-react';
 export function Login() {
     const [email, setEmail] = useState('');
@@ -7,16 +8,35 @@ export function Login() {
     const [showPassword, setShowPassword] = useState(false);
     const [selectedRole, setSelectedRole] = useState('admin');
     const navigate = useNavigate();
+    const { login } = useAuth();
+
     const roles = [
         { id: 'admin', label: 'Admin', description: 'Full system access' },
         { id: 'franchise', label: 'Franchise Owner', description: 'Manage franchise operations' },
         { id: 'supplier', label: 'Supplier', description: 'Supply chain management' },
         { id: 'customer', label: 'Customer', description: 'Loyalty and orders' },
     ];
+
+    const roleToRoute = {
+        admin: '/admin',
+        franchise: '/manager',
+        supplier: '/supplier',
+        customer: '/customer',
+    };
+
     const handleLogin = (e) => {
         e.preventDefault();
+
         // Mock login - in production, this would validate credentials
-        navigate('/');
+        login({
+            role: selectedRole === 'franchise' ? 'MANAGER' : selectedRole.toUpperCase(),
+            email,
+            // Identify customer by a stable ID (not email) so mock db can filter reliably
+            id: selectedRole === 'customer' ? 'CUS-001' : undefined,
+        });
+
+        const target = roleToRoute[selectedRole] || '/';
+        navigate(target);
     };
     return (<div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-amber-50 flex items-center justify-center p-4">
       <div className="w-full max-w-6xl grid md:grid-cols-2 gap-8 items-center">

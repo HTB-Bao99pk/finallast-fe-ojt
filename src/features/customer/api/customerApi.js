@@ -1,18 +1,10 @@
-import { http } from "../../../utils/axiosClient";
+import { getCustomers as getMockCustomers, getCustomerById as getMockCustomerById, updateCustomer as updateMockCustomer, deleteCustomer as deleteMockCustomer } from "./mockCustomers";
 
 // CUS-03: Get All Customers
-export const getCustomers = async (page = 1, limit = 10) => {
+export const getCustomers = async (user, page = 1, limit = 10) => {
   try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.get("/customers", { params: { page, limit } });
-    return {
-      data: {
-        customers: [],
-        totalPages: 0,
-        currentPage: page,
-        totalItems: 0,
-      },
-    };
+    // For the mock implementation we ignore pagination.
+    return await getMockCustomers(user);
   } catch (error) {
     console.error("Error fetching customers:", error);
     throw error;
@@ -22,19 +14,7 @@ export const getCustomers = async (page = 1, limit = 10) => {
 // CUS-04: Get Customer Details
 export const getCustomerById = async (customerId) => {
   try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.get(`/customers/${customerId}`);
-    return {
-      data: {
-        id: customerId,
-        name: "",
-        email: "",
-        phone: "",
-        address: "",
-        status: "",
-        createdAt: "",
-      },
-    };
+    return await getMockCustomerById(customerId);
   } catch (error) {
     console.error("Error fetching customer details:", error);
     throw error;
@@ -56,9 +36,8 @@ export const viewCustomerInfo = async (customerId) => {
 // CUS-02: Update Customer Information
 export const updateCustomerInfo = async (customerId, data) => {
   try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.put(`/customers/${customerId}/info`, data);
-    return { data: { success: true, message: "Customer information updated" } };
+    // Mock update
+    return await updateMockCustomer(customerId, data);
   } catch (error) {
     console.error("Error updating customer information:", error);
     throw error;
@@ -316,13 +295,13 @@ export const getCustomerRecentOrders = async (customerId, limit = 5) => {
 };
 
 // Get customer profile info (current logged-in user)
-export const getCurrentCustomerProfile = async () => {
+export const getCurrentCustomerProfile = async (customerId = "CUST-001") => {
   try {
     // TODO: Replace with actual API call
     // return await axiosClient.get("/customers/me/profile");
     return {
       data: {
-        id: "CUST-001",
+        id: customerId,
         name: "Nguyễn Văn A",
         email: "customer@example.com",
         phone: "+84912345678",

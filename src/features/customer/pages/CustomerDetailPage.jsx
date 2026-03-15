@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../components/ui/card";
@@ -8,30 +8,42 @@ import CustomerActivityLog from "../components/CustomerActivityLog";
 import CustomerAuditLog from "../components/CustomerAuditLog";
 import CustomerAddressForm from "../components/CustomerAddressForm";
 import CustomerPreferencesForm from "../components/CustomerPreferencesForm";
-
-// Hardcoded sample customer detail
-const sampleCustomerDetail = {
-  id: "CUST001",
-  name: "Nguyễn Văn A",
-  email: "nguyena@email.com",
-  phone: "0912345678",
-  address: "123 Main Street",
-  city: "Ho Chi Minh City",
-  state: "HCMC",
-  zipCode: "70000",
-  country: "Vietnam",
-  status: "active",
-  createdAt: "2025-06-15",
-  lastOrderDate: "2026-03-10",
-  totalOrders: 15,
-  totalSpent: "15,000,000 VND",
-  notes: "VIP customer, preferred payment method: bank transfer",
-};
+import { getCustomerById } from "../api/customerApi";
 
 export default function CustomerDetailPage() {
   const { customerId } = useParams();
   const navigate = useNavigate();
-  const [customer, setCustomer] = useState(sampleCustomerDetail);
+  const [customer, setCustomer] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadCustomer = async () => {
+      setLoading(true);
+      const res = await getCustomerById(customerId);
+      setCustomer(res.data);
+      setLoading(false);
+    };
+
+    if (customerId) {
+      loadCustomer();
+    }
+  }, [customerId]);
+
+  if (loading) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <p className="text-gray-600">Loading customer details...</p>
+      </div>
+    );
+  }
+
+  if (!customer) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <p className="text-gray-600">Customer not found.</p>
+      </div>
+    );
+  }
 
   const handleEdit = () => {
     navigate(`/customers/${customerId}/edit`, { state: { customer } });

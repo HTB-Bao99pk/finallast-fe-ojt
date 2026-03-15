@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Home, User, Activity, MapPin, LogHistory, Settings, Search, Lock, Trash2, Eye, Share2, CheckCircle, Zap, FileText, Edit } from "lucide-react";
+import { Home, User, Activity, MapPin, History, Settings, Search, Lock, Trash2, Eye, Share2, CheckCircle, Zap, FileText, Edit } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Badge } from "../../components/ui/badge";
@@ -24,7 +24,7 @@ const menuItems = [
   { id: "profile", label: "My Profile", icon: User, apiRef: "CUS-01, CUS-04" },
   { id: "activity", label: "My Activity", icon: Activity, apiRef: "CUS-14" },
   { id: "addresses", label: "Addresses", icon: MapPin, apiRef: "CUS-19" },
-  { id: "audit", label: "Audit Logs", icon: LogHistory, apiRef: "CUS-18" },
+  { id: "audit", label: "Audit Logs", icon: History, apiRef: "CUS-18" },
   { id: "preferences", label: "Preferences", icon: Settings, apiRef: "CUS-20" },
 ];
 

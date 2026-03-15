@@ -1,23 +1,30 @@
 import { createBrowserRouter } from "react-router";
-// Layouts (still in components/layout)
+
+// Layouts
 import { GuestLayout } from "../../components/layout/GuestLayout";
 import { Layout } from "../../components/layout/Layout";
 import { CustomerLayout } from "../../components/layout/CustomerLayout";
 import { ManagerLayout } from "../../components/layout/ManagerLayout";
 import { StaffLayout } from "../../components/layout/StaffLayout";
 import { SupplierLayout } from "../../components/layout/SupplierLayout";
+
 // Shared
 import NotFound, { ErrorBoundary } from "../../pages/NotFound";
 import { Profile } from "../../components/Profile";
 import { Settings } from "../../components/Settings";
+import ProtectedRoute from "../../components/ProtectedRoute";
+
 // Auth
 import { Login } from "../../pages/auth/Login";
+
 // Guest pages
 import GuestPage from "../../pages/guest/GuestPage";
 import AboutPage from "../../pages/guest/AboutPage";
+
 // Admin — generic pages
 import { Dashboard } from "../../pages/admin/Dashboard";
 import { OrderManagement } from "../../pages/admin/OrderManagement";
+import { CustomerManagement } from "../../pages/admin/CustomerManagement";
 import { Inventory } from "../../pages/admin/Inventory";
 import { FranchiseOperations } from "../../pages/admin/FranchiseOperations";
 import { CustomerLoyalty } from "../../pages/admin/CustomerLoyalty";
@@ -30,6 +37,7 @@ import { ContractDetail } from "../../pages/admin/ContractDetail";
 import { OperationalConfig } from "../../pages/admin/OperationalConfig";
 import { WarehouseMapping } from "../../pages/admin/WarehouseMapping";
 import { SupplierMappingApproval } from "../../pages/admin/SupplierMappingApproval";
+
 // Admin — Supplier feature pages
 import SupplierDashboard from "../../features/supplier/pages/SupplierDashboardPage";
 import SupplierList from "../../features/supplier/pages/SupplierListPage";
@@ -39,10 +47,12 @@ import UpdateSupplier from "../../features/supplier/pages/UpdateSupplierPage";
 import ViewApprovedSupplier from "../../features/supplier/pages/ViewApprovedSupplierPage";
 import CompareSuppliers from "../../features/supplier/pages/CompareSuppliersPage";
 import SupplierAuditLogs from "../../features/supplier/pages/SupplierAuditLogsPage";
+
 // Admin/Supplier — Product feature pages
 import ProductManagement from "../../features/product/pages/ProductManagementPage";
 import ProductDetail from "../../features/product/pages/ProductDetailPage";
 import UpdateProduct from "../../features/product/pages/UpdateProductPage";
+
 // Manager — generic pages
 import { ManagerDashboard } from "../../pages/manager/Dashboard";
 import { StaffManagement } from "../../pages/manager/StaffManagement";
@@ -55,27 +65,32 @@ import { FranchiseDetailView } from "../../pages/manager/FranchiseDetailView";
 import { FranchiseConfigPage } from "../../pages/manager/FranchiseConfigPage";
 import { OpeningHoursPage } from "../../pages/manager/OpeningHoursPage";
 import { SupplierRequestPage } from "../../pages/manager/SupplierRequestPage";
+
 // Manager — Shift feature pages
 import ShiftDashboard from "../../features/shift/pages/ShiftDashboardPage";
 import ShiftList from "../../features/shift/pages/ShiftListPage";
 import CreateShift from "../../features/shift/pages/CreateShiftPage";
 import UpdateShift from "../../features/shift/pages/UpdateShiftPage";
 import AssignStaff from "../../features/shift/pages/AssignStaffPage";
+
 // Manager — Attendance feature pages
 import Attendance from "../../features/attendance/pages/AttendancePage";
 import AttendanceReport from "../../features/attendance/pages/AttendanceReportPage";
 import ShiftAttendance from "../../features/attendance/pages/ShiftAttendancePage";
 import StaffAttendanceHistory from "../../features/attendance/pages/StaffAttendanceHistoryPage";
+
 // Manager — Staff feature pages
 import StaffList from "../../features/staff/pages/StaffListPage";
 import CreateStaff from "../../features/staff/pages/CreateStaffPage";
 import UpdateStaff from "../../features/staff/pages/UpdateStaffPage";
 import StaffSchedules from "../../features/staff/pages/StaffSchedulesPage";
+
 // Staff portal — feature pages
 import StaffDashboard from "../../features/staff/pages/StaffDashboardPage";
 import StaffScheduleView from "../../features/staff/pages/StaffScheduleViewPage";
 import StaffAttendanceView from "../../features/attendance/pages/StaffAttendanceViewPage";
 import StaffReportView from "../../features/attendance/pages/StaffReportViewPage";
+
 // Customer pages
 import CustomerHomePage from "../../pages/customer/HomePage";
 import MyOrdersPage from "../../pages/customer/MyOrdersPage";
@@ -83,17 +98,9 @@ import TrackDeliveryPage from "../../pages/customer/TrackDeliveryPage";
 import NearbyStoresPage from "../../pages/customer/NearbyStoresPage";
 import RewardsPage from "../../pages/customer/RewardsPage";
 import MembershipPage from "../../pages/customer/MembershipPage";
-// Customer feature pages
-import CustomerDashboardPage from "../../features/customer/pages/CustomerDashboardPage";
-import CustomerListPage from "../../features/customer/pages/CustomerListPage";
-import CustomerDetailPage from "../../features/customer/pages/CustomerDetailPage";
-import CustomerCreatePage from "../../features/customer/pages/CustomerCreatePage";
-import CustomerUpdatePage from "../../features/customer/pages/CustomerUpdatePage";
-import CustomerProfilePage from "../../features/customer/pages/CustomerProfilePage";
-import CustomerAuditLogsPage from "../../features/customer/pages/CustomerAuditLogsPage";
+import CustomerPortalPage from "../../pages/customer/CustomerPortalPage";
 
 export const router = createBrowserRouter([
-  // ── Public guest routes ────────────────────────────────────────────────────
   {
     path: "/",
     Component: GuestLayout,
@@ -104,22 +111,25 @@ export const router = createBrowserRouter([
       { path: "*", Component: NotFound },
     ],
   },
-  // ── Auth ───────────────────────────────────────────────────────────────────
   {
     path: "/login",
     Component: Login,
     ErrorBoundary,
   },
-  // ── Admin portal ───────────────────────────────────────────────────────────
   {
     path: "/admin",
-    Component: Layout,
+    Component: () => (
+      <ProtectedRoute allowedRoles={["ADMIN"]}>
+        <Layout />
+      </ProtectedRoute>
+    ),
     ErrorBoundary,
     children: [
       { index: true, Component: Dashboard },
       { path: "profile", Component: Profile },
       { path: "settings", Component: Settings },
       { path: "orders", Component: OrderManagement },
+      { path: "customers", Component: CustomerManagement },
       { path: "inventory", Component: Inventory },
       { path: "franchise", Component: FranchiseOperations },
       { path: "loyalty", Component: CustomerLoyalty },
@@ -132,7 +142,7 @@ export const router = createBrowserRouter([
       { path: "op-config", Component: OperationalConfig },
       { path: "warehouse-mapping", Component: WarehouseMapping },
       { path: "supplier-approval", Component: SupplierMappingApproval },
-      // Supplier Management routes
+
       { path: "suppliers", Component: SupplierList },
       { path: "suppliers/dashboard", Component: SupplierDashboard },
       { path: "suppliers/create", Component: CreateSupplier },
@@ -141,17 +151,21 @@ export const router = createBrowserRouter([
       { path: "suppliers/update/:id", Component: UpdateSupplier },
       { path: "suppliers/:id/audit", Component: SupplierAuditLogs },
       { path: "suppliers/compare/:productId", Component: CompareSuppliers },
-      // Product Management routes
+
       { path: "products", Component: ProductManagement },
       { path: "products/:id", Component: ProductDetail },
       { path: "products/update/:id", Component: UpdateProduct },
+
       { path: "*", Component: NotFound },
     ],
   },
-  // ── Customer portal ────────────────────────────────────────────────────────
   {
     path: "/customer",
-    Component: CustomerLayout,
+    Component: () => (
+      <ProtectedRoute allowedRoles={["CUSTOMER"]}>
+        <CustomerLayout />
+      </ProtectedRoute>
+    ),
     ErrorBoundary,
     children: [
       { index: true, Component: CustomerHomePage },
@@ -160,28 +174,12 @@ export const router = createBrowserRouter([
       { path: "stores", Component: NearbyStoresPage },
       { path: "rewards", Component: RewardsPage },
       { path: "membership", Component: MembershipPage },
+      { path: "portal", Component: CustomerPortalPage },
       { path: "profile", Component: Profile },
       { path: "settings", Component: Settings },
       { path: "*", Component: NotFound },
     ],
   },
-  // ── Customer Management (Admin/Staff) ──────────────────────────────────────
-  {
-    path: "/customers",
-    Component: Layout,
-    ErrorBoundary,
-    children: [
-      { index: true, Component: CustomerListPage },
-      { path: "dashboard", Component: CustomerDashboardPage },
-      { path: "create", Component: CustomerCreatePage },
-      { path: ":customerId", Component: CustomerDetailPage },
-      { path: ":customerId/edit", Component: CustomerUpdatePage },
-      { path: ":customerId/profile", Component: CustomerProfilePage },
-      { path: ":customerId/audit", Component: CustomerAuditLogsPage },
-      { path: "*", Component: NotFound },
-    ],
-  },
-  // ── Manager portal ─────────────────────────────────────────────────────────
   {
     path: "/manager",
     Component: ManagerLayout,
@@ -200,26 +198,26 @@ export const router = createBrowserRouter([
       { path: "franchise-config", Component: FranchiseConfigPage },
       { path: "opening-hours", Component: OpeningHoursPage },
       { path: "supplier-request", Component: SupplierRequestPage },
-      // Shift routes
+
       { path: "shifts", Component: ShiftList },
       { path: "shifts/dashboard", Component: ShiftDashboard },
       { path: "shifts/create", Component: CreateShift },
       { path: "shifts/update/:id", Component: UpdateShift },
       { path: "shifts/:id/assign", Component: AssignStaff },
-      // Attendance routes
+
       { path: "attendance", Component: Attendance },
       { path: "attendance/report", Component: AttendanceReport },
       { path: "attendance/history", Component: StaffAttendanceHistory },
       { path: "attendance/:shiftId", Component: ShiftAttendance },
-      // Staff management routes
+
       { path: "staff/list", Component: StaffList },
       { path: "staff/create", Component: CreateStaff },
       { path: "staff/update/:id", Component: UpdateStaff },
       { path: "staff/schedules", Component: StaffSchedules },
+
       { path: "*", Component: NotFound },
     ],
   },
-  // ── Staff portal ───────────────────────────────────────────────────────────
   {
     path: "/staff",
     Component: StaffLayout,
@@ -234,7 +232,6 @@ export const router = createBrowserRouter([
       { path: "*", Component: NotFound },
     ],
   },
-  // ── Supplier portal ────────────────────────────────────────────────────────
   {
     path: "/supplier",
     Component: SupplierLayout,

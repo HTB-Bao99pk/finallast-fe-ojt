@@ -1,77 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { fetchOrders, fetchOrderStats } from '../../features/order/api/orderApi';
 import { Plus, Search, Filter, Download, Eye, CheckCircle, XCircle, Clock, Truck, Package, AlertTriangle, } from 'lucide-react';
 export function OrderManagement() {
+    const { user } = useAuth();
+    const [orders, setOrders] = useState([]);
+    const [stats, setStats] = useState({ total: 0, processing: 0, delivered: 0, blocked: 0 });
     const [filterStatus, setFilterStatus] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [showNewOrderModal, setShowNewOrderModal] = useState(false);
-    const orders = [
-        {
-            id: 'ORD-2341',
-            franchise: 'Downtown Coffee #12',
-            franchiseId: 'FR-012',
-            supplier: 'Premium Beans Co.',
-            supplierApproved: true,
-            items: ['Arabica Beans (50kg)', 'Packaging Materials', 'Cups (1000 units)'],
-            amount: 4850,
-            status: 'Processing',
-            date: '2026-02-25',
-            estimatedDelivery: '2026-02-28',
-        },
-        {
-            id: 'ORD-2340',
-            franchise: 'Riverside Brew #08',
-            franchiseId: 'FR-008',
-            supplier: 'Equipment Express',
-            supplierApproved: true,
-            items: ['Espresso Machine Parts', 'Grinder Blades'],
-            amount: 3200,
-            status: 'Shipped',
-            date: '2026-02-25',
-            estimatedDelivery: '2026-02-26',
-        },
-        {
-            id: 'ORD-2339',
-            franchise: 'City Center #15',
-            franchiseId: 'FR-015',
-            supplier: 'Global Coffee Supply',
-            supplierApproved: true,
-            items: ['Robusta Beans (75kg)', 'Syrups', 'Milk (200L)'],
-            amount: 6100,
-            status: 'Delivered',
-            date: '2026-02-24',
-            estimatedDelivery: '2026-02-25',
-        },
-        {
-            id: 'ORD-2338',
-            franchise: 'Harbor View #22',
-            franchiseId: 'FR-022',
-            supplier: 'Quick Supply Ltd.',
-            supplierApproved: false,
-            items: ['Coffee Beans (30kg)'],
-            amount: 2950,
-            status: 'Blocked',
-            date: '2026-02-24',
-            estimatedDelivery: 'N/A',
-        },
-        {
-            id: 'ORD-2337',
-            franchise: 'Sunset Cafe #31',
-            franchiseId: 'FR-031',
-            supplier: 'Premium Beans Co.',
-            supplierApproved: true,
-            items: ['Arabica Beans (100kg)', 'Tea Supplies'],
-            amount: 8500,
-            status: 'Processing',
-            date: '2026-02-23',
-            estimatedDelivery: '2026-02-27',
-        },
-    ];
+
+    useEffect(() => {
+        if (!user) return;
+        fetchOrders(user).then(setOrders);
+        fetchOrderStats(user).then(setStats);
+    }, [user]);
+
     const statusConfig = {
         Processing: { icon: Clock, color: 'bg-yellow-100 text-yellow-700 border-yellow-200' },
         Shipped: { icon: Truck, color: 'bg-blue-100 text-blue-700 border-blue-200' },
         Delivered: { icon: CheckCircle, color: 'bg-green-100 text-green-700 border-green-200' },
         Blocked: { icon: AlertTriangle, color: 'bg-red-100 text-red-700 border-red-200' },
     };
+
     const filteredOrders = orders.filter((order) => {
         const matchesStatus = filterStatus === 'all' || order.status.toLowerCase() === filterStatus;
         const matchesSearch = order.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -79,6 +30,29 @@ export function OrderManagement() {
             order.supplier.toLowerCase().includes(searchQuery.toLowerCase());
         return matchesStatus && matchesSearch;
     });
+
+    if (!user) {
+        return (
+            <div className="space-y-6">
+                <div>
+                    <h1 className="text-3xl font-bold text-gray-900">Order Management</h1>
+                    <p className="text-gray-600 mt-1">Vui lòng đăng nhập để xem và quản lý đơn hàng.</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (user.role !== 'ADMIN') {
+        return (
+            <div className="space-y-6">
+                <div>
+                    <h1 className="text-3xl font-bold text-gray-900">Order Management</h1>
+                    <p className="text-gray-600 mt-1">Chỉ Admin mới được truy cập trang này.</p>
+                </div>
+            </div>
+        );
+    }
+
     return (<div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
@@ -101,7 +75,7 @@ export function OrderManagement() {
             </div>
             <div>
               <p className="text-sm text-gray-600">Total Orders</p>
-              <p className="text-2xl font-bold text-gray-900">{orders.length}</p>
+              <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
             </div>
           </div>
         </div>
@@ -113,7 +87,7 @@ export function OrderManagement() {
             <div>
               <p className="text-sm text-gray-600">Processing</p>
               <p className="text-2xl font-bold text-gray-900">
-                {orders.filter((o) => o.status === 'Processing').length}
+                {stats.processing}
               </p>
             </div>
           </div>
@@ -126,7 +100,7 @@ export function OrderManagement() {
             <div>
               <p className="text-sm text-gray-600">Delivered</p>
               <p className="text-2xl font-bold text-gray-900">
-                {orders.filter((o) => o.status === 'Delivered').length}
+                {stats.delivered}
               </p>
             </div>
           </div>
@@ -139,7 +113,7 @@ export function OrderManagement() {
             <div>
               <p className="text-sm text-gray-600">Blocked</p>
               <p className="text-2xl font-bold text-gray-900">
-                {orders.filter((o) => o.status === 'Blocked').length}
+                {stats.blocked}
               </p>
             </div>
           </div>

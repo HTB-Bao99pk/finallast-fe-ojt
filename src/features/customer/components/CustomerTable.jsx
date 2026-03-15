@@ -53,13 +53,13 @@ const sampleCustomers = [
   },
 ];
 
-export default function CustomerTable({ onSelect, onEdit, onDelete }) {
+export default function CustomerTable({ customers = sampleCustomers, onSelect, onEdit, onDelete }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
 
   // Filter based on search
-  const filteredCustomers = sampleCustomers.filter(
+  const filteredCustomers = (customers || []).filter(
     (customer) =>
       customer.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       customer.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
