@@ -12,6 +12,7 @@ import { Profile } from "../../components/Profile";
 import { Settings } from "../../components/Settings";
 // Auth
 import { Login } from "../../pages/auth/Login";
+import { ForgotPassword } from "../../pages/auth/ForgotPassword";
 // Guest pages
 import GuestPage from "../../pages/guest/GuestPage";
 import AboutPage from "../../pages/guest/AboutPage";
@@ -102,6 +103,11 @@ export const router = createBrowserRouter([
   {
     path: "/login",
     Component: Login,
+    ErrorBoundary,
+  },
+  {
+    path: "/forgot-password",
+    Component: ForgotPassword,
     ErrorBoundary,
   },
   // ── Admin portal ───────────────────────────────────────────────────────────

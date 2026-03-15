@@ -7,6 +7,7 @@ import { StaffLayout } from "./components/layout/StaffLayout";
 import { SupplierLayout } from "./components/layout/SupplierLayout";
 import NotFound, { ErrorBoundary } from "./pages/NotFound";
 import { Login } from "./pages/auth/Login";
+import { ForgotPassword } from "./pages/auth/ForgotPassword";
 import OrderCODPage from "./features/order/pages/OrderCODPage";
 // Admin pages
 import { Dashboard } from "./pages/admin/Dashboard";
@@ -103,6 +104,11 @@ export const router = createBrowserRouter([
     {
         path: "/login",
         Component: Login,
+        ErrorBoundary,
+    },
+    {
+        path: "/forgot-password",
+        Component: ForgotPassword,
         ErrorBoundary,
     },
     // ── Admin portal ──────────────────────────────────────────────────────────
