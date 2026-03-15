@@ -1,76 +1,18 @@
 import { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { getOrders } from '../../features/order/mockOrders';
 import { Plus, Search, Filter, Download, Eye, CheckCircle, XCircle, Clock, Truck, Package, AlertTriangle, } from 'lucide-react';
 export function OrderManagement() {
+    const { user } = useAuth();
     const [filterStatus, setFilterStatus] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [showNewOrderModal, setShowNewOrderModal] = useState(false);
-    const orders = [
-        {
-            id: 'ORD-2341',
-            franchise: 'Downtown Coffee #12',
-            franchiseId: 'FR-012',
-            supplier: 'Premium Beans Co.',
-            supplierApproved: true,
-            items: ['Arabica Beans (50kg)', 'Packaging Materials', 'Cups (1000 units)'],
-            amount: 4850,
-            status: 'Processing',
-            date: '2026-02-25',
-            estimatedDelivery: '2026-02-28',
-        },
-        {
-            id: 'ORD-2340',
-            franchise: 'Riverside Brew #08',
-            franchiseId: 'FR-008',
-            supplier: 'Equipment Express',
-            supplierApproved: true,
-            items: ['Espresso Machine Parts', 'Grinder Blades'],
-            amount: 3200,
-            status: 'Shipped',
-            date: '2026-02-25',
-            estimatedDelivery: '2026-02-26',
-        },
-        {
-            id: 'ORD-2339',
-            franchise: 'City Center #15',
-            franchiseId: 'FR-015',
-            supplier: 'Global Coffee Supply',
-            supplierApproved: true,
-            items: ['Robusta Beans (75kg)', 'Syrups', 'Milk (200L)'],
-            amount: 6100,
-            status: 'Delivered',
-            date: '2026-02-24',
-            estimatedDelivery: '2026-02-25',
-        },
-        {
-            id: 'ORD-2338',
-            franchise: 'Harbor View #22',
-            franchiseId: 'FR-022',
-            supplier: 'Quick Supply Ltd.',
-            supplierApproved: false,
-            items: ['Coffee Beans (30kg)'],
-            amount: 2950,
-            status: 'Blocked',
-            date: '2026-02-24',
-            estimatedDelivery: 'N/A',
-        },
-        {
-            id: 'ORD-2337',
-            franchise: 'Sunset Cafe #31',
-            franchiseId: 'FR-031',
-            supplier: 'Premium Beans Co.',
-            supplierApproved: true,
-            items: ['Arabica Beans (100kg)', 'Tea Supplies'],
-            amount: 8500,
-            status: 'Processing',
-            date: '2026-02-23',
-            estimatedDelivery: '2026-02-27',
-        },
-    ];
+    const orders = getOrders({ role: user?.role ?? 'ADMIN', userId: user?.id });
     const statusConfig = {
-        Processing: { icon: Clock, color: 'bg-yellow-100 text-yellow-700 border-yellow-200' },
-        Shipped: { icon: Truck, color: 'bg-blue-100 text-blue-700 border-blue-200' },
-        Delivered: { icon: CheckCircle, color: 'bg-green-100 text-green-700 border-green-200' },
-        Blocked: { icon: AlertTriangle, color: 'bg-red-100 text-red-700 border-red-200' },
+        processing: { icon: Clock, color: 'bg-yellow-100 text-yellow-700 border-yellow-200', label: 'Processing' },
+        shipped: { icon: Truck, color: 'bg-blue-100 text-blue-700 border-blue-200', label: 'Shipped' },
+        delivered: { icon: CheckCircle, color: 'bg-green-100 text-green-700 border-green-200', label: 'Delivered' },
+        blocked: { icon: AlertTriangle, color: 'bg-red-100 text-red-700 border-red-200', label: 'Blocked' },
     };
     const filteredOrders = orders.filter((order) => {
         const matchesStatus = filterStatus === 'all' || order.status.toLowerCase() === filterStatus;
@@ -231,9 +173,9 @@ export function OrderManagement() {
                       <p className="text-sm font-semibold text-gray-900">${order.amount.toLocaleString()}</p>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border ${statusConfig[order.status].color}`}>
+                      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border ${statusConfig[order.status]?.color || ''}`}>
                         <StatusIcon className="w-3 h-3"/>
-                        {order.status}
+                        {statusConfig[order.status]?.label || order.status}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{order.date}</td>
