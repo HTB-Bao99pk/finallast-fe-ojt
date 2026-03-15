@@ -6,9 +6,34 @@ export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
 
     const login = (role) => {
+        // role comes from login selection: 'admin'|'franchise'|'supplier'|'customer'
+        const roleMap = {
+            admin: 'ADMIN',
+            franchise: 'MANAGER',
+            supplier: 'SUPPLIER',
+            customer: 'CUSTOMER',
+            staff: 'STAFF',
+        };
+        const normalizedRole = roleMap[role] ?? role.toUpperCase();
+
+        const userIdMap = {
+            ADMIN: 'ADMIN-001',
+            MANAGER: 'MANAGER-001',
+            SUPPLIER: 'SUPPLIER-001',
+            STAFF: 'STAFF-001',
+            CUSTOMER: 'CUST-001',
+        };
+        const usernameMap = {
+            ADMIN: 'admin_super',
+            MANAGER: 'manager_user',
+            SUPPLIER: 'supplier_test',
+            STAFF: 'staff_user',
+            CUSTOMER: 'customer_test',
+        };
         setUser({
-            username: role === 'ADMIN' ? 'admin_super' : role === 'MANAGER' ? 'manager_user' : 'supplier_test',
-            role: role, // 'ADMIN' | 'MANAGER' | 'SUPPLIER' | 'STAFF'
+            id: userIdMap[normalizedRole] || 'USER-000',
+            username: usernameMap[normalizedRole] || 'guest',
+            role: normalizedRole,
         });
     };
 

@@ -1,57 +1,18 @@
 import { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { getOrders, ORDER_STATUS } from '../../features/order/mockOrders';
 import { Package, Search, Clock, CheckCircle2, Truck, RotateCcw, ChevronDown, ChevronUp } from 'lucide-react';
-const orders = [
-    {
-        id: 'OD-24061',
-        store: 'Capital Coffee - Quận 1',
-        date: '05/03/2026 • 15:25',
-        status: 'Đang pha chế',
-        total: '89,000đ',
-        items: ['Cà Phê Sữa Đá (L)', 'Bánh Croissant x1'],
-    },
-    {
-        id: 'OD-24012',
-        store: 'Capital Coffee - Thủ Đức',
-        date: '04/03/2026 • 19:10',
-        status: 'Đã giao',
-        total: '129,000đ',
-        items: ['Caramel Macchiato (M)', 'Trà Đào Cam Sả (L)'],
-    },
-    {
-        id: 'OD-23974',
-        store: 'Capital Coffee - Bình Thạnh',
-        date: '02/03/2026 • 08:40',
-        status: 'Đã hủy',
-        total: '59,000đ',
-        items: ['Matcha Latte (S)'],
-    },
-    {
-        id: 'OD-23901',
-        store: 'Capital Coffee - Quận 7',
-        date: '28/02/2026 • 14:05',
-        status: 'Đã giao',
-        total: '175,000đ',
-        items: ['Đá Xay Mocha (L)', 'Sinh Tố Bơ (L)', 'Croissant x2'],
-    },
-    {
-        id: 'OD-23855',
-        store: 'Capital Coffee - Quận 3',
-        date: '25/02/2026 • 09:30',
-        status: 'Đã giao',
-        total: '95,000đ',
-        items: ['Americano (M)', 'Bánh Mì x1'],
-    },
-];
+
 const statusConfig = {
-    'Đang pha chế': { color: 'text-amber-600', icon: <Clock className="w-4 h-4"/> },
-    'Đã giao': { color: 'text-emerald-600', icon: <CheckCircle2 className="w-4 h-4"/> },
-    'Đã hủy': { color: 'text-rose-600', icon: <RotateCcw className="w-4 h-4"/> },
-    'Đang giao': { color: 'text-blue-600', icon: <Truck className="w-4 h-4"/> },
+    [ORDER_STATUS.PREPARING]: { color: 'text-amber-600', icon: <Clock className="w-4 h-4"/>, label: 'Đang pha chế' },
+    [ORDER_STATUS.DELIVERED]: { color: 'text-emerald-600', icon: <CheckCircle2 className="w-4 h-4"/>, label: 'Đã giao' },
+    [ORDER_STATUS.CANCELLED]: { color: 'text-rose-600', icon: <RotateCcw className="w-4 h-4"/>, label: 'Đã hủy' },
+    [ORDER_STATUS.SHIPPING]: { color: 'text-blue-600', icon: <Truck className="w-4 h-4"/>, label: 'Đang giao' },
 };
 function OrderRow({ order }) {
     var _a;
     const [open, setOpen] = useState(false);
-    const cfg = (_a = statusConfig[order.status]) !== null && _a !== void 0 ? _a : { color: 'text-gray-600', icon: null };
+    const cfg = (_a = statusConfig[order.status]) !== null && _a !== void 0 ? _a : { color: 'text-gray-600', icon: null, label: order.status };
     return (<div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
       <button className="w-full flex items-center justify-between p-5 text-left hover:bg-gray-50 transition-colors" onClick={() => setOpen(!open)}>
         <div className="flex items-center gap-4 min-w-0">
@@ -62,7 +23,7 @@ function OrderRow({ order }) {
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-gray-900">{order.id}</span>
               <span className={`inline-flex items-center gap-1 text-xs font-medium ${cfg.color}`}>
-                {cfg.icon}{order.status}
+                {cfg.icon}{cfg.label}
               </span>
             </div>
             <p className="text-sm text-gray-500 mt-0.5 truncate">{order.store}</p>
@@ -87,7 +48,7 @@ function OrderRow({ order }) {
             <button className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold px-4 py-2 transition-colors">
               Đặt lại
             </button>
-            {order.status === 'Đang pha chế' && (<button className="rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-sm font-medium px-4 py-2 transition-colors">
+            {order.status === ORDER_STATUS.PREPARING && (<button className="rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-sm font-medium px-4 py-2 transition-colors">
                 Hủy đơn
               </button>)}
           </div>
@@ -95,9 +56,19 @@ function OrderRow({ order }) {
     </div>);
 }
 export default function MyOrdersPage() {
-    const [filter, setFilter] = useState('Tất cả');
-    const filters = ['Tất cả', 'Đang pha chế', 'Đang giao', 'Đã giao', 'Đã hủy'];
-    const filtered = filter === 'Tất cả' ? orders : orders.filter((o) => o.status === filter);
+    const { user } = useAuth();
+    const orders = getOrders({ role: user?.role ?? 'CUSTOMER', userId: user?.id ?? 'CUST-001' });
+
+    const [filter, setFilter] = useState('all');
+    const filters = [
+        { key: 'all', label: 'Tất cả' },
+        { key: ORDER_STATUS.PREPARING, label: 'Đang pha chế' },
+        { key: ORDER_STATUS.SHIPPING, label: 'Đang giao' },
+        { key: ORDER_STATUS.DELIVERED, label: 'Đã giao' },
+        { key: ORDER_STATUS.CANCELLED, label: 'Đã hủy' },
+    ];
+
+    const filtered = filter === 'all' ? orders : orders.filter((o) => o.status === filter);
     return (<div>
       <div className="mb-6">
         <h1 className="text-3xl font-bold text-gray-900">Đơn hàng của tôi</h1>
@@ -106,10 +77,10 @@ export default function MyOrdersPage() {
 
       {/* Filter tabs */}
       <div className="flex gap-2 flex-wrap mb-6">
-        {filters.map((f) => (<button key={f} onClick={() => setFilter(f)} className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${filter === f
+        {filters.map((f) => (<button key={f.key} onClick={() => setFilter(f.key)} className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${filter === f.key
                 ? 'bg-amber-600 text-white'
                 : 'bg-white border border-gray-200 text-gray-600 hover:border-amber-400'}`}>
-            {f}
+            {f.label}
           </button>))}
       </div>
 
