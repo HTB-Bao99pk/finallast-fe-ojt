@@ -24,7 +24,7 @@ import AboutPage from "../../pages/guest/AboutPage";
 // Admin — generic pages
 import { Dashboard } from "../../pages/admin/Dashboard";
 import { OrderManagement } from "../../pages/admin/OrderManagement";
-import { CustomerManagement } from "../../pages/admin/CustomerManagement";
+import CustomerManagement from "../../pages/admin/CustomerManagement";
 import { Inventory } from "../../pages/admin/Inventory";
 import { FranchiseOperations } from "../../pages/admin/FranchiseOperations";
 import { CustomerLoyalty } from "../../pages/admin/CustomerLoyalty";
@@ -142,7 +142,6 @@ export const router = createBrowserRouter([
       { path: "op-config", Component: OperationalConfig },
       { path: "warehouse-mapping", Component: WarehouseMapping },
       { path: "supplier-approval", Component: SupplierMappingApproval },
-
       { path: "suppliers", Component: SupplierList },
       { path: "suppliers/dashboard", Component: SupplierDashboard },
       { path: "suppliers/create", Component: CreateSupplier },
@@ -151,11 +150,9 @@ export const router = createBrowserRouter([
       { path: "suppliers/update/:id", Component: UpdateSupplier },
       { path: "suppliers/:id/audit", Component: SupplierAuditLogs },
       { path: "suppliers/compare/:productId", Component: CompareSuppliers },
-
       { path: "products", Component: ProductManagement },
       { path: "products/:id", Component: ProductDetail },
       { path: "products/update/:id", Component: UpdateProduct },
-
       { path: "*", Component: NotFound },
     ],
   },
@@ -198,23 +195,19 @@ export const router = createBrowserRouter([
       { path: "franchise-config", Component: FranchiseConfigPage },
       { path: "opening-hours", Component: OpeningHoursPage },
       { path: "supplier-request", Component: SupplierRequestPage },
-
       { path: "shifts", Component: ShiftList },
       { path: "shifts/dashboard", Component: ShiftDashboard },
       { path: "shifts/create", Component: CreateShift },
       { path: "shifts/update/:id", Component: UpdateShift },
       { path: "shifts/:id/assign", Component: AssignStaff },
-
       { path: "attendance", Component: Attendance },
       { path: "attendance/report", Component: AttendanceReport },
       { path: "attendance/history", Component: StaffAttendanceHistory },
       { path: "attendance/:shiftId", Component: ShiftAttendance },
-
       { path: "staff/list", Component: StaffList },
       { path: "staff/create", Component: CreateStaff },
       { path: "staff/update/:id", Component: UpdateStaff },
       { path: "staff/schedules", Component: StaffSchedules },
-
       { path: "*", Component: NotFound },
     ],
   },
