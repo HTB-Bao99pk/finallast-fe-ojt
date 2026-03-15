@@ -1,9 +1,7 @@
 // Mock Auth API - To be replaced with real API
 // TODO: Replace with real API endpoints when backend is ready
 
-const MOCK_USERS = {
-  // User data will come from backend API
-};
+const MOCK_USERS = {};
 
 /**
  * Mock API: Get user profile by role

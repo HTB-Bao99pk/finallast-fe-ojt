@@ -33,6 +33,7 @@ export function Login() {
         if (result.success) {
             // Redirect based on role
             const roleRoutes = {
+                admin: '/admin',
                 manager: '/manager/profile',
                 supplier: '/supplier/products',
                 customer: '/customer/profile',
@@ -159,17 +160,6 @@ export function Login() {
                 'Sign In'
               )}
             </button>
-
-            {/* Demo Credentials */}
-            <div className="mt-6 p-4 bg-amber-50 rounded-lg border border-amber-200">
-              <p className="text-xs text-amber-900 mb-3 font-medium">📝 Test Credentials:</p>
-              <div className="space-y-2 text-xs text-amber-800">
-                <div><strong>Customer:</strong> sarah.johnson@email.com / customer123</div>
-                <div><strong>Manager:</strong> michael.chen@capitalcoffee.com / manager123</div>
-                <div><strong>Supplier:</strong> robert.williams@supplierco.com / supplier123</div>
-                <div><strong>Franchise:</strong> emily.rodriguez@capitalcoffee.com / franchise123</div>
-              </div>
-            </div>
 
             {/* Register Link */}
             <div className="text-center mt-6">

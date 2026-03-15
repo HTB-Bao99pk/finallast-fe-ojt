@@ -11,7 +11,7 @@ export function AuthProvider({ children }) {
         try {
             setLoading(true);
             // Check all roles to find matching email/password
-            const roles = ['manager', 'supplier', 'customer', 'franchise'];
+            const roles = ['admin', 'manager', 'supplier', 'customer', 'franchise'];
             
             for (const role of roles) {
                 const response = await fetchUserProfile(role);

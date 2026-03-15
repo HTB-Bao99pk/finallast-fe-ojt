@@ -24,6 +24,12 @@ import { FranchiseOperations } from "../../pages/admin/FranchiseOperations";
 import { CustomerLoyalty } from "../../pages/admin/CustomerLoyalty";
 import { ERPIntegration } from "../../pages/admin/ERPIntegration";
 import { Compliance } from "../../pages/admin/Compliance";
+// Admin — User Management pages
+import UserListPage from "../../pages/admin/UserListPage.jsx";
+import CreateUserPage from "../../pages/admin/CreateUserPage.jsx";
+import UserDetailPage from "../../pages/admin/UserDetailPage.jsx";
+import RoleManagementPage from "../../pages/admin/RoleManagementPage.jsx";
+import PermissionManagementPage from "../../pages/admin/PermissionManagementPage.jsx";
 import { FranchiseList } from "../../pages/admin/FranchiseList";
 import { FranchiseDetail } from "../../pages/admin/FranchiseDetail";
 import { ContractList } from "../../pages/admin/ContractList";
@@ -132,6 +138,12 @@ export const router = createBrowserRouter([
       { path: "op-config", Component: OperationalConfig },
       { path: "warehouse-mapping", Component: WarehouseMapping },
       { path: "supplier-approval", Component: SupplierMappingApproval },
+      // User Management routes
+      { path: "users", Component: UserListPage },
+      { path: "users/create", Component: CreateUserPage },
+      { path: "users/:id", Component: UserDetailPage },
+      { path: "roles", Component: RoleManagementPage },
+      { path: "permissions", Component: PermissionManagementPage },
       // Supplier Management routes
       { path: "suppliers", Component: SupplierList },
       { path: "suppliers/dashboard", Component: SupplierDashboard },
