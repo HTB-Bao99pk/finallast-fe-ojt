@@ -87,6 +87,7 @@ import StaffReportView from "../../features/attendance/pages/StaffReportViewPage
 import CustomerHomePage from "../../pages/customer/HomePage";
 import MyOrdersPage from "../../pages/customer/MyOrdersPage";
 import TrackDeliveryPage from "../../pages/customer/TrackDeliveryPage";
+import CustomerPortalPage from "../../pages/customer/CustomerPortalPage";
 // Staff — Order feature pages
 import OrderCODPage from "../../features/order/pages/OrderCODPage";
 import NearbyStoresPage from "../../pages/customer/NearbyStoresPage";
@@ -172,6 +173,7 @@ export const router = createBrowserRouter([
       { path: "stores", Component: NearbyStoresPage },
       { path: "rewards", Component: RewardsPage },
       { path: "membership", Component: MembershipPage },
+      { path: "portal", Component: CustomerPortalPage },
       { path: "profile", Component: Profile },
       { path: "settings", Component: Settings },
       { path: "*", Component: NotFound },

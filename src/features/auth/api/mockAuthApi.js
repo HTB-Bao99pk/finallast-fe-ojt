@@ -1,7 +1,53 @@
 // Mock Auth API - To be replaced with real API
 // TODO: Replace with real API endpoints when backend is ready
 
-const MOCK_USERS = {};
+const MOCK_USERS = {
+  admin: {
+    id: 'admin-1',
+    name: 'John Anderson',
+    email: 'admin@capitalcoffee.com',
+    password: 'admin123',
+    role: 'admin',
+    avatar: 'JA',
+    department: 'Headquarters',
+  },
+  manager: {
+    id: 'manager-1',
+    name: 'Tran Thi Linh',
+    email: 'manager@capitalcoffee.com',
+    password: 'manager123',
+    role: 'manager',
+    avatar: 'TL',
+    department: 'Store Operations',
+  },
+  supplier: {
+    id: 'supplier-1',
+    name: 'Pham Duc Anh',
+    email: 'supplier@capitalcoffee.com',
+    password: 'supplier123',
+    role: 'supplier',
+    avatar: 'PA',
+    company: 'Coffee Bean Suppliers Inc',
+  },
+  customer: {
+    id: 'customer-1',
+    name: 'Nguyen Van A',
+    email: 'customer@capitalcoffee.com',
+    password: 'customer123',
+    role: 'customer',
+    avatar: 'NV',
+    phone: '0912345678',
+  },
+  franchise: {
+    id: 'franchise-1',
+    name: 'Le Thi B',
+    email: 'franchise@capitalcoffee.com',
+    password: 'franchise123',
+    role: 'franchise',
+    avatar: 'LT',
+    storeName: 'Capital Coffee - District 1',
+  },
+};
 
 /**
  * Mock API: Get user profile by role

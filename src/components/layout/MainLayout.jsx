@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Outlet, Link, useNavigate, useLocation } from 'react-router';
+import { Outlet, Link, useNavigate, useLocation, Navigate } from 'react-router';
 import { Bell, Search, LogOut, Menu, X, Coffee, Settings, User, } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -12,8 +12,7 @@ export function MainLayout({ navItems, portalLabel, searchPlaceholder = 'Search.
     const { user, logout } = useAuth();
 
     if (!user) {
-        navigate('/login');
-        return null;
+        return <Navigate to="/login" replace />;
     }
 
     const isActive = (path) => {

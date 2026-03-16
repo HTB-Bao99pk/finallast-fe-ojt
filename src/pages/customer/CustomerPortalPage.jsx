@@ -366,7 +366,7 @@ export default function CustomerPortalPage() {
 
   useEffect(() => {
     const loadCustomer = async () => {
-      if (!user || user.role !== 'CUSTOMER') {
+      if (!user || user.role !== 'customer') {
         setLoading(false);
         return;
       }
