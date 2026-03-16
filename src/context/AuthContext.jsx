@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
 import { fetchUserProfile } from '../features/auth/api/mockAuthApi';
 
 const AuthContext = createContext(null);
@@ -6,6 +6,18 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        // Restore user từ localStorage khi app mount
+        const savedUser = localStorage.getItem('user');
+        if (savedUser) {
+            try {
+                setUser(JSON.parse(savedUser));
+            } catch (err) {
+                localStorage.removeItem('user');
+            }
+        }
+    }, []);
 
     const login = async (email, password) => {
         try {
@@ -18,10 +30,12 @@ export function AuthProvider({ children }) {
                 if (response.success) {
                     const userData = response.data;
                     if (userData.email === email && userData.password === password) {
-                        setUser({
+                        const userWithRole = {
                             ...userData,
                             role: role,
-                        });
+                        };
+                        setUser(userWithRole);
+                        localStorage.setItem('user', JSON.stringify(userWithRole));
                         return { success: true, role };
                     }
                 }
@@ -37,6 +51,7 @@ export function AuthProvider({ children }) {
 
     const logout = () => {
         setUser(null);
+        localStorage.removeItem('user');
     };
 
     return (
