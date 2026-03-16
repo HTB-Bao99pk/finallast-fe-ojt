@@ -16,7 +16,7 @@ export const mockOrders = [
   // Customer orders (for /customer/orders)
   {
     id: 'OD-24061',
-    customerId: 'CUST-001',
+    customerId: 'customer-1',
     customerName: 'Nguyen Van A',
     store: 'Capital Coffee - Quận 1',
     date: '05/03/2026 • 15:25',
@@ -26,13 +26,33 @@ export const mockOrders = [
   },
   {
     id: 'OD-24012',
-    customerId: 'CUST-001',
+    customerId: 'customer-1',
     customerName: 'Nguyen Van A',
     store: 'Capital Coffee - Thủ Đức',
     date: '04/03/2026 • 19:10',
     status: ORDER_STATUS.DELIVERED,
     total: '129,000đ',
     items: ['Caramel Macchiato (M)', 'Trà Đào Cam Sả (L)'],
+  },
+  {
+    id: 'OD-24078',
+    customerId: 'customer-1',
+    customerName: 'Nguyen Van A',
+    store: 'Capital Coffee - Quận 2',
+    date: '06/03/2026 • 11:10',
+    status: ORDER_STATUS.SHIPPING,
+    total: '104,000đ',
+    items: ['Sữa Tươi Trân Châu (M)', 'Bánh Nướng Phô Mai'],
+  },
+  {
+    id: 'OD-24035',
+    customerId: 'customer-1',
+    customerName: 'Nguyen Van A',
+    store: 'Capital Coffee - Quận 1',
+    date: '03/03/2026 • 08:05',
+    status: ORDER_STATUS.CANCELLED,
+    total: '68,000đ',
+    items: ['Hạt Dẻ Nướng (S)'],
   },
   {
     id: 'OD-23974',
@@ -129,14 +149,18 @@ export const mockOrders = [
 ];
 
 export function getOrders({ role, userId }) {
-  if (role === 'ADMIN') {
-    // Admin can manage all orders
+  const normalizedRole = (role ?? '').toLowerCase();
+  const effectiveUserId = userId ?? 'customer-1';
+
+  if (normalizedRole === 'admin') {
+    // Admin can manage supplier/franchise orders
     return mockOrders.filter((order) => order.id.startsWith('ORD-'));
   }
 
-  if (role === 'CUSTOMER') {
+  if (normalizedRole === 'customer') {
     // Customer only sees their own orders
-    return mockOrders.filter((order) => order.customerId === userId);
+    const targetCustomerId = effectiveUserId.toLowerCase();
+    return mockOrders.filter((order) => (order.customerId ?? '').toLowerCase() === targetCustomerId);
   }
 
   // Fallback: return no orders

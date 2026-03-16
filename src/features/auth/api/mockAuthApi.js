@@ -10,6 +10,10 @@ const MOCK_USERS = {
     role: 'admin',
     avatar: 'JA',
     department: 'Headquarters',
+    phone: '0903123456',
+    location: 'Capital Coffee HQ',
+    franchiseId: 'franchise-1',
+    permissions: ['Manage Users', 'Oversee Operations', 'Configure Store Settings'],
   },
   manager: {
     id: 'manager-1',
@@ -19,6 +23,12 @@ const MOCK_USERS = {
     role: 'manager',
     avatar: 'TL',
     department: 'Store Operations',
+    phone: '0932123456',
+    location: 'Capital Coffee - District 1',
+    storeId: 'store-1',
+    storeName: 'Capital Coffee - District 1',
+    hireDate: '2023-08-12',
+    permissions: ['Approve Restock', 'Manage Staff Schedule', 'Review Sales Reports'],
   },
   supplier: {
     id: 'supplier-1',
