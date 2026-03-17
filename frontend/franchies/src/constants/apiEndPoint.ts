@@ -1,10 +1,27 @@
 export const AUTH_URL = "/auth/";
 export const USER_URL = "/users/";
 export const EVENT_URL = "/events/";
-export const NOTIFICATION_URL = "/notifications/";
 export const CATEGORY_URL = "/categories";
 export const PRODUCT_URL = "/products/";
 export const POINTS_URL = "/points";
+
+//Payment URl
+export const CART_URL = "/api/cart";
+export const CART_ADD_URL = "/api/cart/add";
+export const CART_ITEM_URL = "/api/cart/item";
+export const CART_ITEM_DELETE_URL = "/api/cart/item";
+
+export const INVOICE_URL = "/api/invoices";
+export const INVOICE_CREATE_URL = "/api/invoices/create";
+export const INVOICE_CHECKOUT_URL = "/api/invoices";
+
+export const PAYMENT_URL = "/payment";
+
+export const MOMO_URL = "/api/momo";
+export const MOMO_CREATE_URL = "/api/momo/create";
+export const MOMO_RETURN_URL = "/api/momo/return";
+
+export const NOTIFICATION_URL = "/api/notifications";
 
 // Engagement Service - Promotion APIs
 export const PROMOTION_BASE_URL = "/api/v1/engagement/promotions";

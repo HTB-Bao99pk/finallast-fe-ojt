@@ -1,13 +1,13 @@
 import React from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import HomePage from "../pages/homePage";
-import RedeemPoints from "../pages/RedeemPoints";
+import HomePage from "../pages/HomePage";
+import RedeemPoints from "../pages/customer/RedeemPoint/RedeemPoints";
 import AdminLayout from "../layouts/AdminLayout";
 import Dashboard from "../pages/admin/Dashboard";
 import CouponManagement from "../pages/admin/CouponManagement";
 import PromotionManagement from "../pages/admin/PromotionManagement";
 import LoyaltyPage from "../pages/admin/LoyaltyPage";
-import StaffScanPage from "../pages/staff/StaffScanQRPage";
+import StaffScanPage from "../pages/staff/ScanQR/StaffScanQRPage";
 import RewardPage from "../pages/admin/RewardPage";
 
 const MainRoute: React.FC = () => {
