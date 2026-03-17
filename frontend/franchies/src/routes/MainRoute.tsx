@@ -19,7 +19,6 @@ const MainRoute: React.FC = () => {
                 <Route path="/redeem" element={<RedeemPoints />} />
                 <Route path="/staff/scan" element={<StaffScanPage />} />
 
-
                 {/* Admin routes */}
                 <Route path="/admin" element={<AdminLayout />}>
                     <Route index element={<Dashboard />} />
@@ -31,6 +30,27 @@ const MainRoute: React.FC = () => {
                     <Route path="customers" element={<div style={{padding: '2rem'}}>Quản Lý Khách Hàng - Coming Soon</div>} />
                     <Route path="settings" element={<div style={{padding: '2rem'}}>Cài Đặt - Coming Soon</div>} />
                 </Route>
+
+                {/* Staff routes */}
+                <Route path="/" element={<HomePage />} />
+                <Route path="/redeem" element={<RedeemPoints />} />
+                <Route path="/staff/scan" element={<StaffScanPage />} />
+
+                {/* Customer routes */}
+                <Route path="/" element={<HomePage />} />
+                <Route path="/redeem" element={<RedeemPoints />} />
+                <Route path="/staff/scan" element={<StaffScanPage />} />
+
+                {/* Supplier routes */}
+                <Route path="/" element={<HomePage />} />
+                <Route path="/redeem" element={<RedeemPoints />} />
+                <Route path="/staff/scan" element={<StaffScanPage />} />
+
+                {/* Manager routes */}
+                <Route path="/" element={<HomePage />} />
+                <Route path="/redeem" element={<RedeemPoints />} />
+                <Route path="/staff/scan" element={<StaffScanPage />} />
+
             </Routes>
         </BrowserRouter>
     );
