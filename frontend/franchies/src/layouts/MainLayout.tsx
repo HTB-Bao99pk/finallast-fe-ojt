@@ -1,0 +1,20 @@
+import { ReactNode } from 'react';
+import Sidebar from './Sidebar';
+
+interface MainLayoutProps {
+  children: ReactNode;
+  userRole?: string;
+}
+
+const MainLayout = ({ children, userRole = 'user' }: MainLayoutProps) => {
+  return (
+    <div className="flex min-h-screen bg-gray-50">
+      <Sidebar userRole={userRole} />
+      <main className="flex-1 overflow-y-auto">
+        {children}
+      </main>
+    </div>
+  );
+};
+
+export default MainLayout;

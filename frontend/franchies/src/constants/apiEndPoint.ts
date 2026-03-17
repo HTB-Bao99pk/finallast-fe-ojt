@@ -1,0 +1,44 @@
+export const AUTH_URL = "/auth/";
+export const USER_URL = "/users/";
+export const EVENT_URL = "/events/";
+export const NOTIFICATION_URL = "/notifications/";
+export const CATEGORY_URL = "/categories";
+export const PRODUCT_URL = "/products/";
+export const POINTS_URL = "/points";
+
+// Engagement Service - Promotion APIs
+export const PROMOTION_BASE_URL = "/api/v1/engagement/promotions";
+export const PROMOTION_ACTIVE_URL = "/api/v1/engagement/promotions/active";
+export const PROMOTION_BY_ID_URL = (id: number) => `/api/v1/engagement/promotions/${id}`;
+export const PROMOTION_UPDATE_STATUS_URL = (id: number) => `/api/v1/engagement/promotions/${id}/status`;
+export const PROMOTION_UPDATE_URL = (id: number) => `/api/v1/engagement/promotions/${id}`;
+export const PROMOTION_DELETE_URL = (id: number) => `/api/v1/engagement/promotions/${id}`;
+export const PROMOTION_BY_FRANCHISE_URL = (franchiseId: number) => `/api/v1/engagement/promotions/franchise/${franchiseId}`;
+export const PROMOTION_BY_STATUS_URL = (status: string) => `/api/v1/engagement/promotions/status/${status}`;
+export const PROMOTION_COUPONS_URL = (id: number) => `/api/v1/engagement/promotions/${id}/coupons`;
+export const PROMOTION_STATS_URL = (id: number) => `/api/v1/engagement/promotions/${id}/stats`;
+export const PROMOTION_DASHBOARD_URL = "/api/v1/engagement/promotions/dashboard";
+
+// Coupon APIs
+export const COUPON_BASE_URL = "/api/v1/api/engagement/coupons";
+export const COUPON_BY_ID_URL = (id: number) => `/api/v1/api/engagement/coupons/${id}`;
+export const COUPON_GENERATE_URL = "/api/v1/api/engagement/coupons/generate";
+export const COUPON_VALIDATE_URL = (code: string) => `/api/v1/api/engagement/coupons/validate/${code}`;
+export const COUPON_STATS_URL = (promotionId: number) => `/api/v1/api/engagement/coupons/stats/${promotionId}`;
+
+// Loyalty APIs
+export const LOYALTY_BASE_URL = "/api/v1/api/engagement/admin/loyalty";
+export const LOYALTY_TIERS_URL = "/api/v1/api/engagement/admin/loyalty/tiers";
+
+// Tier endpoints
+export const LOYALTY_TIER_URL = `${LOYALTY_BASE_URL}/tiers`;
+export const LOYALTY_TIER_UPDATE_URL = (franchiseId: number, tierName: string) =>
+  `${LOYALTY_BASE_URL}/${franchiseId}/${tierName}`;
+export const LOYALTY_TIER_DELETE_URL = `${LOYALTY_BASE_URL}/tiers`;
+
+// Rule endpoints
+export const LOYALTY_RULE_ALL_URL = `${LOYALTY_BASE_URL}/rules`;
+export const LOYALTY_RULE_URL = (franchiseId: number) =>
+  `${LOYALTY_BASE_URL}/franchises/${franchiseId}/rules`;
+export const LOYALTY_RULE_BY_EVENT_URL = (franchiseId: number, eventType: string) =>
+  `${LOYALTY_BASE_URL}/franchises/${franchiseId}/rules/event/${eventType}`;
