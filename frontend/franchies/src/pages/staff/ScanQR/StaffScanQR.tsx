@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Html5QrcodeScanner } from "html5-qrcode";
-import { checkRedemption } from "../../services/redemptionService";
-import type { QRCheckResponse } from "../../types/redemption";
+import { checkRedemption } from "../../../services/redemptionService";
+import type { QRCheckResponse } from "../../../types/redemption";
 import "./StaffScanQR.css";
 
 type OrderInfo = {

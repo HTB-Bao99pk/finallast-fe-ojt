@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import promotionService from '../../services/PromotionService';
-import type { Promotion, CreatePromotionRequest } from '../../services/PromotionService';
+import promotionService from '../../../services/PromotionService';
+import type { Promotion, CreatePromotionRequest } from '../../../services/PromotionService';
 import './PromotionManagement.css';
 
 interface PromotionFormData {

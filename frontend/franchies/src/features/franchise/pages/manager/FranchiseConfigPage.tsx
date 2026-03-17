@@ -1,1 +1,1 @@
-export { FranchiseConfigPage } from '../../../../pages/manager/FranchiseConfigPage';
+export { FranchiseConfigPage } from '../../../../pages/manager/franchise/FranchiseConfigPage';

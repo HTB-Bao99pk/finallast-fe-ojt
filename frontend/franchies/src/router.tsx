@@ -18,8 +18,8 @@ import { Compliance } from "./pages/admin/Compliance";
 // Settings moved to shared component (src/components/Settings)
 import { FranchiseList } from "./features/franchise/pages/admin/FranchiseListPage";
 import { FranchiseDetail } from "./features/franchise/pages/admin/FranchiseDetailPage";
-import { ContractList } from "./pages/admin/ContractList";
-import { ContractDetail } from "./pages/admin/ContractDetail";
+import { ContractList } from "./pages/admin/contract/ContractList";
+import { ContractDetail } from "./pages/admin/contract/ContractDetail";
 import { OperationalConfig } from "./pages/admin/OperationalConfig";
 import { WarehouseMapping } from "./pages/admin/WarehouseMapping";
 import { SupplierMappingApproval } from "./pages/admin/SupplierMappingApproval";
@@ -86,8 +86,6 @@ import MembershipPage from "./pages/customer/MembershipPage";
 // Guest pages
 import GuestPage from "./pages/guest/GuestPage";
 import AboutPage from "./pages/guest/AboutPage";
-import { createBrowserRouter } from "react-router-dom";
-import { RouterProvider } from 'react-router-dom';
 export const router = createBrowserRouter([
     // ── Public guest routes ───────────────────────────────────────────────────
     {

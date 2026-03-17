@@ -1,1 +1,1 @@
-export { FranchiseList } from '../../../../pages/admin/FranchiseList';
+export { FranchiseList } from '../../../../pages/admin/franchise/FranchiseList';

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Download, Search, ChevronLeft, ChevronRight } from 'lucide-react';
-import MainLayout from '../layouts/MainLayout';
+import MainLayout from '../../../layouts/MainLayout';
 import './RedemptionHistory.css';
-import type { RedemptionHistory, RedemptionSummary, RedemptionFilters } from '../types/redemption';
-import { RedemptionStatus } from '../types/redemption';
+import type { RedemptionHistory, RedemptionSummary, RedemptionFilters } from '../../../types/redemption';
+import { RedemptionStatus } from '../../../types/redemption';
 
 // Mock data - in production, fetch from API
 const mockSummary: RedemptionSummary = {

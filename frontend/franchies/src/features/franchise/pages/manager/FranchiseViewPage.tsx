@@ -1,1 +1,1 @@
-export { FranchiseView } from '../../../../pages/manager/FranchiseView';
+export { FranchiseView } from '../../../../pages/manager/franchise/FranchiseView';

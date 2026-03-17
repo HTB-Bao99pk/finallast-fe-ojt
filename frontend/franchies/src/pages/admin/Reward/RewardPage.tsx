@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { getRewards, deleteReward } from '../../services/rewardService';
-import RewardDetailModal from '../../components/RewardDetailModal';
+import { getRewards, deleteReward } from '../../../services/rewardService';
+import RewardDetailModal from '../../../components/RewardDetailModal';
 import './RewardPage.css';
 
 export default function RewardPage() {
