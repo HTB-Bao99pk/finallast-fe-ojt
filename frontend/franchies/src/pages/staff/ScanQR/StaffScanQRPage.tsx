@@ -1,4 +1,4 @@
-import StaffLayout from "../../../layouts/StaffLayout";
+import StaffLayout from "../../../layouts/staff/StaffLayout";
 import StaffScanQR from "./StaffScanQR";
 
 export default function StaffScanPage() {

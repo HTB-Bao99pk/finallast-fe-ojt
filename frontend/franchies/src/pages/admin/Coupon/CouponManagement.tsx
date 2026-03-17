@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import './CouponManagement.css';
-import api from '../../api/axios';
-import { COUPON_BASE_URL, COUPON_BY_ID_URL, PROMOTION_BASE_URL, LOYALTY_TIERS_URL } from '../../constants/apiEndPoint';
+import api from '../../../api/axios';
+import { COUPON_BASE_URL, COUPON_BY_ID_URL, PROMOTION_BASE_URL, LOYALTY_TIERS_URL } from '../../../constants/apiEndPoint';
 
 interface PromotionOption {
   id: number;
