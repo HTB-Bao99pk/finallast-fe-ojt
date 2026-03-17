@@ -1,14 +1,14 @@
 import { useState, useEffect } from 'react';
-import RewardCard from '../components/RewardCard';
-import CategoryFilter from '../components/CategoryFilter';
-import RedemptionConfirmModal from '../components/RedemptionConfirmModal';
-import RedemptionSuccessModal from '../components/RedemptionSuccessModal';
-import PointsBalanceModal from '../components/PointsBalanceModal';
-import { RewardCategory } from '../types/reward';
-import type { Reward, CustomerLoyalty, PointRange } from '../types/reward';
-import { confirmRedeem } from '../services/redemptionService';
+import RewardCard from '../../../components/RewardCard';
+import CategoryFilter from '../../../components/CategoryFilter';
+import RedemptionConfirmModal from '../../../components/RedemptionConfirmModal';
+import RedemptionSuccessModal from '../../../components/RedemptionSuccessModal';
+import PointsBalanceModal from '../../../components/PointsBalanceModal';
+import { RewardCategory } from '../../../types/reward';
+import type { Reward, CustomerLoyalty, PointRange } from '../../../types/reward';
+import { confirmRedeem } from '../../../services/redemptionService';
 import './RedeemPoints.css';
-import { getActiveRewards } from '../services/rewardService';
+import { getActiveRewards } from '../../../services/rewardService';
 
 
 const mockCustomerLoyalty: CustomerLoyalty = {
