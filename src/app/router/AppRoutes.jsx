@@ -88,6 +88,8 @@ import CustomerHomePage from "../../pages/customer/HomePage";
 import MyOrdersPage from "../../pages/customer/MyOrdersPage";
 import TrackDeliveryPage from "../../pages/customer/TrackDeliveryPage";
 import CustomerPortalPage from "../../pages/customer/CustomerPortalPage";
+// Supplier portal pages
+import SupplierPortalDashboard from "../../pages/supplier/Dashboard";
 // Staff — Order feature pages
 import OrderCODPage from "../../features/order/pages/OrderCODPage";
 import NearbyStoresPage from "../../pages/customer/NearbyStoresPage";
@@ -239,6 +241,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, Component: ProductManagement },
       { path: "products", Component: ProductManagement },
+      { path: "dashboard", Component: SupplierPortalDashboard },
       { path: "products/:id", Component: ProductDetail },
       { path: "products/update/:id", Component: UpdateProduct },
       { path: "compare/:productId", Component: CompareSuppliers },
