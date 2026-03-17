@@ -1,8 +1,5 @@
-import MainRoute from './routes/MainRoute'
-import './App.css'
-
-function App() {
-  return <MainRoute />
+import { RouterProvider } from 'react-router-dom';
+import { router } from './app/router/AppRoutes';
+export default function App() {
+    return <RouterProvider router={router}/>;
 }
-
-export default App
