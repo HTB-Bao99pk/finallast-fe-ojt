@@ -1,4 +1,4 @@
-/* --- BIẾN TOÀN CỤC --- */
+/* ===== GLOBAL ===== */
 :root {
   --primary: #7b3f1b;
   --primary-hover: #5d2e13;
@@ -22,14 +22,26 @@
   color: var(--text-main);
 }
 
-/* --- HEADER TABS (Đã bỏ Sticky) --- */
+/* ===== TOP NAV ===== */
+.top-nav-bar {
+  padding: 20px 40px;
+}
+
+.btn-back-link {
+  background: none;
+  border: none;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--primary);
+}
+
+/* ===== TAB ===== */
 .item-tab-header {
   background: var(--white);
   padding: 0 40px;
   display: flex;
   gap: 40px;
   border-bottom: 1px solid var(--border);
-  /* position: relative; - Đảm bảo không đi theo khi kéo chuột */
 }
 
 .tab-btn {
@@ -39,175 +51,290 @@
   font-weight: 700;
   color: var(--text-sub);
   cursor: pointer;
-  font-size: 14px;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
   position: relative;
-  transition: 0.3s ease;
 }
 
-.tab-btn.active { color: var(--primary); }
+.tab-btn.active {
+  color: var(--primary);
+}
+
 .tab-btn.active::after {
   content: "";
   position: absolute;
   bottom: -1px;
-  left: 0;
   width: 100%;
   height: 3px;
   background: var(--primary);
 }
 
-/* --- CONTENT AREA --- */
-.item-page-content { padding: 40px; max-width: 1400px; margin: 0 auto; }
+/* ===== CONTENT ===== */
+.item-page-content {
+  padding: 40px;
+  max-width: 1400px;
+  margin: auto;
+}
 
 .header-flex {
   display: flex;
   justify-content: space-between;
-  align-items: center;
   margin-bottom: 30px;
 }
-
-.header-flex h1 { font-size: 28px; font-weight: 850; margin: 0; }
 
 .btn-add-main {
   background: var(--primary);
   color: white;
   border: none;
-  padding: 12px 24px;
+  padding: 12px 22px;
   border-radius: var(--radius-md);
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(123, 63, 27, 0.2);
 }
 
-/* --- FILTER BAR --- */
+/* ===== FILTER ===== */
 .filter-bar {
   display: flex;
   justify-content: space-between;
-  background: var(--white);
-  padding: 18px 24px;
+  background: white;
+  padding: 16px;
   border-radius: var(--radius-lg);
-  margin-bottom: 35px;
+  margin-bottom: 30px;
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
 }
 
-.input-search {
-  width: 320px;
-  padding: 12px 16px;
-  border: 1px solid #e0d8d5;
+.search-box input {
+  padding: 10px 14px;
   border-radius: var(--radius-md);
-  background: #faf9f8;
+  border: 1px solid #ddd;
+  width: 250px;
 }
 
-/* --- ITEM CARD --- */
+.category-filter select {
+  padding: 10px;
+  border-radius: var(--radius-md);
+}
+
+/* ===== GRID ===== */
 .items-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 35px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 25px;
 }
 
+/* ===== CARD ===== */
 .item-card-ui {
-  background: var(--white);
-  border-radius: 20px;
+  background: white;
+  border-radius: 16px;
   overflow: hidden;
   border: 1px solid var(--border);
-  transition: all 0.3s ease;
-  display: flex;
-  flex-direction: column;
+  transition: 0.3s;
 }
 
 .item-card-ui:hover {
-  transform: translateY(-8px);
+  transform: translateY(-5px);
   box-shadow: var(--shadow-md);
 }
 
-/* NỔI BẬT OUT OF STOCK */
-.card-thumb { position: relative; height: 200px; overflow: hidden; background: #eee; }
-.card-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.card-thumb {
+  height: 180px;
+  background: #eee;
+}
+
+.card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 
 .oos-tag {
   position: absolute;
+  background: rgba(0,0,0,0.6);
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: bold;
+}
+
+.card-body {
+  padding: 15px;
+}
+
+.cat-label {
+  font-size: 12px;
+  color: var(--text-sub);
+}
+
+.stock-info {
+  margin-top: 10px;
+}
+
+.text-danger {
+  color: var(--danger);
+}
+
+/* ===== BUTTONS ===== */
+.card-footer-btns {
+  display: flex;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.text-btn {
+  flex: 1;
+  padding: 8px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.text-btn.edit {
+  background: #e8f5e9;
+  color: var(--success);
+}
+
+.text-btn.delete {
+  background: #fdeaea;
+  color: var(--danger);
+}
+
+.text-btn.delete.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ================= MODAL ================= */
+.modal-overlay {
+  position: fixed;
   top: 0;
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.6); /* Làm mờ ảnh khi hết hàng */
+  background: rgba(0,0,0,0.4);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 2;
-  backdrop-filter: blur(2px);
+  z-index: 999;
 }
 
-.oos-tag span {
-  background: #ff1744; /* Đỏ rực rỡ */
-  color: white;
-  padding: 8px 16px;
-  font-weight: 900;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 1.5px;
-  border-radius: 4px;
-  box-shadow: 0 4px 15px rgba(255, 23, 68, 0.4);
-  transform: rotate(-5deg); /* Làm nghiêng nhẹ cho cá tính */
+.modal-content {
+  background: white;
+  border-radius: 20px;
+  width: 600px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-md);
 }
 
-.card-body { padding: 20px; flex-grow: 1; }
-.card-body h3 { margin: 0 0 10px; font-size: 19px; font-weight: 800; }
-
-.meta-info p { font-size: 14px; color: var(--text-sub); margin: 6px 0; }
-.meta-info span { color: var(--text-main); font-weight: 700; }
-
-/* NÚT BẤM (Đã tách xa nhau và làm rõ ràng) */
-.card-footer { 
-  display: flex; 
-  gap: 15px; /* Tăng khoảng cách */
-  padding: 15px 20px 20px; 
-  border-top: 1px solid var(--border);
+.item-modal-xl {
+  width: 650px;
 }
 
-.text-btn { 
-  flex: 1; 
-  padding: 10px; 
-  border-radius: 12px; 
-  font-weight: 800; 
-  font-size: 13px;
-  text-align: center;
-  border: none;
+/* ===== FORM ===== */
+.form-scroll-area {
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.form-scroll-area label {
+  display: block;
+  margin-top: 15px;
+  font-weight: 600;
+}
+
+.form-scroll-area input,
+.form-scroll-area select {
+  width: 100%;
+  padding: 10px;
+  margin-top: 5px;
+  border-radius: var(--radius-md);
+  border: 1px solid #ddd;
+}
+
+/* 2 column */
+.form-row-2 {
+  display: flex;
+  gap: 15px;
+}
+
+.form-row-2 > div {
+  flex: 1;
+}
+
+/* ===== IMAGE UPLOAD ===== */
+.image-edit-container {
+  margin-top: 20px;
+}
+
+.upload-grid {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.upload-box {
+  width: 90px;
+  height: 90px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px dashed #ccc;
+  position: relative;
   cursor: pointer;
-  transition: 0.2s;
 }
 
-/* Nút Edit màu xanh lá nhẹ nhàng */
-.text-btn.edit { 
-  color: var(--success); 
-  background: #e8f5e9; 
-}
-.text-btn.edit:hover { background: #c8e6c9; }
-
-/* Nút Delete màu đỏ có độ giãn cách tốt */
-.text-btn.delete { 
-  color: var(--danger); 
-  background: #fdeaea; 
-}
-.text-btn.delete:hover:not(.disabled) { background: #f9d2d2; }
-
-.text-btn.delete.disabled {
-  background: #f5f5f5;
-  color: #bdbdbd;
-  cursor: not-allowed;
-  opacity: 0.6;
+.upload-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-/* --- TABLE VIEW --- */
-.ui-table td { padding: 20px 15px; }
-.actions-td { display: flex; gap: 20px; justify-content: center; }
-
-.link-action { 
-  text-decoration: none; 
-  font-weight: 800; 
-  font-size: 13px;
+.btn-plus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  color: #999;
 }
-.link-action.edit { color: #1565c0; }
-.link-action.delete { color: var(--danger); }
+
+.btn-del-mini {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  background: red;
+  color: white;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  width: 18px;
+  height: 18px;
+  font-size: 12px;
+}
+
+/* ===== ACTIONS ===== */
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 15px 20px;
+  border-top: 1px solid var(--border);
+  gap: 10px;
+}
+
+.btn-cancel {
+  background: #eee;
+  border: none;
+  padding: 10px 15px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.btn-save {
+  background: var(--primary);
+  color: white;
+  border: none;
+  padding: 10px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+}

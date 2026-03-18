@@ -80,22 +80,24 @@ const WarehouseDashboard = () => {
 
       {/* ===== TABS ===== */}
       <div className="tabs">
-        <button onClick={() => navigate("/admin/warehouse/warehouses")}>
+        <button onClick={() => navigate("/admin/warehouse/list")}>
           Warehouses
         </button>
-
+        
         <button
           className="active"
-          onClick={() => navigate("/admin/warehouse/locations")}
+          onClick={() => navigate("/admin/warehouse/location")}
         >
           Locations
         </button>
-
-        <button onClick={() => navigate("/admin/warehouse/requests")}>
+        
+        <button onClick={() => navigate("/admin/warehouse/request")}
+        >
           Requests
         </button>
-
-        <button onClick={() => navigate("/admin/warehouse/history")}>
+        
+        <button onClick={() => navigate("/admin/warehouse/request-history")}
+        >
           Request History
         </button>
       </div>

@@ -126,13 +126,28 @@ export const createRequest = (data: any) => {
   return apiUtils.post(`${BASE}/requests`, body);
 };
 
-export const updateRequestStatus = (id: string | number, status: string, reason: any = "") => {
-  const cleanId = String(id).replace(/[^\d]/g, ''); 
-  const cleanReason = typeof reason === 'string' ? reason : "";
+export const updateRequestStatus = (
+  id: string | number,
+  status: string,
+  reason: any = ""
+) => {
+  const cleanId = String(id).replace(/[^\d]/g, '');
 
-  return apiUtils.post(`${BASE}/requests/${cleanId}/status/${status}`, null, { 
-    params: { reason: cleanReason } 
-  });
+  const finalReason =
+    typeof reason === "string" && reason.trim() !== ""
+      ? reason
+      : status === "ACCEPTED"
+      ? "Approved"
+      : "Rejected";
+
+  // 🔥 FIX: đổi lại POST
+  return apiUtils.post(
+    `${BASE}/requests/${cleanId}/status/${status}`,
+    null,
+    {
+      params: { reason: finalReason }
+    }
+  );
 };
 
 export const getRequestHistory = (params?: any) => 

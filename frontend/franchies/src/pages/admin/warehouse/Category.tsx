@@ -97,13 +97,13 @@ const Category = () => {
   return (
     <div className="category-page-wrapper">
       <div className="top-nav-bar">
-        <button className="btn-back-link" onClick={() => navigate("/admin/warehouse/warehouses")}>
+        <button className="btn-back-link" onClick={() => navigate("/admin/warehouse/list")}>
           ← Back to Warehouses
         </button>
       </div>
 
       <div className="item-tab-header">
-        <button className="tab-btn" onClick={() => navigate(`/admin/warehouse/items?warehouseId=${warehouseId}`)}>Items</button>
+        <button className="tab-btn" onClick={() => navigate(`/admin/warehouse/item?warehouseId=${warehouseId}`)}>Items</button>
         <button className="tab-btn active">Categories</button>
       </div>
 

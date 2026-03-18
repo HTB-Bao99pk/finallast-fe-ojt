@@ -110,7 +110,7 @@ const Location = () => {
           <button className="btn-outline" onClick={() => navigate("/admin/warehouse")}>
             <span>📊</span> Dashboard
           </button>
-          <button className="btn-outline" onClick={() => navigate("/admin/warehouse/warehouses")}>
+          <button className="btn-outline" onClick={() => navigate("/admin/warehouse/list")}>
             <span>🏠</span> Warehouses
           </button>
           <button className="btn-add" onClick={handleOpenAdd}>+ Add Location</button>

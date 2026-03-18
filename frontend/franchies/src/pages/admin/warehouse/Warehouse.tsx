@@ -108,7 +108,7 @@ const Warehouse = () => {
         <h1>Warehouses Management</h1>
         <div className="header-actions">
           <button className="btn-sec" onClick={() => navigate("/admin/warehouse")}>Dashboard</button>
-          <button className="btn-sec" onClick={() => navigate("/admin/warehouse/locations")}>Locations</button>
+          <button className="btn-sec" onClick={() => navigate("/admin/warehouse/location")}>Locations</button>
           <button className="btn-pri" onClick={handleOpenAdd}>+ Add Warehouse</button>
         </div>
       </div>
@@ -146,7 +146,7 @@ const Warehouse = () => {
                 <td>
                   <div className="actions-cell">
                     {/* Changed from Items to View Items */}
-                    <button className="text-btn view" onClick={() => navigate(`/admin/warehouse/items?warehouseId=${w.id}`)}>View Items</button>
+                    <button className="text-btn view" onClick={() => navigate(`/admin/warehouse/item?warehouseId=${w.id}`)}>View Items</button>
                     <button className="text-btn edit" onClick={() => handleEdit(w)}>Edit</button>
                     <button className={`text-btn toggle ${w.status === 'ACTIVE' ? 'deactivate' : 'activate'}`} onClick={() => handleToggle(w)}>
                       {w.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}

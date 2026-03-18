@@ -22,7 +22,7 @@ const MainRoute = () => {
   return (
     <BrowserRouter>
       <Routes>
-        {/* --- Public & Common Routes --- */}
+        {/* --- Public Routes --- */}
         <Route path="/" element={<HomePage />} />
         <Route path="/redeem" element={<RedeemPoints />} />
         <Route path="/staff/scan" element={<StaffScanPage />} />
@@ -31,30 +31,24 @@ const MainRoute = () => {
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Dashboard />} />
           
-          {/* Loyalty & Marketing */}
           <Route path="coupons" element={<CouponManagement />} />
           <Route path="promotions" element={<PromotionManagement />} />
           <Route path="loyalty" element={<LoyaltyPage />} />
           <Route path="rewards" element={<RewardPage />} />
           
-          {/* New Admin Sections (Coming Soon) */}
-          <Route path="transactions" element={<div style={{padding: '2rem'}}>Lịch Sử Giao Dịch - Coming Soon</div>} />
-          <Route path="customers" element={<div style={{padding: '2rem'}}>Quản Lý Khách Hàng - Coming Soon</div>} />
-          <Route path="settings" element={<div style={{padding: '2rem'}}>Cài Đặt - Coming Soon</div>} />
+          <Route path="transactions" element={<div style={{padding: '2rem'}}>Coming Soon</div>} />
+          <Route path="customers" element={<div style={{padding: '2rem'}}>Coming Soon</div>} />
+          <Route path="settings" element={<div style={{padding: '2rem'}}>Coming Soon</div>} />
 
-          {/* Warehouse Management Section */}
-          <Route path="warehouse">
-            <Route index element={<DashboardWarehouse />} />
-            <Route path="warehouses" element={<Warehouse />} />
-            <Route path="categories" element={<Category />} />
-            <Route path="items" element={<Item />} />
-            <Route path="locations" element={<Location />} />
-            <Route path="requests" element={<RequestPage />} />
-            <Route path="history" element={<RequestHistoryPage />} />
-          </Route>
-        </Route>
+          <Route path="warehouse" element={<DashboardWarehouse />} />
+          <Route path="warehouse/warehouses" element={<Warehouse />} />
+          <Route path="warehouse/categories" element={<Category />} />
+          <Route path="warehouse/items" element={<Item />} />
+          <Route path="warehouse/locations" element={<Location />} />
+          <Route path="warehouse/requests" element={<RequestPage />} />
+          <Route path="warehouse/history" element={<RequestHistoryPage />} />
+        </Route> 
 
-        {/* Bạn có thể thêm các route riêng cho Staff/Supplier tại đây nếu cần */}
       </Routes>
     </BrowserRouter>
   );

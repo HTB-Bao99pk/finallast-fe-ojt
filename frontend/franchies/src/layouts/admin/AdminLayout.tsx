@@ -100,12 +100,12 @@ const AdminLayout = () => {
           </Link>
 
           {/* ✅ WAREHOUSE → DASHBOARD */}
-          <Link
+          <Link 
             to="/admin/warehouse"
             className={`nav-item ${isActive("/admin/warehouse") ? "active" : ""}`}
-          >
-            <span className="nav-icon">📦</span>
-            <span>Warehouse</span>
+            >
+              <span className="nav-icon">📦</span>
+              <span>Warehouse Management</span>
           </Link>
 
           {/* TRANSACTION */}

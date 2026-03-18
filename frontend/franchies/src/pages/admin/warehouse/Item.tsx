@@ -119,7 +119,7 @@ const Item = () => {
   return (
     <div className="item-page-wrapper">
       <div className="top-nav-bar">
-        <button className="btn-back-link" onClick={() => navigate("/admin/warehouse/warehouses")}>
+        <button className="btn-back-link" onClick={() => navigate("/admin/warehouse/list")}>
           ← Back to Warehouses
         </button>
       </div>
@@ -128,7 +128,7 @@ const Item = () => {
         <button className="tab-btn active">Items</button>
         <button 
           className="tab-btn" 
-          onClick={() => navigate(`/admin/warehouse/categories?warehouseId=${warehouseId}`)}
+          onClick={() => navigate(`/admin/warehouse/category?warehouseId=${warehouseId}`)}
         >
           Categories
         </button>

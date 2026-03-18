@@ -31,6 +31,17 @@ import { ContractDetail } from "../../pages/admin/contract/ContractDetail";
 import { OperationalConfig } from "../../pages/admin/OperationalConfig";
 import { WarehouseMapping } from "../../pages/admin/WarehouseMapping";
 import { SupplierMappingApproval } from "../../pages/admin/SupplierMappingApproval";
+
+
+// Admin — Warehouse feature pages
+import WarehouseDashboard from "../../pages/admin/warehouse/Dashboard";
+import Warehouse from "../../pages/admin/warehouse/Warehouse";
+import Category from "../../pages/admin/warehouse/Category";
+import Item from "../../pages/admin/warehouse/Item";
+import Location from "../../pages/admin/warehouse/Location";
+import RequestPage from "../../pages/admin/warehouse/RequestPage";
+import RequestHistoryPage from "../../pages/admin/warehouse/RequestHistoryPage";
+
 // Admin — Supplier feature pages
 import SupplierDashboard from "../../features/supplier/pages/SupplierDashboardPage";
 import SupplierList from "../../features/supplier/pages/SupplierListPage";
@@ -127,6 +138,16 @@ export const router = createBrowserRouter([
       { path: "op-config", Component: OperationalConfig },
       { path: "warehouse-mapping", Component: WarehouseMapping },
       { path: "supplier-approval", Component: SupplierMappingApproval },
+
+      // Warehouse Management
+      { path: "warehouse", Component: WarehouseDashboard },
+      { path: "warehouse/list", Component: Warehouse },
+      { path: "warehouse/category", Component: Category },
+      { path: "warehouse/item", Component: Item },
+      { path: "warehouse/location", Component: Location },
+      { path: "warehouse/request", Component: RequestPage },
+      { path: "warehouse/request-history", Component: RequestHistoryPage },
+      
       // Supplier Management routes
       { path: "suppliers", Component: SupplierList },
       { path: "suppliers/dashboard", Component: SupplierDashboard },
