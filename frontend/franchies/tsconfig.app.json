@@ -15,16 +15,19 @@
     "noEmit": true,
     "jsx": "react-jsx",
 
-    /* ✅ FIX alias */
+    /* ✅ Giữ lại Alias để import từ src bằng ký hiệu @ */
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"]
     },
 
-    /* optional: giảm strict để dễ code */
+    /* Hợp nhất các quy tắc Linting & Strict */
     "strict": false,
     "noUnusedLocals": false,
-    "noUnusedParameters": false
+    "noUnusedParameters": false,
+    "erasableSyntaxOnly": false,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true
   },
   "include": ["src"]
 }
