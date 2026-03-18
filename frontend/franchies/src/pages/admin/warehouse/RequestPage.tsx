@@ -16,10 +16,8 @@ export default function RequestPage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  // ID kho mặc định
   const warehouseId = 1;
 
-  // Form state khớp với RequestRequestDto.java
   const [formData, setFormData] = useState({
     requestType: "IMPORT",
     itemName: "",
@@ -31,15 +29,21 @@ export default function RequestPage() {
   const load = async () => {
     setLoading(true);
     try {
+      // Gọi API với size lớn để lấy toàn bộ dữ liệu trên 1 trang
       const [resReq, resItems] = await Promise.all([
-        getRequests(),
+        getRequests({ page: 1, size: 1000 }), 
         getItemsByWarehouse(warehouseId)
       ]);
       
-      setData(resReq.data?.content || []);
+      // Bóc tách dữ liệu linh hoạt để tránh mất list
+      const apiResponse = resReq.data;
+      const actualContent = apiResponse?.data?.content || apiResponse?.content || apiResponse?.data || [];
+      
+      setData(Array.isArray(actualContent) ? actualContent : []);
       setItemList(resItems?.data || []);
     } catch (error) {
       console.error("Load error:", error);
+      setData([]);
     } finally {
       setLoading(false);
     }
@@ -51,18 +55,11 @@ export default function RequestPage() {
 
   const handleApproveReject = async (id: number, status: string) => {
     try {
-      // Backend nhận @RequestParam(required = false) String reason
-      // Đảm bảo truyền string rõ ràng, không để undefined
-      const defaultReason = ""; 
-      await updateRequestStatus(id, status, defaultReason);
-      
+      await updateRequestStatus(id, status, "");
       alert(`Request ${status} successfully!`);
       load();
     } catch (error: any) {
-      // Hiển thị lỗi chi tiết từ Backend nếu có
-      const msg = error.response?.data?.message || "System logic error (500)";
-      console.error("API Error details:", error.response?.data);
-      alert(`Action failed: ${msg}`);
+      alert(error.response?.data?.message || "Action failed");
     }
   };
 
@@ -72,7 +69,6 @@ export default function RequestPage() {
         return alert("Please select an item and enter a valid quantity");
       }
 
-      // Payload khớp chính xác với record RequestRequestDto trong Java
       const payload = {
         ...formData,
         quantity: Number(formData.quantity),
@@ -84,16 +80,8 @@ export default function RequestPage() {
       await createRequest(payload);
       alert("Request created successfully!");
       setIsModalOpen(false);
-      
-      // Reset form
-      setFormData({ 
-        requestType: "IMPORT", 
-        itemName: "", 
-        quantity: 1, 
-        franchiseId: "", 
-        supplierId: "" 
-      });
-      load();
+      setFormData({ requestType: "IMPORT", itemName: "", quantity: 1, franchiseId: "", supplierId: "" });
+      load(); // Load lại toàn bộ danh sách
     } catch (error) {
       alert("Failed to create request!");
     }
@@ -118,7 +106,7 @@ export default function RequestPage() {
         </div>
 
         <div className="filter-group">
-          {["ALL", "PENDING", "APPROVED", "REJECTED"].map(s => (
+          {["ALL", "PENDING", "ACCEPTED", "REJECTED"].map(s => (
             <button 
               key={s} 
               className={`filter-btn ${filter === s ? "active" : ""}`} 
@@ -130,59 +118,55 @@ export default function RequestPage() {
         </div>
 
         <div className="table-card">
-          <table className="custom-table">
-            <thead>
-              <tr>
-                <th>No.</th>
-                <th>Item Name</th>
-                <th>Type</th>
-                <th>Qty</th>
-                <th>Status</th>
-                <th style={{ textAlign: 'center' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan={6} style={{ textAlign: 'center' }}>Loading...</td></tr>
-              ) : filteredData.length === 0 ? (
-                <tr><td colSpan={6} style={{ textAlign: 'center' }}>No requests found.</td></tr>
-              ) : filteredData.map((r, index) => (
-                <tr key={r.id}>
-                  <td>{index + 1}</td>
-                  <td><strong>{r.itemName}</strong></td>
-                  <td>
-                    <span className={`badge-type ${r.requestType?.toLowerCase()}`}>
-                      {r.requestType}
-                    </span>
-                  </td>
-                  <td>{r.quantity}</td>
-                  <td>
-                    <span className={`status-pill ${r.status?.toLowerCase()}`}>
-                      {r.status}
-                    </span>
-                  </td>
-                  <td style={{ textAlign: 'center' }}>
-                    {r.status === "PENDING" && (
-                      <div className="action-btns-flex">
-                        <button 
-                          className="btn-approve" 
-                          onClick={() => handleApproveReject(r.id, "APPROVED")}
-                        >
-                          Approve
-                        </button>
-                        <button 
-                          className="btn-reject" 
-                          onClick={() => handleApproveReject(r.id, "REJECTED")}
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    )}
-                  </td>
+          <div className="table-responsive" style={{ maxHeight: '600px', overflowY: 'auto' }}>
+            <table className="custom-table">
+              <thead>
+                <tr>
+                  <th>No.</th>
+                  <th>Item Name</th>
+                  <th>Type</th>
+                  <th>Qty</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: 'center' }}>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan={6} style={{ textAlign: 'center' }}>Loading...</td></tr>
+                ) : filteredData.length === 0 ? (
+                  <tr><td colSpan={6} style={{ textAlign: 'center' }}>No requests found.</td></tr>
+                ) : filteredData.map((r, index) => (
+                  <tr key={r.id}>
+                    <td>{index + 1}</td>
+                    <td><strong>{r.itemName}</strong></td>
+                    <td>
+                      <span className={`badge-type ${r.requestType?.toLowerCase()}`}>
+                        {r.requestType}
+                      </span>
+                    </td>
+                    <td>{r.quantity}</td>
+                    <td>
+                      <span className={`status-pill ${r.status?.toLowerCase()}`}>
+                        {r.status}
+                      </span>
+                    </td>
+                    <td style={{ textAlign: 'center' }}>
+                      {r.status === "PENDING" && (
+                        <div className="action-btns-flex">
+                          <button className="btn-approve" onClick={() => handleApproveReject(r.id, "ACCEPTED")}>
+                            Accepted
+                          </button>
+                          <button className="btn-reject" onClick={() => handleApproveReject(r.id, "REJECTED")}>
+                            Reject
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -195,12 +179,7 @@ export default function RequestPage() {
               <label>Transaction Type</label>
               <select 
                 value={formData.requestType} 
-                onChange={e => setFormData({
-                    ...formData, 
-                    requestType: e.target.value,
-                    franchiseId: "", 
-                    supplierId: ""
-                })}
+                onChange={e => setFormData({...formData, requestType: e.target.value, franchiseId: "", supplierId: ""})}
               >
                 <option value="IMPORT">IMPORT (From Supplier)</option>
                 <option value="EXPORT">EXPORT (To Franchise)</option>
@@ -230,22 +209,12 @@ export default function RequestPage() {
               {formData.requestType === "IMPORT" ? (
                 <>
                   <label>Supplier ID</label>
-                  <input 
-                    type="number" 
-                    placeholder="Enter Supplier ID..."
-                    value={formData.supplierId} 
-                    onChange={e => setFormData({...formData, supplierId: e.target.value})} 
-                  />
+                  <input type="number" value={formData.supplierId} onChange={e => setFormData({...formData, supplierId: e.target.value})} />
                 </>
               ) : (
                 <>
                   <label>Franchise ID</label>
-                  <input 
-                    type="number" 
-                    placeholder="Enter Franchise ID..."
-                    value={formData.franchiseId} 
-                    onChange={e => setFormData({...formData, franchiseId: e.target.value})} 
-                  />
+                  <input type="number" value={formData.franchiseId} onChange={e => setFormData({...formData, franchiseId: e.target.value})} />
                 </>
               )}
             </div>

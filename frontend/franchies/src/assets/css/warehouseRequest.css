@@ -82,3 +82,38 @@
   gap: 8px;
   justify-content: center;
 }
+
+.pagination-wrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  gap: 15px;
+  border-top: 1px solid #eee;
+}
+
+.page-nav-btn {
+  padding: 8px 16px;
+  border: 1px solid #7B3F1B;
+  background: #fff;
+  color: #7B3F1B;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.page-nav-btn:disabled {
+  border-color: #ccc;
+  color: #ccc;
+  cursor: not-allowed;
+}
+
+.page-nav-btn:not(:disabled):hover {
+  background: #7B3F1B;
+  color: #fff;
+}
+
+.page-info {
+  font-size: 14px;
+  color: #555;
+}

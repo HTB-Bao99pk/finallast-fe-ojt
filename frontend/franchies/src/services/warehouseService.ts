@@ -83,13 +83,24 @@ export const updateLocation = (id: number, data: any) =>
 export const deleteLocation = (id: number) => 
   apiUtils.delete(`${BASE}/locations/${id}`);
 
-export const getRequests = (params?: any) => 
-  apiUtils.get(`${BASE}/requests`, { params });
-
 /**
- * CREATE REQUEST:
- * Matches RequestRequestDto.java
+ * FIX: Gửi page=1 làm mặc định. 
+ * Controller dùng page - 1 nên gửi 1 sẽ ra 0 (Trang đầu tiên trong Database)
  */
+export const getRequests = (query: any = {}) => {
+  // KHÔNG trừ 1 ở đây nữa, vì Backend Controller đã tự trừ rồi
+  const pageValue = query.page || 1; 
+  
+  return apiUtils.get(`${BASE}/requests`, { 
+    params: { 
+      page: pageValue, 
+      size: query.size || 10,
+      type: query.type || undefined,
+      status: query.status || undefined
+    } 
+  });
+};
+
 export const createRequest = (data: any) => {
   const body = {
     requestType: data.requestType,
@@ -104,14 +115,13 @@ export const createRequest = (data: any) => {
   return apiUtils.post(`${BASE}/requests`, body);
 };
 
-/**
- * UPDATE REQUEST STATUS (FIXED 500 ERROR):
- * 1. Second argument of axios.post is the request body (null).
- * 2. Third argument is the config object (params).
- */
-export const updateRequestStatus = (id: string | number, status: string, reason: string = "") => {
-  return apiUtils.post(`${BASE}/requests/${id}/status/${status}`, null, { 
-    params: { reason } 
+
+export const updateRequestStatus = (id: string | number, status: string, reason: any = "") => {
+  const cleanId = String(id).replace(/[^\d]/g, ''); 
+  const cleanReason = typeof reason === 'string' ? reason : "";
+
+  return apiUtils.post(`${BASE}/requests/${cleanId}/status/${status}`, null, { 
+    params: { reason: cleanReason } 
   });
 };
 
