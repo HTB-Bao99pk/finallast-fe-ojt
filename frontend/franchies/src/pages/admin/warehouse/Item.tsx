@@ -36,14 +36,26 @@ const Item = () => {
     setLoading(true);
     try {
       const res = await getItemsByWarehouse(Number(warehouseId));
+      // Giữ nguyên logic lọc Item ACTIVE của bạn
       setItems((res?.data || []).filter((i: any) => i.status === "ACTIVE"));
     } catch (err) { console.error(err); }
     finally { setLoading(false); }
   };
 
   const fetchCats = async () => {
-    const res = await getCategories(Number(warehouseId));
-    setCategories(res?.data || []);
+    try {
+      const res = await getCategories(Number(warehouseId));
+      const categoryData = res?.data?.data || res?.data || [];
+      
+      // FIX: Chỉ lấy những Category có status khác INACTIVE
+      const activeCats = Array.isArray(categoryData) 
+        ? categoryData.filter((c: any) => c.status !== "INACTIVE") 
+        : [];
+        
+      setCategories(activeCats);
+    } catch (err) {
+      console.error("Failed to fetch categories:", err);
+    }
   };
 
   const filteredItems = useMemo(() => {
@@ -166,7 +178,6 @@ const Item = () => {
           <div className="modal-content item-modal-xl">
             <h2>{editingItem ? "Update Item" : "Create Item"}</h2>
             <div className="form-scroll-area">
-              {/* Form giữ nguyên logic của bạn */}
               <label>Name</label>
               <input type="text" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
               <div className="form-row-2">
@@ -186,6 +197,7 @@ const Item = () => {
               </div>
               <label>Supplier</label>
               <input type="text" value={formData.supplierName} onChange={e => setFormData({...formData, supplierName: e.target.value})} />
+              
               <div className="image-edit-container">
                 <label>Images</label>
                 <div className="upload-grid">

@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { 
   getCategories, 
@@ -20,48 +20,76 @@ const Category = () => {
   const location = useLocation();
   const warehouseId = new URLSearchParams(location.search).get("warehouseId");
 
-  useEffect(() => { if (warehouseId) loadData(); }, [warehouseId]);
+  useEffect(() => { 
+    if (warehouseId) loadData(); 
+  }, [warehouseId]);
 
   const loadData = async () => {
-    const [resCats, resItems] = await Promise.all([
-      getCategories(Number(warehouseId)),
-      getItemsByWarehouse(Number(warehouseId))
-    ]);
-    // Lấy toàn bộ danh mục từ API
-    setCategories(resCats?.data || []);
-    setItems(resItems?.data || []);
-  };
+    try {
+      const [resCats, resItems] = await Promise.all([
+        getCategories(Number(warehouseId)),
+        getItemsByWarehouse(Number(warehouseId))
+      ]);
 
-  // Sắp xếp theo thứ tự hiển thị (displayOrder) trước khi render
-  const sortedCategories = useMemo(() => {
-    return [...categories].sort((a, b) => a.displayOrder - b.displayOrder);
-  }, [categories]);
+      const categoryArray = resCats?.data?.data || resCats?.data || [];
+      const itemArray = resItems?.data?.data || resItems?.data || [];
+
+      // FIX: Chỉ hiển thị những danh mục không phải INACTIVE
+      const activeCats = Array.isArray(categoryArray) 
+        ? categoryArray.filter((c: any) => c.status !== "INACTIVE") 
+        : [];
+
+      setCategories(activeCats);
+      setItems(Array.isArray(itemArray) ? itemArray : []);
+    } catch (error) {
+      console.error("Load data failed:", error);
+    }
+  };
 
   const handleSave = async () => {
     if (!formData.name) return;
     try {
       if (editCat) {
-        await updateCategory(editCat.id, formData);
+        // FIX LỖI 400: Gửi đủ các trường theo CategoryUpdateRequestDto
+        const updatePayload = {
+          name: formData.name,
+          description: formData.description || "",
+          displayOrder: Number(formData.displayOrder) || 0,
+          status: editCat.status || "ACTIVE" // Bắt buộc phải có status
+        };
+        await updateCategory(editCat.id, updatePayload);
       } else {
-        await createCategory({ ...formData, warehouseId: Number(warehouseId), status: "ACTIVE" });
+        // Tạo mới theo CategoryRequestDto
+        const createPayload = {
+          name: formData.name,
+          description: formData.description || "",
+          displayOrder: Number(formData.displayOrder) || 0,
+          warehouseId: Number(warehouseId)
+        };
+        await createCategory(createPayload);
       }
       setIsModalOpen(false);
       loadData();
-    } catch (err) { alert("Error saving category."); }
+    } catch (err: any) {
+      console.error("Save error:", err.response?.data);
+      alert(err.response?.data?.message || "Lỗi khi lưu danh mục (400). Hãy kiểm tra lại các trường bắt buộc.");
+    }
   };
 
   const handleHardDelete = async (c: any) => {
-    const hasItems = items.some(item => item.catergoryName === c.name);
-    if (hasItems) {
-      alert("Cannot delete! This category contains items.");
+    const isUsed = items.some(item => item.categoryName === c.name || item.catergoryName === c.name);
+    
+    if (isUsed) {
+      alert("Không thể xóa! Danh mục này đang chứa sản phẩm.");
       return;
     }
-    if (window.confirm(`Permanently delete category: ${c.name}?`)) {
+
+    if (window.confirm(`Bạn có chắc chắn muốn xóa danh mục: ${c.name}?`)) {
       try {
         await deleteCategory(c.id);
-        loadData();
+        loadData(); // Load lại để filter sẽ tự loại bỏ bản ghi INACTIVE
       } catch (err: any) {
-        alert(err.response?.data?.message || "Error deleting category.");
+        alert(err.response?.data?.message || "Lỗi khi xóa danh mục.");
       }
     }
   };
@@ -95,26 +123,27 @@ const Category = () => {
           <table className="category-table">
             <thead>
               <tr>
-                <th style={{ width: '60px' }}>No.</th>
                 <th>Category Name</th>
                 <th>Description</th>
                 <th style={{ width: '150px', textAlign: 'center' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {sortedCategories.map((c, index) => {
-                const isUsed = items.some(item => item.catergoryName === c.name);
+              {categories.map((c) => {
+                const isUsed = items.some(item => item.categoryName === c.name || item.catergoryName === c.name);
                 return (
                   <tr key={c.id}>
-                    {/* Hiển thị số thứ tự tăng dần */}
-                    <td>{index + 1}</td>
                     <td><strong>{c.name}</strong></td>
                     <td>{c.description || "—"}</td>
                     <td>
                       <div className="action-buttons">
                         <button className="btn-edit-sm" onClick={() => { 
                           setEditCat(c); 
-                          setFormData({ name: c.name, description: c.description, displayOrder: c.displayOrder }); 
+                          setFormData({ 
+                            name: c.name, 
+                            description: c.description || "", 
+                            displayOrder: c.displayOrder || 0 
+                          }); 
                           setIsModalOpen(true); 
                         }}>Edit</button>
                         <button 

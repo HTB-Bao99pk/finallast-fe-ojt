@@ -59,12 +59,28 @@ export const uploadItemImages = (itemId: number, files: File[]) => {
 export const deleteItemImageByUrl = (imageUrl: string) => 
   apiUtils.delete(`${BASE}/items/images`, { params: { imageUrl } });
 
-export const getCategories = (warehouseId?: number) => 
-  apiUtils.get(`${BASE}/categories`, { params: { warehouseId } });
+/**
+ * FIX: Khớp với @GetMapping("/warehouse/{warehouseId}")
+ */
+export const getCategories = (warehouseId?: number) => {
+  if (warehouseId) {
+    return apiUtils.get(`${BASE}/categories/warehouse/${warehouseId}`);
+  }
+  return apiUtils.get(`${BASE}/categories`);
+};
 
-export const createCategory = (data: any) => apiUtils.post(`${BASE}/categories`, data);
-export const updateCategory = (id: number, data: any) => apiUtils.put(`${BASE}/categories/${id}`, data);
-export const deleteCategory = (id: number) => apiUtils.delete(`${BASE}/categories/${id}`);
+export const createCategory = (data: any) => 
+  apiUtils.post(`${BASE}/categories`, data);
+
+/**
+ * UPDATE: Khớp với CategoryUpdateRequestDto
+ */
+export const updateCategory = (id: number, data: any) => {
+  return apiUtils.put(`${BASE}/categories/${id}`, data);
+};
+
+export const deleteCategory = (id: number) => 
+  apiUtils.delete(`${BASE}/categories/${id}`);
 
 /**
  * ==========================================
@@ -83,12 +99,7 @@ export const updateLocation = (id: number, data: any) =>
 export const deleteLocation = (id: number) => 
   apiUtils.delete(`${BASE}/locations/${id}`);
 
-/**
- * FIX: Gửi page=1 làm mặc định. 
- * Controller dùng page - 1 nên gửi 1 sẽ ra 0 (Trang đầu tiên trong Database)
- */
 export const getRequests = (query: any = {}) => {
-  // KHÔNG trừ 1 ở đây nữa, vì Backend Controller đã tự trừ rồi
   const pageValue = query.page || 1; 
   
   return apiUtils.get(`${BASE}/requests`, { 
@@ -114,7 +125,6 @@ export const createRequest = (data: any) => {
   };
   return apiUtils.post(`${BASE}/requests`, body);
 };
-
 
 export const updateRequestStatus = (id: string | number, status: string, reason: any = "") => {
   const cleanId = String(id).replace(/[^\d]/g, ''); 
