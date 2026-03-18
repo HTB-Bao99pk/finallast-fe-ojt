@@ -1,4 +1,4 @@
-import { LayoutDashboard, ShoppingCart, Package, Store, Heart, Database, Shield, Building2, FileText, SlidersHorizontal, Warehouse, ShieldCheck, Truck, } from 'lucide-react';
+import { LayoutDashboard, ShoppingCart, Package, Store, Heart, Database, Shield, Building2, FileText, SlidersHorizontal, Warehouse, ShieldCheck, Truck } from 'lucide-react';
 export const adminNavItems = [
     { path: '/admin', label: 'Dashboard', icon: LayoutDashboard },
     { path: '/admin/franchises', label: 'Franchise Management', icon: Building2 },

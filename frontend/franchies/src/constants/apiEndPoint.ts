@@ -59,3 +59,17 @@ export const LOYALTY_RULE_URL = (franchiseId: number) =>
   `${LOYALTY_BASE_URL}/franchises/${franchiseId}/rules`;
 export const LOYALTY_RULE_BY_EVENT_URL = (franchiseId: number, eventType: string) =>
   `${LOYALTY_BASE_URL}/franchises/${franchiseId}/rules/event/${eventType}`;
+
+// Franchise Service - Contract APIs
+export const CONTRACT_BASE_URL = "/api/franchise-service/contracts";
+export const CONTRACT_BY_ID_URL = (id: string) => `/api/franchise-service/contracts/${id}`;
+export const CONTRACT_SEARCH_URL = "/api/franchise-service/contracts/search";
+export const CONTRACT_ACTIVATE_URL = (id: string) => `/api/franchise-service/contracts/${id}/activate`;
+export const CONTRACT_RENEW_URL = (id: string) => `/api/franchise-service/contracts/${id}/renew`;
+export const CONTRACT_TERMINATE_URL = (id: string) => `/api/franchise-service/contracts/${id}/terminate`;
+
+// Franchise Service - Franchise-Staff Mapping APIs
+export const FRANCHISE_STAFF_ASSIGN_URL = "/api/franchise-service/franchise-staff/assign";
+export const FRANCHISE_STAFF_BY_STAFF_URL = (staffId: string) => `/api/franchise-service/franchise-staff/staff/${staffId}/franchise`;
+export const FRANCHISE_STAFF_BY_FRANCHISE_URL = (franchiseId: string) => `/api/franchise-service/franchise-staff/franchise/${franchiseId}`;
+export const FRANCHISE_STAFF_REMOVE_URL = "/api/franchise-service/franchise-staff/remove";

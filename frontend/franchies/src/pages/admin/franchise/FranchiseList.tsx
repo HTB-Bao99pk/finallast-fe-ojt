@@ -1,9 +1,9 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Building2, Eye, Edit2, FileText, Settings, Globe, ChevronUp, ChevronDown, X, AlertTriangle, Power, Ban, CheckCircle, } from 'lucide-react';
-import { http } from '../../utils/axiosClient';
-import { getAdminFranchises, ADMIN_FRANCHISE_URL } from '../../features/franchise/api/franchiseApi';
-import { FranchiseStatusBadge, OnboardingStatusBadge } from '../../features/franchise/components/FranchiseBadges';
+import { Plus, Search, Building2, Eye, Edit2, FileText, Settings, Globe, ChevronUp, ChevronDown, X, AlertTriangle, Power, Ban, CheckCircle, Users, } from 'lucide-react';
+import { http } from '../../../utils/axiosClient';
+import { getAdminFranchises, ADMIN_FRANCHISE_URL } from '../../../features/franchise/api/franchiseApi';
+import { FranchiseStatusBadge, OnboardingStatusBadge } from '../../../features/franchise/components/FranchiseBadges';
 // ── Mock Data ─────────────────────────────────────────────────────────────────
 const MOCK = [
     { franchiseId: 'fr-001', franchiseCode: 'CC-HN-001', franchiseName: 'Capital Coffee Hoàn Kiếm', region: 'North', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', createdAt: '2025-01-10', updatedAt: '2026-02-28' },
@@ -400,6 +400,9 @@ export function FranchiseList() {
                         </button>
                         <button onClick={() => navigate(`/admin/franchise-detail?id=${fr.franchiseId}&tab=config`)} title="View Configuration" className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors">
                           <Settings className="w-4 h-4 text-gray-500"/>
+                        </button>
+                        <button onClick={() => navigate(`/admin/franchise-staff/${fr.franchiseId}`)} title="Manage Staff" className="p-1.5 hover:bg-blue-50 rounded-lg">
+                          <Users className="w-4 h-4 text-blue-600"/>
                         </button>
                       </div>
                     </td>

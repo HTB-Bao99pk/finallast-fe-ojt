@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
-import { http } from '../../utils/axiosClient';
-import { getFranchiseDetail, getFranchiseConfiguration, activateFranchise, deactivateFranchise } from '../../features/franchise/api/franchiseApi';
+import { getFranchiseDetail, getFranchiseConfiguration, activateFranchise, deactivateFranchise } from '../../../features/franchise/api/franchiseApi';
 import { ArrowLeft, Building2, Edit2, Power, Ban, FileText, Settings, CheckCircle, X, AlertTriangle, Clock, Globe, MapPin, Shield, RefreshCw, Plus, } from 'lucide-react';
-import { FranchiseStatusBadge } from '../../features/franchise/components/FranchiseBadges';
+import { FranchiseStatusBadge } from '../../../features/franchise/components/FranchiseBadges';
 // ── Mock Data ─────────────────────────────────────────────────────────────────
 const MOCK_FRANCHISE = {
     'fr-001': { franchiseId: 'fr-001', franchiseCode: 'CC-HN-001', franchiseName: 'Capital Coffee Hoàn Kiếm', address: '25 Đinh Tiên Hoàng, Hoàn Kiếm, Hà Nội', region: 'North', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', featureFlags: { loyaltyEnabled: true, onlineOrder: true, deliveryEnabled: false }, createdAt: '2025-01-10', updatedAt: '2026-02-28' },
@@ -17,7 +16,7 @@ const OWNERSHIP_HISTORY = [
 ];
 const CONTRACTS = [
     { contractId: 'ct-001', contractNumber: 'CTR-2025-001', status: 'ACTIVE', startDate: '2025-01-10', endDate: '2027-01-09', royaltyRate: 5.5 },
-    { contractId: 'ct-000', contractNumber: 'CTR-2024-001', status: 'TERMINATED', startDate: '2024-05-01', endDate: '2024-12-31', royaltyRate: 5.0 },
+    { contractId: 'ct-000', contractNumber: 'CTR-2024-001', status: 'TERMINATED', startDate: '2024-05-01', endDate: '2024-12-31', royaltyRate: 5 },
 ];
 const CONFIG_ITEMS = [
     { key: 'opening_hours', label: 'Opening Hours', configured: true, value: 'Mon–Sun 07:00–22:00' },
@@ -123,12 +122,11 @@ function AssignOwnerModal({ onClose, action }) {
 }
 // ── Main Component ─────────────────────────────────────────────────────────────
 export function FranchiseDetail() {
-  var _a, _b;
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const id = (_a = searchParams.get('id')) !== null && _a !== void 0 ? _a : 'fr-001';
+  const id = searchParams.get('id') ?? 'fr-001';
   const rawTab = searchParams.get('tab');
-  const [franchise, setFranchise] = useState((_b = MOCK_FRANCHISE[id]) !== null && _b !== void 0 ? _b : DEFAULT_FRANCHISE);
+  const [franchise, setFranchise] = useState(MOCK_FRANCHISE[id] ?? DEFAULT_FRANCHISE);
   const [activeTab, setActiveTab] = useState(rawTab !== null && rawTab !== void 0 ? rawTab : 'overview');
   const [showEdit, setShowEdit] = useState(false);
   const [showAssignOwner, setShowAssignOwner] = useState(null);
@@ -157,32 +155,34 @@ export function FranchiseDetail() {
           const obj = resp?.data ?? resp;
           if (mounted && obj) setFranchise(obj);
         } catch (err) {
-          setError(err.message || 'Failed to load franchise detail');
+          const message = err instanceof Error ? err.message : 'Failed to load franchise detail';
+          setError(message);
         } finally {
           if (mounted) setLoading(false);
         }
       }
       load();
       return () => { mounted = false; };
+    }, [id]);
 
-      useEffect(() => {
-        let mounted = true;
-        async function loadConfig() {
-          setConfigLoading(true);
-          setConfigError('');
-          try {
-            const resp = await getFranchiseConfiguration(id);
-            const obj = resp?.data ?? resp;
-            if (mounted) setConfigData(obj);
-          } catch (err) {
-            if (mounted) setConfigError(err.message || 'Failed to load configuration');
-          } finally {
-            if (mounted) setConfigLoading(false);
-          }
+    useEffect(() => {
+      let mounted = true;
+      async function loadConfig() {
+        setConfigLoading(true);
+        setConfigError('');
+        try {
+          const resp = await getFranchiseConfiguration(id);
+          const obj = resp?.data ?? resp;
+          if (mounted) setConfigData(obj);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : 'Failed to load configuration';
+          if (mounted) setConfigError(message);
+        } finally {
+          if (mounted) setConfigLoading(false);
         }
-        loadConfig();
-        return () => { mounted = false; };
-      }, [id]);
+      }
+      loadConfig();
+      return () => { mounted = false; };
     }, [id]);
     return (<div className="space-y-6">
       {loading && (<div className="p-3 text-sm text-gray-600">Loading franchise details…</div>)}
@@ -214,14 +214,15 @@ export function FranchiseDetail() {
                   setActionMsg('');
                   try {
                     const resp = await activateFranchise(id);
-                    if (resp && resp.success === true) {
+                    if (resp?.success === true) {
                       setActionMsg('Kích hoạt thành công');
                       setFranchise(f => ({ ...f, status: 'ACTIVE' }));
                     } else {
                       setActionMsg('Kích hoạt thất bại');
                     }
                   } catch (err) {
-                    setActionMsg('Kích hoạt thất bại');
+                    const message = err instanceof Error ? err.message : 'Kích hoạt thất bại';
+                    setActionMsg(message);
                   } finally {
                     setActionLoading(false);
                     setTimeout(() => setActionMsg(''), 3000);
@@ -235,14 +236,15 @@ export function FranchiseDetail() {
                   setActionMsg('');
                   try {
                     const resp = await deactivateFranchise(id);
-                    if (resp && resp.success === true) {
+                    if (resp?.success === true) {
                       setActionMsg('Hủy kích hoạt thành công');
                       setFranchise(f => ({ ...f, status: 'INACTIVE' }));
                     } else {
                       setActionMsg('Hủy kích hoạt thất bại');
                     }
-                  } catch (err) {
-                    setActionMsg('Hủy kích hoạt thất bại');
+                  } catch (err: unknown) {
+                    const message = err instanceof Error ? err.message : 'Hủy kích hoạt thất bại';
+                    setActionMsg(message);
                   } finally {
                     setActionLoading(false);
                     setTimeout(() => setActionMsg(''), 3000);
@@ -285,7 +287,7 @@ export function FranchiseDetail() {
               <h3 className="font-semibold text-gray-900 mb-4">Feature Flags</h3>
               <div className="space-y-2">
                 {Object.entries(franchise.featureFlags).map(([key, val]) => (<div key={key} className="flex items-center justify-between py-1.5">
-                    <span className="text-sm text-gray-700 capitalize">{key.replace(/([A-Z])/g, ' $1')}</span>
+                    <span className="text-sm text-gray-700 capitalize">{key.replaceAll(/([A-Z])/g, ' $1')}</span>
                     <span className={`w-8 h-5 rounded-full flex items-center justify-end px-1 transition-colors ${val ? 'bg-amber-500' : 'bg-gray-300'}`}>
                       <span className="w-3.5 h-3.5 rounded-full bg-white shadow"/>
                     </span>
@@ -399,7 +401,8 @@ export function FranchiseDetail() {
                               (k === 'orderingEnabled' && !!configData.orderingEnabled) ||
                               (k === 'autoOrderEnabled' && !!configData.autoOrderEnabled)
                             );
-                          } catch (e) {
+                          } catch (e: unknown) {
+                            console.error('Error checking feature flag', e);
                             return false;
                           }
                         }).length;
@@ -423,7 +426,8 @@ export function FranchiseDetail() {
                             (k === 'orderingEnabled' && !!configData.orderingEnabled) ||
                             (k === 'autoOrderEnabled' && !!configData.autoOrderEnabled)
                           );
-                        } catch (e) {
+                        } catch (e: unknown) {
+                          console.error('Error checking feature flag', e);
                           return false;
                         }
                       }).length;
@@ -471,7 +475,7 @@ export function FranchiseDetail() {
                 </div>
                 <div className="pb-4">
                   <p className="text-xs text-gray-500">{entry.timestamp} · {entry.actor}</p>
-                  <p className="text-sm font-medium text-gray-900 mt-0.5">{entry.action.replace(/_/g, ' ')}</p>
+                  <p className="text-sm font-medium text-gray-900 mt-0.5">{entry.action.replaceAll('_', ' ')}</p>
                   <p className="text-sm text-gray-600">{entry.detail}</p>
                 </div>
               </div>))}

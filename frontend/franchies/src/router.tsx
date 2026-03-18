@@ -18,6 +18,7 @@ import { Compliance } from "./pages/admin/Compliance";
 // Settings moved to shared component (src/components/Settings)
 import { FranchiseList } from "./features/franchise/pages/admin/FranchiseListPage";
 import { FranchiseDetail } from "./features/franchise/pages/admin/FranchiseDetailPage";
+import { FranchiseStaffPage } from "./features/franchise/pages/admin/FranchiseStaffPage";
 import { ContractList } from "./pages/admin/contract/ContractList";
 import { ContractDetail } from "./pages/admin/contract/ContractDetail";
 import { OperationalConfig } from "./pages/admin/OperationalConfig";
@@ -45,7 +46,8 @@ import { Schedule } from "./pages/manager/Schedule";
 import { FranchiseView } from "./features/franchise/pages/manager/FranchiseViewPage";
 import { FranchiseDetailView } from "./features/franchise/pages/manager/FranchiseDetailViewPage";
 import { FranchiseConfigPage } from "./features/franchise/pages/manager/FranchiseConfigPage";
-import { OpeningHoursPage } from "./pages/manager/OpeningHoursPage";
+import { ManagerFranchiseStaffPage } from "./features/franchise/pages/manager/ManagerFranchiseStaffPage";
+import { OpeningHoursPage } from "./pages/manager/franchise/OpeningHoursPage";
 import { SupplierRequestPage } from "./pages/manager/SupplierRequestPage";
 // Manager — Shift pages
 import ShiftDashboard from "./pages/manager/shift/ShiftDashboard";
@@ -122,6 +124,7 @@ export const router = createBrowserRouter([
             { path: "settings", Component: Settings },
             { path: "franchises", Component: FranchiseList },
             { path: "franchise-detail", Component: FranchiseDetail },
+            { path: "franchise-staff/:id", Component: FranchiseStaffPage },
             { path: "contracts", Component: ContractList },
             { path: "contract-detail", Component: ContractDetail },
             { path: "op-config", Component: OperationalConfig },
@@ -160,6 +163,17 @@ export const router = createBrowserRouter([
             { path: "*", Component: NotFound },
         ],
     },
+    // ── Franchise Staff Pages (Top-level as fallback) ────────────────────────
+    {
+        path: "/franchise-staff-admin/:id",
+        Component: FranchiseStaffPage,
+        ErrorBoundary,
+    },
+    {
+        path: "/franchise-staff-manager/:id",
+        Component: ManagerFranchiseStaffPage,
+        ErrorBoundary,
+    },
     // ── Manager portal ────────────────────────────────────────────────────────
     {
         path: "/manager",
@@ -177,6 +191,7 @@ export const router = createBrowserRouter([
             { path: "franchises", Component: FranchiseView },
             { path: "franchise-detail", Component: FranchiseDetailView },
             { path: "franchise-config", Component: FranchiseConfigPage },
+            { path: "franchise-staff/:id", Component: ManagerFranchiseStaffPage },
             { path: "opening-hours", Component: OpeningHoursPage },
             { path: "supplier-request", Component: SupplierRequestPage },
             // Shift routes

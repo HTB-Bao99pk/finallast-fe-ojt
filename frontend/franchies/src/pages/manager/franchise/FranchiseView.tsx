@@ -1,9 +1,8 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Building2, Eye, Globe, MapPin, ChevronUp, ChevronDown, Settings } from 'lucide-react';
-import { http } from '../../utils/axiosClient';
-import { getManagerFranchises } from '../../features/franchise/api/franchiseApi';
-import { FranchiseStatusBadge, OnboardingStatusBadge } from '../../features/franchise/components/FranchiseBadges';
+import { Search, Building2, Eye, Globe, MapPin, ChevronUp, ChevronDown, Settings, Users } from 'lucide-react';
+import { getManagerFranchises } from '../../../features/franchise/api/franchiseApi';
+import { FranchiseStatusBadge, OnboardingStatusBadge } from '../../../features/franchise/components/FranchiseBadges';
 
 const MOCK = [];
 export function FranchiseView() {
@@ -57,12 +56,13 @@ export function FranchiseView() {
             return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
         });
         return list;
-    }, [search, statusFilter, sortKey, sortDir]);
+    }, [search, statusFilter, sortKey, sortDir, franchises]);
     const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-    const SortIcon = ({ col }) => (col === sortKey
-        ? (sortDir === 'asc' ? <ChevronUp className="w-3 h-3 text-amber-600"/> : <ChevronDown className="w-3 h-3 text-amber-600"/>)
-        : <ChevronUp className="w-3 h-3 opacity-20"/>);
+    const getSortIcon = (col: string) => {
+      if (col !== sortKey) return <ChevronUp className="w-3 h-3 opacity-20"/>;
+      return sortDir === 'asc' ? <ChevronUp className="w-3 h-3 text-amber-600"/> : <ChevronDown className="w-3 h-3 text-amber-600"/>;
+    };
     return (<div className="space-y-6">
       {loading && (<div className="p-3 text-sm text-gray-600">Loading franchises…</div>)}
       {error && (<div className="p-3 text-sm text-red-600">{error}</div>)}
@@ -110,7 +110,7 @@ export function FranchiseView() {
             { key: 'status', label: 'Status' },
             { key: 'updatedAt', label: 'Updated At' },
         ]).map(col => (<th key={col.key} onClick={() => handleSort(col.key)} className="text-left py-3 px-4 text-gray-600 font-medium cursor-pointer hover:text-amber-700 select-none">
-                    <span className="flex items-center gap-1">{col.label} <SortIcon col={col.key}/></span>
+                    <span className="flex items-center gap-1">{col.label} {getSortIcon(col.key)}</span>
                   </th>))}
                 <th className="text-left py-3 px-4 text-gray-600 font-medium">Onboarding</th>
                 <th className="text-center py-3 px-4 text-gray-600 font-medium">Actions</th>
@@ -132,6 +132,9 @@ export function FranchiseView() {
                       <div className="flex items-center justify-center gap-1">
                         <button onClick={() => navigate(`/manager/franchise-detail?id=${f.franchiseId}`)} title="View Detail" className="p-1.5 hover:bg-gray-100 rounded-lg">
                           <Eye className="w-4 h-4 text-gray-500"/>
+                        </button>
+                        <button onClick={() => navigate(`/manager/franchise-staff/${f.franchiseId}`)} title="Manage Staff" className="p-1.5 hover:bg-blue-50 rounded-lg">
+                          <Users className="w-4 h-4 text-blue-600"/>
                         </button>
                         <button onClick={() => navigate(`/manager/franchise-config`)} title="View Config" className="p-1.5 hover:bg-amber-50 rounded-lg">
                           <Settings className="w-4 h-4 text-amber-500"/>

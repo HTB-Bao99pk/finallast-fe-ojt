@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { http } from '../../utils/axiosClient';
-import { API_GATE_WAY } from '../../features/franchise/api/franchiseApi';
+import { http } from '../../../utils/axiosClient';
+import { API_GATE_WAY } from '../../../features/franchise/api/franchiseApi';
 import { Clock, Save, CheckCircle, X } from 'lucide-react';
 const DAYS = [
     { key: 'monday', label: 'Monday' },
