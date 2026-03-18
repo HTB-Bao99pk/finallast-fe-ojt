@@ -1,173 +1,210 @@
-  import axios from  'axios';
-  import type { AxiosRequestConfig, AxiosResponse } from 'axios';
-  
-  const apiUrl = import.meta.env.VITE_API_URL;
+import axios from 'axios';
+import type {
+  AxiosRequestConfig,
+  AxiosResponse,
+  AxiosRequestHeaders,
+  InternalAxiosRequestConfig,
+} from 'axios';
+import { API_GATE_WAY } from '../constants/api';
 
-  const api = axios.create({
-    baseURL: apiUrl, 
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  });
+const apiUrl = import.meta.env.DEV ? '/api' : API_GATE_WAY;
 
-  api.interceptors.request.use(
-    (config) => {
-      // Check both localStorage and sessionStorage for token
-      const token = localStorage.getItem("token") || sessionStorage.getItem("token");
-      if (token) {
-        config.headers = config.headers || {};
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-      
-      // Nếu data là FormData, xóa Content-Type để axios tự set
-      if (config.data instanceof FormData) {
-        delete config.headers['Content-Type'];
-      }
-      
-      return config;
-    },
-    (error) => {
-      return Promise.reject(error);
+type CustomAxiosRequestConfig = InternalAxiosRequestConfig & {
+  skipAuth?: boolean;
+};
+
+function getStoredToken(): string | null {
+  const directToken =
+    globalThis.localStorage?.getItem('auth_token') ??
+    globalThis.sessionStorage?.getItem('auth_token');
+
+  if (directToken) return directToken;
+
+  const rawUser =
+    globalThis.localStorage?.getItem('auth_user') ??
+    globalThis.sessionStorage?.getItem('auth_user');
+
+  if (!rawUser) return null;
+
+  try {
+    const user = JSON.parse(rawUser) as {
+      token?: string;
+      accessToken?: string;
+      raw?: {
+        token?: string;
+        accessToken?: string;
+      };
+    };
+
+    return (
+      user.token ||
+      user.accessToken ||
+      user.raw?.token ||
+      user.raw?.accessToken ||
+      null
+    );
+  } catch {
+    return null;
+  }
+}
+
+const api = axios.create({
+  baseURL: apiUrl,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+api.interceptors.request.use(
+  (config: CustomAxiosRequestConfig) => {
+    // In dev we use baseURL='/api' (Vite proxy). If callers still pass '/api/...',
+    // normalize to '/...' to avoid '/api/api/...' requests.
+    if (config.baseURL === '/api' && typeof config.url === 'string' && config.url.startsWith('/api/')) {
+      config.url = config.url.slice(4);
     }
-  );
 
-  api.interceptors.response.use(
-    (response) => response,
-    (error) => {
-      // Enhanced error logging
-      if (error.response) {
-        // Handle 401 Unauthorized - token expired or invalid
-        if (error.response.status === 401) {
-          // Clear authentication data
-          localStorage.removeItem('token');
-          localStorage.removeItem('refreshToken');
-          localStorage.removeItem('user');
-          localStorage.removeItem('expiresIn');
-          sessionStorage.removeItem('token');
-          sessionStorage.removeItem('refreshToken');
-          sessionStorage.removeItem('user');
-          sessionStorage.removeItem('expiresIn');
-          
-          // Redirect to login if not already there
-          if (window.location.pathname !== '/login') {
-            window.location.href = '/login';
-          }
-        }
-        
-        console.error('API Error Response:', {
-          status: error.response.status,
-          statusText: error.response.statusText,
-          data: error.response.data,
-          config: {
-            url: error.config?.url,
-            method: error.config?.method,
-            data: error.config?.data
-          }
-        });
-      } else if (error.request) {
-        console.error('API Network Error:', error.request);
-      } else {
-        console.error('API Setup Error:', error.message);
+    const token = getStoredToken();
+
+    const base = config.baseURL || '';
+    const urlPart = config.url || '';
+    const full = `${base}${urlPart}`;
+
+    const skipAuth =
+      Boolean(config.skipAuth) ||
+      config.headers?.['X-Skip-Auth'] === 'true' ||
+      config.headers?.['X-Skip-Auth'] === '1';
+
+    const isPublicAuthEndpoint =
+      /\/auth-service\/login|\/auth-service\/register|\/auth-service\/refresh|\/auth-service\/forgot-password|\/auth\/login|\/auth\/register|\/auth\/refresh|\/auth\/forgot-password/i.test(
+        full
+      );
+
+    if (token && !isPublicAuthEndpoint && !skipAuth) {
+      if (!config.headers) {
+        config.headers = {} as AxiosRequestHeaders;
       }
-      
-      return Promise.reject(error);
+      config.headers.Authorization = `Bearer ${token}`;
     }
-  );
 
-  // Đảm bảo headers đúng
-  const apiUtils = {
-    /**
-     * Generic GET request
-     * @param url - API endpoint
-     * @param params - Query parameters
-     * @param config - Additional axios config
-     */ 
-    async get<T>(url: string, params?: object, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
-      // const response = await api.get(url, { ...config, params });
-      
-      // ✅ ĐÚNG: params phải nằm trong object config
-      const response = await api.get(url, { 
-          ...config, 
-          params: params 
-      });
-      return response as AxiosResponse<T>;
-    },
+    if (config.data instanceof FormData && config.headers) {
+      delete config.headers['Content-Type'];
+    }
 
-    /**
-     * Generic POST request
-     * @param url - API endpoint
-     * @param data - Request body
-     * @param config - Additional axios config
-     */
-    async post<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
-      const response = await api.post(url, data, {
-        ...config,
-        headers: {
-          'Content-Type': 'application/json',
-          ...config?.headers,
-        }
-      });
-      return response as AxiosResponse<T>;
-    },
-
-    /**
-     * Generic PUT request
-     * @param url - API endpoint
-     * @param data - Request body
-     * @param config - Additional axios config
-     */
-    async put<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise< AxiosResponse<T>>  {
-      const response = await api.put(url, data, config);
-      return response  as AxiosResponse<T>
-    },
-
-    /**
-     * Generic DELETE request
-     * @param url - API endpoint
-     * @param config - Additional axios config
-     */
-    async delete<T>(url: string, config?: AxiosRequestConfig): Promise< AxiosResponse<T>>  {
-      const response = await api.delete(url, config);
-      return response as AxiosResponse<T>
-    },
-
-    /**
-     * Generic PATCH request
-     * @param url - API endpoint
-     * @param data - Request body
-     * @param config - Additional axios config
-     */
-    async patch<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<AxiosResponse <T>>  {
-      const response = await api.patch(url, data, config);
-      return response as AxiosResponse<T>;
-    },
-
-    /**
-     * Upload file(s)
-     * @param url - API endpoint
-     * @param files - File or array of files to upload
-     * @param config - Additional axios config
-     */
-    async uploadFiles<T>(url: string, files: File | File[], config?: AxiosRequestConfig): Promise<T> {
-      const formData = new FormData();
-      
-      if (Array.isArray(files)) {
-        files.forEach((file, index) => {
-          formData.append(`file${index}`, file);
-        });
-      } else {
-        formData.append('file', files);
+    try {
+      if (!config.headers) {
+        config.headers = {} as AxiosRequestHeaders;
       }
 
-      const response = await api.post(url, formData, {
-        ...config,
-        headers: {
-          'Content-Type': 'multipart/form-data',
+      const isNgrokTarget =
+        /https:\/\/[^/]*ngrok(?:-free)?\.app/i.test(full) ||
+        /https:\/\/[^/]*ngrok\.io/i.test(full);
+
+      if (isNgrokTarget) {
+        config.headers['ngrok-skip-browser-warning'] = '1';
+      } else {
+        delete config.headers['ngrok-skip-browser-warning'];
+      }
+    } catch (error) {
+      if (import.meta.env.DEV) {
+        console.debug('ngrok header detection error:', error);
+      }
+    }
+
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response) {
+      if (error.response.status === 401) {
+        globalThis.localStorage?.removeItem('auth_token');
+        globalThis.localStorage?.removeItem('refresh_token');
+        globalThis.localStorage?.removeItem('auth_user');
+        globalThis.localStorage?.removeItem('auth_expires_in');
+        globalThis.sessionStorage?.removeItem('auth_token');
+        globalThis.sessionStorage?.removeItem('refresh_token');
+        globalThis.sessionStorage?.removeItem('auth_user');
+        globalThis.sessionStorage?.removeItem('auth_expires_in');
+
+        if (globalThis.location && globalThis.location.pathname !== '/login') {
+          globalThis.location.href = '/login';
+        }
+      }
+
+      console.error('API Error Response:', {
+        status: error.response.status,
+        statusText: error.response.statusText,
+        data: error.response.data,
+        config: {
+          url: error.config?.url,
+          method: error.config?.method,
+          data: error.config?.data,
         },
       });
-      return response.data;
+    } else if (error.request) {
+      console.error('API Network Error:', error.request);
+    } else {
+      console.error('API Setup Error:', error.message);
     }
-  };
 
-  export { apiUtils };
-  export default api;
+    return Promise.reject(error);
+  }
+);
+
+const apiUtils = {
+  get<T>(url: string, params?: object, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
+    return api.get<T>(url, {
+      ...config,
+      params,
+    });
+  },
+
+  post<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
+    return api.post<T>(url, data, {
+      ...config,
+      headers: {
+        'Content-Type': 'application/json',
+        ...config?.headers,
+      },
+    });
+  },
+
+  put<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
+    return api.put<T>(url, data, config);
+  },
+
+  delete<T>(url: string, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
+    return api.delete<T>(url, config);
+  },
+
+  patch<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
+    return api.patch<T>(url, data, config);
+  },
+
+  async uploadFiles<T>(url: string, files: File | File[], config?: AxiosRequestConfig): Promise<T> {
+    const formData = new FormData();
+
+    if (Array.isArray(files)) {
+      files.forEach((file, index) => {
+        formData.append(`file${index}`, file);
+      });
+    } else {
+      formData.append('file', files);
+    }
+
+    const response = await api.post<T>(url, formData, {
+      ...config,
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+
+    return response.data;
+  },
+};
+
+export { apiUtils };
+export default api;
