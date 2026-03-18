@@ -4,6 +4,7 @@ import './AdminLayout.css';
 
 const AdminLayout: React.FC = () => {
   const location = useLocation();
+  const isSupplierPage = location.pathname.startsWith('/admin/suppliers');
 
   const isActive = (path: string) => location.pathname === path;
 
@@ -77,6 +78,14 @@ const AdminLayout: React.FC = () => {
             </span>
             <span>Lịch Sử Giao Dịch</span>
           </Link>
+                    <Link to="/admin/suppliers" className={`nav-item ${isActive('/admin/suppliers') ? 'active' : ''}`}>
+            <span className="nav-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
+            </svg>
+            </span>
+            <span>Quản Lý Nhà Cung Cấp</span>
+          </Link>
           <Link to="/admin/customers" className={`nav-item ${isActive('/admin/customers') ? 'active' : ''}`}>
             <span className="nav-icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
@@ -126,7 +135,7 @@ const AdminLayout: React.FC = () => {
         </header>
 
         {/* Content Area */}
-        <main className="admin-content">
+        <main className={`admin-content ${isSupplierPage ? 'admin-content--flush' : ''}`}>
           <Outlet />
         </main>
       </div>
