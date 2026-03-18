@@ -1,0 +1,84 @@
+/* --- BIẾN MÀU SẮC --- */
+:root {
+  --request-bg: #fdfaf8;
+  --card-white: #ffffff;
+  --brown-primary: #7b3f1b;
+  --brown-hover: #5d2e13;
+  --text-main: #3e2723;
+  --text-sub: #8d7a71;
+  --border-light: #efebe9;
+  --blue-soft: #e3f2fd;
+  --blue-text: #1976d2;
+  --orange-soft: #fff3e0;
+  --orange-text: #e65100;
+  --green-soft: #e8f5e9;
+  --green-text: #2e7d32;
+  --red-soft: #ffebee;
+  --red-text: #c62828;
+}
+
+.request-page-wrapper {
+  background-color: var(--request-bg);
+  min-height: 100vh;
+  padding: 40px;
+  font-family: 'Inter', sans-serif;
+}
+
+.container-max { max-width: 1300px; margin: 0 auto; }
+
+/* HEADER & FILTER */
+.page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+.page-header h1 { font-size: 26px; font-weight: 850; color: var(--text-main); margin: 0; }
+
+.filter-group { display: flex; gap: 12px; margin-bottom: 25px; }
+.filter-btn {
+  padding: 8px 18px; border-radius: 10px; border: 1px solid var(--border-light);
+  background: white; color: var(--text-sub); font-weight: 700; cursor: pointer; transition: 0.2s;
+}
+.filter-btn.active { background: var(--brown-primary); color: white; border-color: var(--brown-primary); }
+
+/* BẢNG DỮ LIỆU */
+.table-card {
+  background: white; border-radius: 20px; padding: 24px;
+  box-shadow: 0 10px 30px rgba(62, 39, 35, 0.04); border: 1px solid var(--border-light);
+}
+
+.custom-table { width: 100%; border-collapse: collapse; }
+.custom-table th {
+  text-align: left; padding: 16px; color: var(--text-sub); font-size: 12px;
+  text-transform: uppercase; letter-spacing: 1px; border-bottom: 2px solid #f8f1ed;
+}
+.custom-table td { padding: 18px 16px; border-bottom: 1px solid var(--border-light); color: var(--text-main); font-size: 14px; }
+
+/* STATUS & TAGS */
+.badge { padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.badge.pending { background: var(--orange-soft); color: var(--orange-text); }
+.badge.approved, .badge.import { background: var(--blue-soft); color: var(--blue-text); }
+.badge.export { background: var(--orange-soft); color: var(--orange-text); }
+.badge.rejected { background: var(--red-soft); color: var(--red-text); }
+
+/* NÚT THAO TÁC */
+.btn-approve { color: var(--green-text); background: var(--green-soft); border: none; padding: 6px 12px; border-radius: 6px; font-weight: 700; cursor: pointer; margin-right: 8px; }
+.btn-reject { color: var(--red-text); background: var(--red-soft); border: none; padding: 6px 12px; border-radius: 6px; font-weight: 700; cursor: pointer; }
+
+.btn-back-link {
+  background: none;
+  border: none;
+  color: #8d7a71;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  font-size: 14px;
+  transition: 0.2s;
+}
+
+.btn-back-link:hover {
+  color: #7b3f1b;
+  text-decoration: underline;
+}
+
+.action-btns-flex {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
