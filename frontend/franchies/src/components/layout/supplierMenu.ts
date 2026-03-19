@@ -1,6 +1,6 @@
-import { LayoutDashboard, Package, Edit } from 'lucide-react';
+import { Package } from 'lucide-react';
 
-export const supplierNavItems = [
-    { path: '/supplier/products', label: 'My Products', icon: Package },
-    { path: '/supplier/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+// Dùng function để có thể nhận ID và truyền vào đường dẫn
+export const getSupplierNavItems = (supplierId: string | number) => [
+    { path: `/supplier/${supplierId}/products`, label: 'My Products', icon: Package },
 ];

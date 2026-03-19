@@ -277,3 +277,7 @@
   overflow-y: auto;
   background: #f7f8fa;
 }
+
+.admin-content--flush {
+  padding: 0;
+}

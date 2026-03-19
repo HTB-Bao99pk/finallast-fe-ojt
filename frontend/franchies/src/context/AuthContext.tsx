@@ -4,6 +4,7 @@ import api from '../api/axios';
 
 const AuthContext = createContext(null);
 
+// ================= HELPER =================
 const normalizeRole = (role) => {
     const value = String(role || '').toUpperCase().replace(/^ROLE_/, '');
     return value || 'CUSTOMER';
@@ -46,16 +47,21 @@ const extractRole = (payload) => {
 const extractRoleFromToken = (token) => {
     const claims = decodeJwtPayload(token);
     if (!claims) return null;
+
     const claimRole = claims.role || claims.userRole || claims.accountRole || claims.authority;
     if (claimRole) return normalizeRole(claimRole);
+
     const listRole = pickRoleFromList(claims.roles) || pickRoleFromList(claims.authorities);
     if (listRole) return normalizeRole(listRole);
+
     return null;
 };
 
+// ================= CONTEXT =================
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
 
+    // Load từ localStorage
     useEffect(() => {
         try {
             const raw = localStorage.getItem('auth_user');
@@ -68,77 +74,87 @@ export function AuthProvider({ children }) {
         }
     }, []);
 
-    const login = async (email, password) => {
-        const resp = await authApi.login({ email, password });
-        console.debug('[AuthContext.login] authApi response:', resp);
-        // Support multiple response shapes: {data:{...}}, {result:{...}}, or flat payload
+    // ================= LOGIN =================
+    const login = async (emailOrUser, passwordOrToken) => {
+
+        if (typeof emailOrUser === 'object') {
+            const userData = emailOrUser;
+            const token = passwordOrToken;
+
+            const role = normalizeRole(userData?.role);
+
+            const userObj = {
+                id: userData?.id,
+                username: userData?.username,
+                role,
+            };
+
+            if (token) localStorage.setItem('auth_token', token);
+            localStorage.setItem('auth_user', JSON.stringify(userObj));
+
+            setUser(userObj);
+            return userObj;
+        }
+
+        const resp = await authApi.login({ email: emailOrUser, password: passwordOrToken });
+
         const authPayload = resp?.data ?? resp?.result ?? resp;
         const userData = authPayload?.user ?? authPayload;
 
         const accessToken = authPayload?.accessToken || authPayload?.token || null;
         const refreshToken = authPayload?.refreshToken || null;
         const expiresIn = authPayload?.expiresIn ?? null;
-        console.debug('[AuthContext.login] parsed userData, accessToken:', { userData, accessToken, refreshToken, expiresIn });
+
         const roleFromPayload = extractRole(userData);
         const roleFromToken = extractRoleFromToken(accessToken);
-        const role = roleFromPayload === 'CUSTOMER' ? (roleFromToken || roleFromPayload) : roleFromPayload;
+        const role = roleFromPayload === 'CUSTOMER'
+            ? (roleFromToken || roleFromPayload)
+            : roleFromPayload;
+
         const username = userData?.name || userData?.username || userData?.email || '';
-        const userObj = { id: userData?.id, username, role, raw: authPayload };
+
+        const userObj = {
+            id: userData?.id,
+            username,
+            role,
+            raw: authPayload
+        };
+
         if (accessToken) localStorage.setItem('auth_token', accessToken);
         if (refreshToken) localStorage.setItem('refresh_token', refreshToken);
         if (expiresIn) localStorage.setItem('auth_expires_in', String(expiresIn));
         localStorage.setItem('auth_user', JSON.stringify(userObj));
-        console.debug('[AuthContext.login] storage after set:', {
-            auth_token: localStorage.getItem('auth_token'),
-            auth_user: localStorage.getItem('auth_user'),
-            roleFromPayload,
-            roleFromToken,
-            finalRole: role,
-        });
+
         setUser(userObj);
         return userObj;
     };
 
+    // ================= LOGOUT =================
     const logout = () => {
         setUser(null);
-        // Clear both localStorage and sessionStorage keys
-        try {
-            localStorage.removeItem('auth_token');
-            localStorage.removeItem('refresh_token');
-            localStorage.removeItem('auth_expires_in');
-            localStorage.removeItem('auth_user');
-        } catch {
-            // ignore
-        }
-        try {
-            sessionStorage.removeItem('auth_token');
-            sessionStorage.removeItem('refresh_token');
-            sessionStorage.removeItem('auth_expires_in');
-            sessionStorage.removeItem('auth_user');
-        } catch {
-            // ignore
-        }
 
-        // Clear axios default auth header if present
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('refresh_token');
+        localStorage.removeItem('auth_expires_in');
+        localStorage.removeItem('auth_user');
+
+        sessionStorage.clear();
+
+        // Clear axios header
         try {
-            if (api && api.defaults && api.defaults.headers) {
-                if (api.defaults.headers.common) delete api.defaults.headers.common['Authorization'];
-                if (api.defaults.headers) delete api.defaults.headers['Authorization'];
+            if (api?.defaults?.headers?.common) {
+                delete api.defaults.headers.common['Authorization'];
             }
-        } catch {
-            // ignore
-        }
-
-        // Remove possible auth cookies (best-effort)
-        try {
-            document.cookie = 'auth_token=; Max-Age=0; path=/';
-            document.cookie = 'refresh_token=; Max-Age=0; path=/';
-        } catch {
-            // ignore
-        }
+        } catch {}
     };
 
-    const authValue = useMemo(() => ({ user, login, logout }), [user]);
+    // ================= VALUE =================
+    const authValue = useMemo(() => ({
+        user,
+        currentUser: user,
+        login,
+        logout
+    }), [user]);
 
     return (
         <AuthContext.Provider value={authValue}>
@@ -147,6 +163,7 @@ export function AuthProvider({ children }) {
     );
 }
 
+// ================= HOOK =================
 export function useAuth() {
     const context = useContext(AuthContext);
     if (!context) {

@@ -43,18 +43,16 @@ import RequestPage from "../../pages/admin/warehouse/RequestPage";
 import RequestHistoryPage from "../../pages/admin/warehouse/RequestHistoryPage";
 
 // Admin — Supplier feature pages
-import SupplierDashboard from "../../features/supplier/pages/SupplierDashboardPage";
-import SupplierList from "../../features/supplier/pages/SupplierListPage";
-import SupplierDetail from "../../features/supplier/pages/SupplierDetailPage";
-import CreateSupplier from "../../features/supplier/pages/CreateSupplierPage";
-import UpdateSupplier from "../../features/supplier/pages/UpdateSupplierPage";
-import ViewApprovedSupplier from "../../features/supplier/pages/ViewApprovedSupplierPage";
-import CompareSuppliers from "../../features/supplier/pages/CompareSuppliersPage";
-import SupplierAuditLogs from "../../features/supplier/pages/SupplierAuditLogsPage";
+import CreateSupplier from "../../pages/supplier/CreateSupplier";
+import SupplierDetail from "../../pages/supplier/SupplierDetail";
+import UpdateSupplier from "../../pages/supplier/UpdateSupplier";
+import SupplierAuditLogs from "../../pages/supplier/SupplierAuditLogs";
+import ViewApprovedSupplier from "../../pages/supplier/ViewApprovedSupplier";
+import CompareSuppliers from "../../pages/supplier/CompareSuppliers";
+import SupplierList from "../../pages/supplier/SupplierList";
+
 // Admin/Supplier — Product feature pages
-import ProductManagement from "../../features/product/pages/ProductManagementPage";
-import ProductDetail from "../../features/product/pages/ProductDetailPage";
-import UpdateProduct from "../../features/product/pages/UpdateProductPage";
+import ProductManagement from "../../pages/supplier/ProductManagement";
 // Manager — generic pages
 import { ManagerDashboard } from "../../pages/manager/Dashboard";
 import { StaffManagement } from "../../pages/manager/StaffManagement";
@@ -96,6 +94,7 @@ import TrackDeliveryPage from "../../pages/customer/TrackDeliveryPage";
 import NearbyStoresPage from "../../pages/customer/NearbyStoresPage";
 import RewardsPage from "../../pages/customer/RewardsPage";
 import MembershipPage from "../../pages/customer/MembershipPage";
+import CreateSupplierProduct from "@/pages/supplier/CreateSupplierProduct";
 
 export const router = createBrowserRouter([
   // ── Public guest routes ────────────────────────────────────────────────────
@@ -150,7 +149,6 @@ export const router = createBrowserRouter([
       
       // Supplier Management routes
       { path: "suppliers", Component: SupplierList },
-      { path: "suppliers/dashboard", Component: SupplierDashboard },
       { path: "suppliers/create", Component: CreateSupplier },
       { path: "suppliers/approved", Component: ViewApprovedSupplier },
       { path: "suppliers/:id", Component: SupplierDetail },
@@ -159,8 +157,6 @@ export const router = createBrowserRouter([
       { path: "suppliers/compare/:productId", Component: CompareSuppliers },
       // Product Management routes
       { path: "products", Component: ProductManagement },
-      { path: "products/:id", Component: ProductDetail },
-      { path: "products/update/:id", Component: UpdateProduct },
       { path: "*", Component: NotFound },
     ],
   },
@@ -243,9 +239,8 @@ export const router = createBrowserRouter([
     ErrorBoundary,
     children: [
       { index: true, Component: ProductManagement },
-      { path: "products", Component: ProductManagement },
-      { path: "products/:id", Component: ProductDetail },
-      { path: "products/update/:id", Component: UpdateProduct },
+      { path: ":supplierId/products", Component: ProductManagement },
+      { path: ":supplierId/products/create", Component: CreateSupplierProduct },
       { path: "compare/:productId", Component: CompareSuppliers },
       { path: "profile", Component: Profile },
       { path: "settings", Component: Settings },
