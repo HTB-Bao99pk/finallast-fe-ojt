@@ -1,5 +1,4 @@
-import { Home, Receipt, Package, MapPin, TicketPercent, Star, User, } from 'lucide-react';
-import { Home, Receipt, Package, MapPin, TicketPercent, Star, Bell } from 'lucide-react';
+import { Home, Receipt, Package, MapPin, TicketPercent, Star, Bell, User, } from 'lucide-react';
 export const customerNavItems = [
     { path: '/customer', label: 'Home', icon: Home },
     { path: '/customer/portal', label: 'My Portal', icon: User },
