@@ -5,6 +5,7 @@ export const adminNavItems = [
     { path: '/admin/contracts', label: 'Contracts', icon: FileText },
     { path: '/admin/op-config', label: 'Operational Config', icon: SlidersHorizontal },
     { path: '/admin/warehouse-mapping', label: 'Warehouse Mapping', icon: Warehouse },
+    { path: '/admin/warehouse', label: 'Warehouse Management', icon: Warehouse },
     { path: '/admin/supplier-approval', label: 'Supplier Approval', icon: ShieldCheck },
     { path: '/admin/suppliers', label: 'Supplier Management', icon: Truck },
     { path: '/admin/products', label: 'Product Management', icon: Package },
