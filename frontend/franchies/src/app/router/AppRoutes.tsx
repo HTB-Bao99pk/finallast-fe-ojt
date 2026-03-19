@@ -31,6 +31,7 @@ import { ContractDetail } from "../../pages/admin/contract/ContractDetail";
 import { OperationalConfig } from "../../pages/admin/OperationalConfig";
 import { WarehouseMapping } from "../../pages/admin/WarehouseMapping";
 import { SupplierMappingApproval } from "../../pages/admin/SupplierMappingApproval";
+import { Notification } from "../../pages/admin/Notification";
 
 
 // Admin — Warehouse feature pages
@@ -94,6 +95,7 @@ import TrackDeliveryPage from "../../pages/customer/TrackDeliveryPage";
 import NearbyStoresPage from "../../pages/customer/NearbyStoresPage";
 import RewardsPage from "../../pages/customer/RewardsPage";
 import MembershipPage from "../../pages/customer/MembershipPage";
+import NotificationPage from "../../pages/customer/NotificationPage";
 import CreateSupplierProduct from "@/pages/supplier/CreateSupplierProduct";
 
 export const router = createBrowserRouter([
@@ -137,6 +139,7 @@ export const router = createBrowserRouter([
       { path: "op-config", Component: OperationalConfig },
       { path: "warehouse-mapping", Component: WarehouseMapping },
       { path: "supplier-approval", Component: SupplierMappingApproval },
+      { path: "notification", Component: Notification },
 
       // Warehouse Management
       { path: "warehouse", Component: WarehouseDashboard },
@@ -172,6 +175,7 @@ export const router = createBrowserRouter([
       { path: "stores", Component: NearbyStoresPage },
       { path: "rewards", Component: RewardsPage },
       { path: "membership", Component: MembershipPage },
+      { path: "notification", Component: NotificationPage },
       { path: "profile", Component: Profile },
       { path: "settings", Component: Settings },
       { path: "*", Component: NotFound },
