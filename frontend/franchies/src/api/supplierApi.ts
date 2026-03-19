@@ -352,3 +352,18 @@ export const createSupplierProduct = async (
 
     return data.result;
 };
+
+/* =========================
+   GET DASHBOARD SUMMARY
+========================= */
+export const getDashboardSummary = async (): Promise<any> => {
+  const res = await fetch(`${BASE_URL}/suppliers/dashboard-summary`);
+
+  if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || "Unable to fetch dashboard summary.");
+  }
+
+  const data = await res.json();
+  return data.result; 
+};

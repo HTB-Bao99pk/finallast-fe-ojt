@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Eye, CheckCircle, Ban, Plus, Trash2 } from "lucide-react";
+import { Eye, CheckCircle, Ban, Plus, Trash2, LayoutDashboard } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
 import { getAllSuppliers, filterSuppliers, searchSuppliersByKeyword, toggleSuspend, reviewSupplier, deleteSupplier } from '../api/supplierApi';
 
@@ -124,12 +124,20 @@ export default function SupplierList() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-bold">Suppliers</h1>
-        <button
-          onClick={() => navigate("/admin/suppliers/create")}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 shrink-0"
-        >
-          <Plus className="h-4 w-4" /> Add Supplier
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => navigate("/admin/suppliers/dashboard")}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 shrink-0"
+          >
+            <LayoutDashboard className="h-4 w-4" /> Dashboard
+          </button>
+          <button
+            onClick={() => navigate("/admin/suppliers/create")}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 shrink-0"
+          >
+            <Plus className="h-4 w-4" /> Add Supplier
+          </button>
+        </div>
       </div>
 
       <div className="flex items-center gap-3 bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-xl shadow-sm border border-blue-200">
