@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layers, Package, Home, ChevronRight, Ticket, ShoppingBag, History, Gift, Star, Settings, LogOut, LayoutDashboard } from 'lucide-react';
+import { Layers, Package, Home, ChevronRight, Ticket, ShoppingBag, History, Gift, Star, Settings, LogOut, LayoutDashboard, User } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 // import FPTLogo from '../assets/fpt_logo.png'; // TODO: Add FPT logo image
 
@@ -45,6 +45,12 @@ const userMenuItems: MenuItem[] = [
     label: 'Trang chủ',
     icon: <Home size={20} />,
     path: '/',
+  },
+  {
+    id: 'my-portal',
+    label: 'Cổng My Portal',
+    icon: <User size={20} />,
+    path: '/customer/portal',
   },
   {
     id: 'marketplace',
