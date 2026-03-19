@@ -12,6 +12,7 @@ import { Profile } from "../../components/Profile";
 import { Settings } from "../../components/Settings";
 // Auth
 import { Login } from "../../pages/auth/Login";
+import { ForgotPassword } from "../../pages/auth/ForgotPassword";
 // Guest pages
 import GuestPage from "../../pages/guest/GuestPage";
 import AboutPage from "../../pages/guest/AboutPage";
@@ -87,6 +88,7 @@ import StaffDashboard from "../../features/staff/pages/StaffDashboardPage";
 import StaffScheduleView from "../../features/staff/pages/StaffScheduleViewPage";
 import StaffAttendanceView from "../../features/attendance/pages/StaffAttendanceViewPage";
 import StaffReportView from "../../features/attendance/pages/StaffReportViewPage";
+import OrderCODPage from "../../features/order/pages/OrderCODPage";
 // Customer pages
 import CustomerHomePage from "../../pages/customer/HomePage";
 import MyOrdersPage from "../../pages/customer/MyOrdersPage";
@@ -94,6 +96,7 @@ import TrackDeliveryPage from "../../pages/customer/TrackDeliveryPage";
 import NearbyStoresPage from "../../pages/customer/NearbyStoresPage";
 import RewardsPage from "../../pages/customer/RewardsPage";
 import MembershipPage from "../../pages/customer/MembershipPage";
+import CustomerPortalPage from "../../pages/customer/CustomerPortalPage";
 import CreateSupplierProduct from "@/pages/supplier/CreateSupplierProduct";
 
 export const router = createBrowserRouter([
@@ -112,6 +115,11 @@ export const router = createBrowserRouter([
   {
     path: "/login",
     Component: Login,
+    ErrorBoundary,
+  },
+  {
+    path: "/forgot-password",
+    Component: ForgotPassword,
     ErrorBoundary,
   },
   // ── Admin portal ───────────────────────────────────────────────────────────
@@ -172,6 +180,7 @@ export const router = createBrowserRouter([
       { path: "stores", Component: NearbyStoresPage },
       { path: "rewards", Component: RewardsPage },
       { path: "membership", Component: MembershipPage },
+      { path: "portal", Component: CustomerPortalPage },
       { path: "profile", Component: Profile },
       { path: "settings", Component: Settings },
       { path: "*", Component: NotFound },
@@ -227,6 +236,7 @@ export const router = createBrowserRouter([
       { path: "schedule", Component: StaffScheduleView },
       { path: "attendance", Component: StaffAttendanceView },
       { path: "report", Component: StaffReportView },
+      { path: "orders", Component: OrderCODPage },
       { path: "profile", Component: Profile },
       { path: "settings", Component: Settings },
       { path: "*", Component: NotFound },
