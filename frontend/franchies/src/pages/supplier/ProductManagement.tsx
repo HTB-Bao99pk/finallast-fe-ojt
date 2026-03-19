@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Bell, Box, LogOut, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { searchSupplierProducts, updateSupplierProduct } from "../../api/supplierApi";
-import { useAuth } from "../../contexts";
+import { useAuth } from "../../context/AuthContext";
 import "./ProductManagement.css";
 
 const PAGE_SIZE = 5;
@@ -249,49 +249,7 @@ export default function ProductManagement() {
 
   return (
     <div className="spm-layout">
-      <aside className="spm-sidebar">
-        <div className="spm-brand">
-          <span className="spm-brand-icon">
-            <Box size={16} />
-          </span>
-          <div className="spm-brand-text">
-            <p className="name">Capital Coffee</p>
-            <p className="role">Supplier Portal</p>
-          </div>
-        </div>
-
-        <nav className="spm-nav">
-          <button type="button" className="spm-nav-item active">
-            <Box size={14} />
-            My Products
-          </button>
-        </nav>
-
-        <button type="button" className="spm-logout" onClick={() => navigate(-1)}>
-          <LogOut size={14} />
-        </button>
-      </aside>
-
       <section className="spm-main">
-        <header className="spm-topbar">
-          <div className="spm-topbar-search">
-          </div>
-
-          <div className="spm-topbar-user">
-            <button className="spm-bell" type="button" aria-label="notifications">
-              <Bell size={15} />
-              <span className="dot" />
-            </button>
-
-            <div className="spm-user-info">
-              <p className="name">{userName}</p>
-              <p className="role">{userRole}</p>
-            </div>
-
-            <span className="spm-avatar">{avatarText}</span>
-          </div>
-        </header>
-
         <main className="spm-content">
           <div className="spm-title-row">
             <h1 className="spm-title">Product Management</h1>
@@ -319,7 +277,7 @@ export default function ProductManagement() {
                 <thead>
                   <tr>
                     <th>ProductId</th>
-                    <th>SupplierId</th>
+                    <th>Product Name</th>
                     <th>Price</th>
                     <th>Delivery Date Times</th>
                     <th>Status</th>
@@ -340,7 +298,7 @@ export default function ProductManagement() {
                     products.map((item) => (
                       <tr key={item.id ?? item.productId}>
                         <td>{item.productId}</td>
-                        <td>{item.supplierId}</td>
+                        <td>{item.productName}</td>
                         <td>{formatPrice(item.price)}</td>
                         <td>{item.deliveryDateTimes ?? "-"}</td>
                         <td>

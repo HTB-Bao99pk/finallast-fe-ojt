@@ -8,7 +8,7 @@ import {
   toggleSuspend,
   deleteSupplier,
 } from "../../api/supplierApi";
-import { useAuth } from "../../contexts";
+import { useAuth } from "../../context/AuthContext";
 import "./SupplierList.css";
 
 interface Supplier {

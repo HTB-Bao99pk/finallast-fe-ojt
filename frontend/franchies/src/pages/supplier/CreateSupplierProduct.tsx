@@ -2,17 +2,13 @@ import { type ChangeEvent, type FormEvent, useMemo, useState } from "react";
 import {
   ArrowLeft,
   BadgeDollarSign,
-  Bell,
-  Box,
   Boxes,
-  LogOut,
   Save,
-  Search,
   TimerReset,
 } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { createSupplierProduct } from "../../api/supplierApi";
-import { useAuth } from "../../contexts";
+import { useAuth } from "../../context/AuthContext";
 import "./ProductManagement.css";
 import "./CreateSupplierProduct.css";
 
@@ -122,51 +118,8 @@ export default function CreateSupplierProduct() {
 
   return (
     <div className="spm-layout">
-      <aside className="spm-sidebar">
-        <div className="spm-brand">
-          <span className="spm-brand-icon">
-            <Box size={16} />
-          </span>
-          <div className="spm-brand-text">
-            <p className="name">Capital Coffee</p>
-            <p className="role">Supplier Portal</p>
-          </div>
-        </div>
-
-        <nav className="spm-nav">
-          <button type="button" className="spm-nav-item active" onClick={() => navigate(backPath)}>
-            <Box size={14} />
-            My Products
-          </button>
-        </nav>
-
-        <button type="button" className="spm-logout" onClick={() => navigate(-1)}>
-          <LogOut size={14} />
-        </button>
-      </aside>
 
       <section className="spm-main">
-        <header className="spm-topbar">
-          <div className="spm-topbar-search">
-            <Search size={14} />
-            <input type="text" placeholder="Search products..." readOnly />
-          </div>
-
-          <div className="spm-topbar-user">
-            <button className="spm-bell" type="button" aria-label="notifications">
-              <Bell size={15} />
-              <span className="dot" />
-            </button>
-
-            <div className="spm-user-info">
-              <p className="name">{userName}</p>
-              <p className="role">{userRole}</p>
-            </div>
-
-            <span className="spm-avatar">{avatarText}</span>
-          </div>
-        </header>
-
         <main className="spm-content">
           <div className="csp-page">
             <header className="csp-header">

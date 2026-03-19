@@ -2,7 +2,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Save, Activity, Loader } from 'lucide-react';
 import { getSupplierById, updateSupplier } from '../../api/supplierApi';
-import { useAuth } from '../../contexts';
+import { useAuth } from '../../context/AuthContext';
 import './SupplierForm.css';
 
 // Interface cho form update
