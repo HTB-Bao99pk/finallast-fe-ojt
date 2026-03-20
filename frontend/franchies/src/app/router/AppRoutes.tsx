@@ -19,7 +19,8 @@ import AboutPage from "../../pages/guest/AboutPage";
 // Admin — generic pages
 import { Dashboard } from "../../pages/admin/Dashboard";
 import { OrderManagement } from "../../pages/admin/OrderManagement";
-import { Inventory } from "../../pages/admin/Inventory";
+import InventoryItem from "../../pages/admin/inventory/InventoryItem";
+import StockRequestHistoryPage from "../../pages/admin/inventory/StockRequestHistoryPage";
 import { FranchiseOperations } from "../../features/franchise/pages/admin/FranchiseOperationsPage";
 import { CustomerLoyalty } from "../../pages/admin/CustomerLoyalty";
 import { ERPIntegration } from "../../pages/admin/ERPIntegration";
@@ -135,7 +136,8 @@ export const router = createBrowserRouter([
       { path: "profile", Component: Profile },
       { path: "settings", Component: Settings },
       { path: "orders", Component: OrderManagement },
-      { path: "inventory", Component: Inventory },
+      { path: "inventory", Component: InventoryItem },
+      { path: "inventory/request-history", Component: StockRequestHistoryPage },
       { path: "franchise", Component: FranchiseOperations },
       { path: "loyalty", Component: CustomerLoyalty },
       { path: "erp", Component: ERPIntegration },
