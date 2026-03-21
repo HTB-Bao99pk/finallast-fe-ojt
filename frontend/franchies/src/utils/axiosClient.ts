@@ -102,7 +102,13 @@ function normalizeHeaders(headers?: HeadersInit): Record<string, string> {
 
 function normalizePath(path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
-  return path.startsWith('/') ? path : `/${path}`;
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+
+  if (normalized === '/api' || normalized.startsWith('/api/')) {
+    return normalized;
+  }
+
+  return `/api${normalized}`;
 }
 
 function withBranchId(path: string): string {
@@ -153,11 +159,16 @@ function toUrl(path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
 
   const apiBase =
-    import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : API_GATE_WAY);
+    import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '' : API_GATE_WAY);
 
   if (!apiBase) return path;
 
   const base = apiBase.endsWith('/') ? apiBase.slice(0, -1) : apiBase;
+
+  if (base.endsWith('/api') && (path === '/api' || path.startsWith('/api/'))) {
+    return `${base}${path.slice(4)}`;
+  }
+
   return `${base}${path}`;
 }
 

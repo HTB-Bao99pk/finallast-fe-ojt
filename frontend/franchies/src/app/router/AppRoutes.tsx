@@ -274,6 +274,8 @@ export const router = createBrowserRouter([
     ErrorBoundary,
     children: [
       { index: true, Component: ProductManagement },
+      { path: "products", Component: ProductManagement },
+      { path: "products/create", Component: CreateSupplierProduct },
       { path: ":supplierId/products", Component: ProductManagement },
       { path: ":supplierId/products/create", Component: CreateSupplierProduct },
       { path: "compare/:productId", Component: CompareSuppliers },
