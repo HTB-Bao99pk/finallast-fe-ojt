@@ -1,5 +1,8 @@
 import { http } from '@/utils/axiosClient';
 
+const AUTH_SERVICE_PATH = '/auth-service/auth';
+const USE_MOCK_AUTH = String(import.meta.env.VITE_USE_MOCK_AUTH ?? 'true').toLowerCase() === 'true';
+
 const mockRegisterResponse = (payload: Record<string, any>, type: 'general' | 'customer') =>
   new Promise((resolve) => {
     setTimeout(() => {
@@ -24,7 +27,7 @@ const mockRegisterResponse = (payload: Record<string, any>, type: 'general' | 'c
 export async function login({ email, password }) {
   const payload = { email, password };
   // Use skipAuth to prevent attaching stale Authorization headers to login
-  const res = await http('/auth-service/login', {
+  const res = await http(`${AUTH_SERVICE_PATH}/login`, {
     method: 'POST',
     body: JSON.stringify(payload),
     skipAuth: true,
@@ -35,13 +38,13 @@ export async function login({ email, password }) {
 }
 
 export async function register(payload: Record<string, any>) {
-  if (import.meta.env.DEV) {
+  if (USE_MOCK_AUTH) {
     console.debug('[authApi.register] Using mock register response');
     return mockRegisterResponse(payload, 'general');
   }
 
   try {
-    return await http('/auth/register', {
+    return await http(`${AUTH_SERVICE_PATH}/register`, {
       method: 'POST',
       body: JSON.stringify(payload),
       skipAuth: true,
@@ -53,13 +56,14 @@ export async function register(payload: Record<string, any>) {
 }
 
 export async function registerCustomer(payload: Record<string, any>) {
-  if (import.meta.env.DEV) {
+  if (USE_MOCK_AUTH) {
     console.debug('[authApi.registerCustomer] Using mock customer register response');
     return mockRegisterResponse(payload, 'customer');
   }
 
   try {
-    return await http('/auth/register-customer', {
+    // The deployed auth service currently expects /register for both customer and staff/manager/admin flows.
+    return await http(`${AUTH_SERVICE_PATH}/register`, {
       method: 'POST',
       body: JSON.stringify(payload),
       skipAuth: true,
