@@ -15,6 +15,8 @@ import { FranchiseOperations } from "./features/franchise/pages/admin/FranchiseO
 import { CustomerLoyalty } from "./pages/admin/CustomerLoyalty";
 import { ERPIntegration } from "./pages/admin/ERPIntegration";
 import { Compliance } from "./pages/admin/Compliance";
+import AdminCustomerListPage from "./pages/admin/customer/AdminCustomerListPage";
+import AdminCustomerDetailPage from "./pages/admin/customer/AdminCustomerDetailPage";
 import { Notification } from "./pages/admin/Notification";
 // Settings moved to shared component (src/components/Settings)
 import { FranchiseList } from "./features/franchise/pages/admin/FranchiseListPage";
@@ -123,6 +125,8 @@ export const router = createBrowserRouter([
             { path: "loyalty", Component: CustomerLoyalty },
             { path: "erp", Component: ERPIntegration },
             { path: "compliance", Component: Compliance },
+            { path: "customers", Component: AdminCustomerListPage },
+            { path: "customers/:id", Component: AdminCustomerDetailPage },
             { path: "notification", Component: Notification },
             { path: "settings", Component: Settings },
             { path: "franchises", Component: FranchiseList },
