@@ -7,6 +7,7 @@ import { StaffLayout } from "./components/layout/StaffLayout";
 import { SupplierLayout } from "./components/layout/SupplierLayout";
 import NotFound, { ErrorBoundary } from "./pages/NotFound";
 import { Login } from "./pages/auth/Login";
+import { Register } from "./pages/auth/Register";
 // Admin pages
 import { Dashboard } from "./pages/admin/Dashboard";
 import { OrderManagement } from "./pages/admin/OrderManagement";
@@ -97,6 +98,7 @@ export const router = createBrowserRouter([
         children: [
             { index: true, Component: GuestPage },
             { path: "about", Component: AboutPage },
+            { path: "register", Component: Register },
             { path: "*", Component: NotFound },
         ],
     },

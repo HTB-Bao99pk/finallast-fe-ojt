@@ -139,14 +139,19 @@ export function Login() {
               </div>
             </div>
 
-            {/* Remember & Forgot */}
-            <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" className="w-4 h-4 text-amber-600 border-gray-300 rounded focus:ring-amber-500"/>
-                <span className="text-sm text-gray-600">Remember me</span>
-              </label>
-              <button type="button" className="text-sm text-amber-600 hover:text-amber-700 font-medium">
-                Forgot password?
+            {/* Remember */}
+            <div className="flex items-center gap-2">
+              <input type="checkbox" className="w-4 h-4 text-amber-600 border-gray-300 rounded focus:ring-amber-500"/>
+              <span className="text-sm text-gray-600">Remember me</span>
+            </div>
+            <div className="flex items-center justify-between text-sm text-gray-600">
+              <span>Chưa có tài khoản?</span>
+              <button
+                type="button"
+                onClick={() => navigate('/register')}
+                className="text-amber-600 font-semibold hover:text-amber-700"
+              >
+                Đăng ký ngay
               </button>
             </div>
 
