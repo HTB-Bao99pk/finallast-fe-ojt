@@ -1,106 +1,220 @@
-import { http } from '../../../../src/utils/axiosClient';
+import { AUTH_SERVICE_URL } from '../../../constants/api';
 
-// Mock users for development
-const MOCK_USERS = {
-  admin: {
-    id: 'admin-1',
-    name: 'John Anderson',
-    email: 'admin@capitalcoffee.com',
-    password: 'admin123',
-    role: 'admin',
-  },
-  manager: {
-    id: 'manager-1',
-    name: 'Tran Thi Linh',
-    email: 'manager@capitalcoffee.com',
-    password: 'manager123',
-    role: 'manager',
-  },
-  staff: {
-    id: 'staff-1',
-    name: 'Nguyen Van B',
-    email: 'staff@capitalcoffee.com',
-    password: 'staff123',
-    role: 'staff',
-  },
-  customer: {
-    id: 'customer-1',
-    name: 'Nguyen Van A',
-    email: 'customer@capitalcoffee.com',
-    password: 'customer123',
-    role: 'customer',
-  },
-  supplier: {
-    id: 'supplier-1',
-    name: 'Pham Duc Anh',
-    email: 'supplier@capitalcoffee.com',
-    password: 'supplier123',
-    role: 'supplier',
-  },
-};
+/**
+ * ===== AUTH SERVICE API FUNCTIONS =====
+ * All functions call real API from: https://auth-service-wq2a.onrender.com
+ * Endpoint base: /api/auth-service/auth/
+ */
 
-// Mock login for development
-async function mockLogin({ email, password }) {
-  return new Promise((resolve, reject) => {
-    setTimeout(() => {
-      // Find user by email and password
-      const user = Object.values(MOCK_USERS).find(
-        (u) => u.email === email && u.password === password
-      );
-
-      if (!user) {
-        reject({ message: 'Invalid email or password', status: 401 });
-        return;
-      }
-
-      resolve({
-        data: {
-          user: {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            username: user.name,
-            role: user.role,
-          },
-          accessToken: 'mock-token-' + user.id,
-          refreshToken: 'mock-refresh-' + user.id,
-        },
-      });
-    }, 500);
-  });
-}
-
-// Use relative path so dev server proxy (`/api` -> API_GATEWAY) handles CORS in development.
+// ===== 1. LOGIN =====
 export async function login({ email, password }) {
   const payload = { email, password };
-
-  // Use mock auth in development
-  if (import.meta.env.DEV) {
-    try {
-      console.log('[authApi.login] Using MOCK AUTH in development');
-      return await mockLogin(payload);
-    } catch (error) {
-      console.error('[authApi.login] Mock auth failed:', error);
-      throw error;
-    }
-  }
-
-  // Use real backend in production
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/login`;
+  
   try {
-    // Use skipAuth to prevent attaching stale Authorization headers to login
-    const res = await http('/auth-service/login', {
+    console.log('[authApi.login] Calling:', url, 'with email:', email);
+    const response = await fetch(url, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
-      skipAuth: true,
     });
-    console.debug('[authApi.login] raw response:', res);
-    // server returns { statusCode, success, message, data: { accessToken, refreshToken, user } }
-    return res?.data ?? res;
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      console.error('[authApi.login] Error:', errorData);
+      throw new Error(errorData.message || `Login failed: ${response.status}`);
+    }
+
+    const result = await response.json();
+    console.debug('[authApi.login] Success:', result);
+    return result?.data ?? result;
   } catch (error) {
-    console.error('[authApi.login] Real API failed, falling back to mock');
-    // Fallback to mock if backend fails
-    return await mockLogin(payload);
+    console.error('[authApi.login] Error:', error);
+    throw error;
   }
 }
 
-export default { login };
+// ===== 2. REGISTER =====
+export async function register({ email, password, fullName, role = 'CUSTOMER' }) {
+  const payload = { email, password, fullName, role };
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/register`;
+  
+  try {
+    console.log('[authApi.register] Calling:', url);
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || `Register failed: ${response.status}`);
+    }
+
+    const result = await response.json();
+    console.debug('[authApi.register] Success');
+    return result?.data ?? result;
+  } catch (error) {
+    console.error('[authApi.register] Error:', error);
+    throw error;
+  }
+}
+
+// ===== 3. REFRESH TOKEN =====
+export async function refreshToken(refreshToken: string) {
+  const payload = { refreshToken };
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/refresh`;
+  
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) throw new Error('Refresh failed');
+    const data = await response.json();
+    return data?.data ?? data;
+  } catch (error) {
+    console.error('[authApi.refreshToken] Error:', error);
+    throw error;
+  }
+}
+
+// ===== 4. LOGOUT =====
+export async function logout(token: string) {
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/logout`;
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) throw new Error('Logout failed');
+    const data = await response.json();
+    return data?.data ?? data;
+  } catch (error) {
+    console.error('[authApi.logout] Error:', error);
+    throw error;
+  }
+}
+
+// ===== 5. GET PROFILE =====
+export async function getProfile(token: string) {
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/profile`;
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) throw new Error('Get profile failed');
+    const data = await response.json();
+    return data?.data ?? data;
+  } catch (error) {
+    console.error('[authApi.getProfile] Error:', error);
+    throw error;
+  }
+}
+
+// ===== 6. VERIFY TOKEN =====
+export async function verifyToken(token: string) {
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/verify`;
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) return false;
+    console.debug('[authApi.verifyToken] Token is valid');
+    return true;
+  } catch (error) {
+    console.error('[authApi.verifyToken] Error:', error);
+    return false;
+  }
+}
+
+// ===== 7. FORGOT PASSWORD =====
+export async function forgotPassword(email: string) {
+  const payload = { email };
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/forgot-password`;
+  
+  try {
+    console.log('[authApi.forgotPassword] Calling:', url);
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) throw new Error('Forgot password failed');
+    const data = await response.json();
+    return data?.data ?? data;
+  } catch (error) {
+    console.error('[authApi.forgotPassword] Error:', error);
+    throw error;
+  }
+}
+
+// ===== 8. RESET PASSWORD =====
+export async function resetPassword(token: string, newPassword: string) {
+  const payload = { token, newPassword };
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/reset-password`;
+  
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) throw new Error('Reset password failed');
+    const data = await response.json();
+    return data?.data ?? data;
+  } catch (error) {
+    console.error('[authApi.resetPassword] Error:', error);
+    throw error;
+  }
+}
+
+// ===== 9. CHANGE PASSWORD =====
+export async function changePassword(token: string, oldPassword: string, newPassword: string) {
+  const payload = { token, oldPassword, newPassword };
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/reset-password`;
+  
+  try {
+    console.log('[authApi.changePassword] Calling:', url);
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || 'Change password failed');
+    }
+
+    const data = await response.json();
+    return data?.data ?? data;
+  } catch (error) {
+    console.error('[authApi.changePassword] Error:', error);
+    throw error;
+  }
+}
+
+export default { login, register, refreshToken, logout, getProfile, verifyToken, forgotPassword, resetPassword, changePassword };

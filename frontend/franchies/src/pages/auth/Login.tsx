@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Coffee, Lock, Mail, Eye, EyeOff } from 'lucide-react';
 export function Login() {
@@ -145,9 +145,9 @@ export function Login() {
                 <input type="checkbox" className="w-4 h-4 text-amber-600 border-gray-300 rounded focus:ring-amber-500"/>
                 <span className="text-sm text-gray-600">Remember me</span>
               </label>
-              <button type="button" className="text-sm text-amber-600 hover:text-amber-700 font-medium">
+              <Link to="/forgot-password" className="text-sm text-amber-600 hover:text-amber-700 font-medium">
                 Forgot password?
-              </button>
+              </Link>
             </div>
 
             {/* Submit Button */}
