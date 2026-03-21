@@ -47,6 +47,7 @@ export default function AdminCustomerListPage() {
   const [isChangeRoleModalOpen, setIsChangeRoleModalOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [isActionLoading, setIsActionLoading] = useState(false);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   // Load customers when search term, status, or page changes
   useEffect(() => {
@@ -83,7 +84,7 @@ export default function AdminCustomerListPage() {
     if (user) {
       loadCustomers();
     }
-  }, [user, searchTerm, statusFilter, currentPage]);
+  }, [user, searchTerm, statusFilter, currentPage, refreshTrigger]);
 
   // ============ ACTION HANDLERS ============
 
@@ -459,6 +460,7 @@ export default function AdminCustomerListPage() {
         franchiseId={user?.franchiseId || ""}
         onSuccess={() => {
           setCurrentPage(1);
+          setRefreshTrigger((prev) => prev + 1);
         }}
       />
 

@@ -34,33 +34,7 @@ export const createAccount = async (
   try {
     console.log("[userManagementApi] Creating account with payload:", payload);
 
-    // Mock data trong DEV mode
-    if (import.meta.env.DEV) {
-      console.log("[userManagementApi][MOCK] Simulating account creation...");
-      // Simulate network delay
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      
-      const mockResponse: ApiResponse<CreateAccountResponse> = {
-        statusCode: 0,
-        success: true,
-        message: "Account created successfully (mock)",
-        data: {
-          id: `${Date.now()}`,
-          email: payload.email,
-          name: payload.name,
-          phone: payload.phone,
-          address: payload.address,
-          franchiseId: payload.franchiseId,
-          roleName: payload.roleName,
-          status: "ACTIVE",
-          createdAt: new Date().toISOString(),
-        },
-      };
-      console.log("[userManagementApi] Create account response (mock):", mockResponse);
-      return mockResponse;
-    }
-
-    // Production: call real API
+    // Call real API
     const response = await api.post<ApiResponse<CreateAccountResponse>>(
       CREATE_ACCOUNT_URL,
       {
@@ -95,26 +69,7 @@ export const changeUserRole = async (
   try {
     console.log(`[userManagementApi] Changing role for user ${userId} to ${roleName}`);
 
-    // Mock data dalam DEV mode
-    if (import.meta.env.DEV) {
-      console.log("[userManagementApi][MOCK] Simulating role change...");
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      
-      const mockResponse: ApiResponse<ChangeRoleResponse> = {
-        statusCode: 0,
-        success: true,
-        message: `Role changed to ${roleName} (mock)`,
-        data: {
-          id: userId,
-          roleName: roleName,
-          updatedAt: new Date().toISOString(),
-        },
-      };
-      console.log("[userManagementApi] Change role response (mock):", mockResponse);
-      return mockResponse;
-    }
-
-    // Production: call real API
+    // Call real API
     const response = await api.patch<ApiResponse<ChangeRoleResponse>>(
       CHANGE_ROLE_URL(userId),
       { roleName }
@@ -140,22 +95,7 @@ export const deactivateUser = async (
   try {
     console.log(`[userManagementApi] Deactivating user ${userId}`);
 
-    // Mock data dalam DEV mode
-    if (import.meta.env.DEV) {
-      console.log("[userManagementApi][MOCK] Simulating user deactivation...");
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      
-      const mockResponse: ApiResponse = {
-        statusCode: 0,
-        success: true,
-        message: "User deactivated successfully (mock)",
-        data: { id: userId, status: "INACTIVE" },
-      };
-      console.log("[userManagementApi] Deactivate response (mock):", mockResponse);
-      return mockResponse;
-    }
-
-    // Production: call real API
+    // Call real API
     const response = await api.patch<ApiResponse>(
       DEACTIVATE_USER_URL(userId)
     );
@@ -178,22 +118,7 @@ export const deleteUser = async (userId: string): Promise<ApiResponse> => {
   try {
     console.log(`[userManagementApi] Deleting user ${userId}`);
 
-    // Mock data dalam DEV mode
-    if (import.meta.env.DEV) {
-      console.log("[userManagementApi][MOCK] Simulating user deletion...");
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      
-      const mockResponse: ApiResponse = {
-        statusCode: 0,
-        success: true,
-        message: "User deleted successfully (mock)",
-        data: { id: userId, status: "DELETED" },
-      };
-      console.log("[userManagementApi] Delete response (mock):", mockResponse);
-      return mockResponse;
-    }
-
-    // Production: call real API
+    // Call real API
     const response = await api.delete<ApiResponse>(
       DELETE_USER_URL(userId)
     );
@@ -215,34 +140,7 @@ export const getCurrentUser = async (): Promise<ApiResponse<CurrentUserProfile>>
   try {
     console.log("[userManagementApi] Fetching current user profile");
 
-    // Mock data dalam DEV mode
-    if (import.meta.env.DEV) {
-      console.log("[userManagementApi][MOCK] Simulating current user fetch...");
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      
-      const mockResponse: ApiResponse<CurrentUserProfile> = {
-        statusCode: 0,
-        success: true,
-        message: "Current user profile (mock)",
-        data: {
-          id: "admin-001",
-          email: "admin@capitalcoffee.com",
-          name: "John Anderson",
-          phone: "+1 (555) 123-4567",
-          address: "New York, NY",
-          franchiseId: "HQ-001",
-          roleName: "ADMIN",
-          status: "ACTIVE",
-          createdAt: "2024-01-15T10:30:00Z",
-          updatedAt: "2026-03-21T10:30:00Z",
-          lastLoginAt: new Date().toISOString(),
-        },
-      };
-      console.log("[userManagementApi] Current user response (mock):", mockResponse);
-      return mockResponse;
-    }
-
-    // Production: call real API
+    // Call real API
     const response = await api.get<ApiResponse<CurrentUserProfile>>(
       GET_CURRENT_USER_URL
     );

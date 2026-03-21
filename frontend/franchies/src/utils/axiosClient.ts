@@ -140,7 +140,17 @@ function buildCandidates(path: string): string[] {
 
 function toUrl(path: string): string {
   const isAbsolute = /^https?:\/\//i.test(path);
-  return isAbsolute ? path : `/api${path}`;
+  if (isAbsolute) return path;
+  
+  // Use VITE_API_URL environment variable for backend URL
+  const apiUrl = import.meta.env.VITE_API_URL;
+  if (apiUrl && /^https?:\/\//i.test(apiUrl)) {
+    // Direct to backend URL (e.g., https://auth-service-wq2a.onrender.com)
+    return `${apiUrl.replace(/\/$/, '')}/api${path}`;
+  }
+  
+  // Fallback to local proxy for dev
+  return `/api${path}`;
 }
 
 export async function http(path: string, options: HttpOptions = {}) {
