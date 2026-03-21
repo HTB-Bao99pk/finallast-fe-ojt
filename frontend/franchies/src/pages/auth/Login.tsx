@@ -155,6 +155,16 @@ export function Login() {
               {loading ? 'Signing in...' : 'Sign In'}
             </button>
 
+            {/* Sign Up Link */}
+            <div className="text-center mt-6 pt-6 border-t border-gray-200">
+              <p className="text-gray-600">
+                Don't have an account?{' '}
+                <Link to="/register" className="text-amber-600 hover:text-amber-700 font-semibold">
+                  Sign up
+                </Link>
+              </p>
+            </div>
+
             {/* Demo Credentials */}
             <div className="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
                <p className="text-xs text-gray-600 mb-3 font-medium">Demo Credentials (by Role):</p>

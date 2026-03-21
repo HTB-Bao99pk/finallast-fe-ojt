@@ -217,4 +217,31 @@ export async function changePassword(token: string, oldPassword: string, newPass
   }
 }
 
-export default { login, register, refreshToken, logout, getProfile, verifyToken, forgotPassword, resetPassword, changePassword };
+// ===== 10. REGISTER CUSTOMER =====
+export async function registerCustomer({ name, email, password, address, phone, role, franchiseId }) {
+  const payload = { name, email, password, address, phone, franchiseId };
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/register`;
+  
+  try {
+    console.log('[authApi.registerCustomer] Calling:', url);
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || `Register failed: ${response.status}`);
+    }
+
+    const result = await response.json();
+    console.debug('[authApi.registerCustomer] Success');
+    return result?.data ?? result;
+  } catch (error) {
+    console.error('[authApi.registerCustomer] Error:', error);
+    throw error;
+  }
+}
+
+export default { login, register, registerCustomer, refreshToken, logout, getProfile, verifyToken, forgotPassword, resetPassword, changePassword };
