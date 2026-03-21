@@ -62,16 +62,22 @@ const extractRoleFromToken = (token) => {
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
 
+    console.log('[AuthContext] Provider mounted, initializing...');
+
     // Load từ localStorage
     useEffect(() => {
         try {
+            console.log('[AuthContext] Loading user from localStorage...');
             const raw = localStorage.getItem('auth_user');
             if (raw) {
                 const parsed = JSON.parse(raw);
                 setUser({ ...parsed, role: normalizeRole(parsed?.role) });
+                console.log('[AuthContext] User loaded from localStorage:', parsed?.username);
+            } else {
+                console.log('[AuthContext] No user in localStorage');
             }
-        } catch {
-            // ignore
+        } catch (err) {
+            console.error('[AuthContext] Error loading from localStorage:', err);
         }
     }, []);
 
@@ -210,6 +216,8 @@ export function AuthProvider({ children }) {
         login,
         logout
     }), [user]);
+
+    console.log('[AuthContext] Provider rendering with user:', user?.username || 'no user');
 
     return (
         <AuthContext.Provider value={authValue}>

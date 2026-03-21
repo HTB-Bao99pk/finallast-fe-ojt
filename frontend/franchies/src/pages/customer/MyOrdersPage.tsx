@@ -16,7 +16,6 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; icon: JSX.El
     'preparing': { label: 'Đang pha chế', color: 'text-amber-600', icon: <Clock className="w-4 h-4" /> },
     'dang-giao': { label: 'Đang giao', color: 'text-blue-600', icon: <Truck className="w-4 h-4" /> },
     'shipping': { label: 'Đang giao', color: 'text-blue-600', icon: <Truck className="w-4 h-4" /> },
-    'dang-giao': { label: 'Đang giao', color: 'text-blue-600', icon: <Truck className="w-4 h-4" /> },
     'da-giao': { label: 'Đã giao', color: 'text-emerald-600', icon: <CheckCircle2 className="w-4 h-4" /> },
     'delivered': { label: 'Đã giao', color: 'text-emerald-600', icon: <CheckCircle2 className="w-4 h-4" /> },
     'da-huy': { label: 'Đã hủy', color: 'text-rose-600', icon: <RotateCcw className="w-4 h-4" /> },

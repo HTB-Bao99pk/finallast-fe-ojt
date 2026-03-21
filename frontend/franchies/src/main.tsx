@@ -9,9 +9,14 @@ import { Toaster } from "sonner";
 import "./assets/css/warehouseCss.css";
 import "./styles/index.css";
 
+console.log('[main.tsx] App initializing...');
+
 const rootElement = document.getElementById("root");
 
+console.log('[main.tsx] Root element found:', !!rootElement);
+
 if (rootElement) {
+  console.log('[main.tsx] Rendering React app...');
   createRoot(rootElement).render(
       <AuthProvider>
         <App />
@@ -19,4 +24,5 @@ if (rootElement) {
         <Toaster richColors position="top-right" />
       </AuthProvider>
   );
+  console.log('[main.tsx] React rendered successfully');
 }
