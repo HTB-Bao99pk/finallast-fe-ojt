@@ -17,13 +17,13 @@ export function Login() {
       { id: 'CUSTOMER', label: 'Customer', description: 'Loyalty and orders' },
     ];
 
-    const normalizeRole = (role) => String(role || '').toUpperCase().replace(/^ROLE_/, '');
+    const normalizeRole = (role) => String(role || '').trim().toUpperCase().replace(/^ROLE_/, '');
     const redirectMap = {
       ADMIN: '/admin',
       MANAGER: '/manager',
       CUSTOMER: '/customer',
       STAFF: '/staff',
-      SUPPLIER: '/supplier',
+      SUPPLIER: '/supplier/products',
     };
 
     const handleLogin = async (e) => {
@@ -163,33 +163,6 @@ export function Login() {
                   Sign up
                 </Link>
               </p>
-            </div>
-
-            {/* Demo Credentials */}
-            <div className="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
-               <p className="text-xs text-gray-600 mb-3 font-medium">Demo Credentials (by Role):</p>
-              <div className="space-y-2 text-xs text-gray-600">
-                <div>
-                  <p className="font-medium">Admin:</p>
-                  <p>Email: admin@capitalcoffee.com</p>
-                  <p>Password: admin123</p>
-                </div>
-                <div>
-                  <p className="font-medium">Manager:</p>
-                  <p>Email: manager@capitalcoffee.com</p>
-                  <p>Password: manager123</p>
-                </div>
-                <div>
-                  <p className="font-medium text-amber-700">Customer:</p>
-                  <p>Email: customer@capitalcoffee.com</p>
-                  <p>Password: customer123</p>
-                </div>
-                <div>
-                  <p className="font-medium">Staff:</p>
-                  <p>Email: staff@capitalcoffee.com</p>
-                  <p>Password: staff123</p>
-                </div>
-              </div>
             </div>
           </form>
         </div>

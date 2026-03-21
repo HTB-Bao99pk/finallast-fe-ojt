@@ -55,9 +55,13 @@ import SupplierAuditLogs from "../../pages/supplier/SupplierAuditLogs";
 import ViewApprovedSupplier from "../../pages/supplier/ViewApprovedSupplier";
 import CompareSuppliers from "../../pages/supplier/CompareSuppliers";
 import SupplierList from "../../pages/supplier/SupplierList";
+import SupplierDashboard from "../../pages/supplier/SupplierDashboardPage";
 
 // Admin/Supplier — Product feature pages
 import ProductManagement from "../../pages/supplier/ProductManagement";
+// Admin — Customer Management pages
+import AdminCustomerListPage from "../../pages/admin/customer/AdminCustomerListPage";
+import AdminCustomerDetailPage from "../../pages/admin/customer/AdminCustomerDetailPage";
 // Manager — generic pages
 import { ManagerDashboard } from "../../pages/manager/Dashboard";
 import { StaffManagement } from "../../pages/manager/StaffManagement";
@@ -168,8 +172,15 @@ export const router = createBrowserRouter([
       { path: "warehouse/request", Component: RequestPage },
       { path: "warehouse/request-history", Component: RequestHistoryPage },
       
+      // Customer Management routes
+      { path: "customers", Component: AdminCustomerListPage },
+      { path: "customers/:customerId/view", Component: AdminCustomerDetailPage },
+      { path: "customers/:customerId/edit", Component: AdminCustomerDetailPage },
+      { path: "customers/create", Component: AdminCustomerDetailPage },
+
       // Supplier Management routes
       { path: "suppliers", Component: SupplierList },
+      { path: "suppliers/dashboard", Component: SupplierDashboard },
       { path: "suppliers/create", Component: CreateSupplier },
       { path: "suppliers/approved", Component: ViewApprovedSupplier },
       { path: "suppliers/:id", Component: SupplierDetail },
@@ -193,7 +204,7 @@ export const router = createBrowserRouter([
       { path: "stores", Component: NearbyStoresPage },
       { path: "rewards", Component: RewardsPage },
       { path: "membership", Component: MembershipPage },
-      { path: "portal", Component: CustomerPortalPage },
+      { path: "portal", Component: CustomerPortalPage }, // ← Customer self-view portal only
       { path: "notification", Component: NotificationPage },
       { path: "profile", Component: Profile },
       { path: "settings", Component: Settings },
@@ -263,6 +274,8 @@ export const router = createBrowserRouter([
     ErrorBoundary,
     children: [
       { index: true, Component: ProductManagement },
+      { path: "products", Component: ProductManagement },
+      { path: "products/create", Component: CreateSupplierProduct },
       { path: ":supplierId/products", Component: ProductManagement },
       { path: ":supplierId/products/create", Component: CreateSupplierProduct },
       { path: "compare/:productId", Component: CompareSuppliers },

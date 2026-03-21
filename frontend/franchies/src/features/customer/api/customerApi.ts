@@ -1,31 +1,276 @@
-import { getCustomers as getMockCustomers, getCustomerById as getMockCustomerById, updateCustomer as updateMockCustomer } from "./mockCustomers";
+import api from "../../../api/axios";
+// ✅ ADMIN ENDPOINTS - NOW IMPORTED FOR USE
+import {
+  ADMIN_CUSTOMER_ALL_PROFILE_URL,
+  ADMIN_CUSTOMER_PROFILE_URL,
+  ADMIN_CUSTOMER_SEARCH_URL,
+  ADMIN_CUSTOMER_ACTIVITY_URL,
+  ADMIN_CUSTOMER_AUDIT_URL,
+  ADMIN_CUSTOMER_LOCK_URL,
+  ADMIN_CUSTOMER_UNLOCK_URL,
+  ADMIN_CUSTOMER_STATUS_URL,
+} from "../../../constants/apiEndPoint";
+import type {
+  Customer,
+  CustomerSearchRequest,
+  CustomerSearchResponse,
+  CustomerActivityResponse,
+  CustomerAuditResponse,
+  AuditLogEntry,
+  ApiResponse,
+} from "../../../types/customer.types";
 
-// CUS-03: Get All Customers
-export const getCustomers = async (user: any, _page: any = 1, _limit: any = 10) => {
+/**
+ * ============================================================
+ * ADMIN CUSTOMER MANAGEMENT APIs (NEW)
+ * ============================================================
+ * Real API calls for admin panel customer management
+ */
+
+/**
+ * API 1: Search/Filter/Paginate customers (POST)
+ * 
+ * POST /api/auth-service/admin/customers/search
+ * Ưu tiên dùng cho list page vì có search/filter/pagination
+ */
+export const searchCustomers = async (
+  searchParams: CustomerSearchRequest
+): Promise<CustomerSearchResponse> => {
   try {
-    // For the mock implementation we ignore pagination.
-    return await getMockCustomers(user);
+    // Call real API
+    const response = await api.post<CustomerSearchResponse>(
+      ADMIN_CUSTOMER_SEARCH_URL,
+      {
+        name: searchParams.name || "",
+        email: searchParams.email || "",
+        phone: searchParams.phone || "",
+        status: searchParams.status || "",
+        page: (searchParams.page || 1) - 1, // Backend 0-indexed, frontend 1-indexed
+        size: searchParams.size || 10,
+        sortBy: searchParams.sortBy || "createdAt",
+        sortDir: searchParams.sortDir || "DESC",
+      }
+    );
+    return response.data;
   } catch (error) {
-    console.error("Error fetching customers:", error);
+    console.error("Error searching customers:", error);
     throw error;
   }
 };
 
-// CUS-04: Get Customer Details
-export const getCustomerById = async (customerId: any) => {
+/**
+ * API 2: Get all customer profiles (GET)
+ * GET /api/auth-service/admin/customers/all-profile
+ */
+export const getAllCustomerProfiles = async (): Promise<{
+  statusCode: number;
+  success: boolean;
+  message: string;
+  data: Customer[];
+}> => {
   try {
-    return await getMockCustomerById(customerId);
+    const response = await api.get(ADMIN_CUSTOMER_ALL_PROFILE_URL);
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching all customer profiles:", error);
+    throw error;
+  }
+};
+
+/**
+ * API 3: Get customer by ID (GET)
+ * GET /api/auth-service/admin/customers/{userId}/profile
+ * Dùng cho detail/edit profile page
+ */
+export const getCustomerByIdAPI = async (
+  customerId: string
+): Promise<{ statusCode: number; success: boolean; message: string; data: Customer }> => {
+  try {
+    const response = await api.get(ADMIN_CUSTOMER_PROFILE_URL(customerId));
+    return response.data;
   } catch (error) {
     console.error("Error fetching customer details:", error);
     throw error;
   }
 };
 
-// CUS-01: View Customer Information
-export const viewCustomerInfo = async (customerId: any) => {
+/**
+ * API 4: Update customer profile (PUT)
+ * PUT /api/auth-service/admin/customers/{userId}/profile
+ */
+export const updateCustomerProfile = async (
+  customerId: string,
+  data: {
+    name: string;
+    phone: string;
+    address: string;
+    email?: string;
+    marketingOptin?: boolean;
+    franchiseId?: string;
+  }
+): Promise<ApiResponse<Customer>> => {
   try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.get(`/customers/${customerId}/info`);
+    const response = await api.put(
+      ADMIN_CUSTOMER_PROFILE_URL(customerId),
+      {
+        name: data.name,
+        phone: data.phone,
+        address: data.address,
+        email: data.email,
+        marketingOptin: data.marketingOptin ?? true,
+        franchiseId: data.franchiseId || "",
+      }
+    );
+    return response.data;
+  } catch (error) {
+    console.error("Error updating customer profile:", error);
+    throw error;
+  }
+};
+
+/**
+ * API 5: Get customer activity (GET)
+ * GET /api/auth-service/admin/customers/{userId}/activity
+ * Dùng cho Activity tab
+ */
+export const getCustomerActivity = async (
+  customerId: string
+): Promise<CustomerActivityResponse> => {
+  try {
+    const response = await api.get<CustomerActivityResponse>(
+      ADMIN_CUSTOMER_ACTIVITY_URL(customerId)
+    );
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching customer activity:", error);
+    throw error;
+  }
+};
+
+/**
+ * API 6: Get customer audit logs (GET)
+ * GET /api/auth-service/admin/customers/{userId}/audit
+ * Dùng cho Audit tab
+ */
+export const getCustomerAuditLogsAPI = async (
+  customerId: string
+): Promise<CustomerAuditResponse> => {
+  try {
+    const response = await api.get<CustomerAuditResponse>(
+      ADMIN_CUSTOMER_AUDIT_URL(customerId)
+    );
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching customer audit logs:", error);
+    throw error;
+  }
+};
+
+/**
+ * API 7: Lock customer account (PATCH)
+ * PATCH /api/auth-service/admin/customers/{userId}/profile/lock
+ */
+export const lockCustomerAccount = async (
+  customerId: string,
+  reason?: string
+): Promise<ApiResponse> => {
+  try {
+    const response = await api.patch(
+      ADMIN_CUSTOMER_LOCK_URL(customerId),
+      { reason: reason || "" }
+    );
+    return response.data;
+  } catch (error) {
+    console.error("Error locking customer account:", error);
+    throw error;
+  }
+};
+
+/**
+ * API 8: Unlock customer account (PATCH)
+ * PATCH /api/auth-service/admin/customers/{userId}/profile/unlock
+ */
+export const unlockCustomerAccount = async (
+  customerId: string,
+  reason?: string
+): Promise<ApiResponse> => {
+  try {
+    const response = await api.patch(
+      ADMIN_CUSTOMER_UNLOCK_URL(customerId),
+      { reason: reason || "" }
+    );
+    return response.data;
+  } catch (error) {
+    console.error("Error unlocking customer account:", error);
+    throw error;
+  }
+};
+
+/**
+ * API 9: Change customer status (PATCH)
+ * PATCH /api/auth-service/admin/customers/{userId}/profile/status
+ */
+export const changeCustomerStatus = async (
+  customerId: string,
+  status: string
+): Promise<ApiResponse> => {
+  try {
+    const response = await api.patch(
+      ADMIN_CUSTOMER_STATUS_URL(customerId),
+      { status }
+    );
+    return response.data;
+  } catch (error) {
+    console.error("Error changing customer status:", error);
+    throw error;
+  }
+};
+
+/**
+ * ============================================================
+ * BACKWARD COMPATIBLE FUNCTIONS (deprecated - use new functions above)
+ * ============================================================
+ */
+
+/**
+ * @deprecated Use searchCustomers() instead
+ */
+export const getCustomers = async (
+  user: any,
+  page: number = 1,
+  limit: number = 10
+) => {
+  try {
+    const response = await searchCustomers({ page, size: limit });
+    return {
+      data: {
+        customers: response.data?.content || [],
+        totalItems: response.data?.totalElements || 0,
+      },
+    };
+  } catch (error) {
+    console.error("Error fetching customers:", error);
+    throw error;
+  }
+};
+
+/**
+ * @deprecated Use getCustomerByIdAPI() instead
+ */
+export const getCustomerById = async (customerId: string) => {
+  try {
+    return await getCustomerByIdAPI(customerId);
+  } catch (error) {
+    console.error("Error fetching customer details:", error);
+    throw error;
+  }
+};
+
+/**
+ * @deprecated Use getCustomerByIdAPI() instead
+ */
+export const viewCustomerInfo = async (customerId: string) => {
+  try {
     return await getCustomerById(customerId);
   } catch (error) {
     console.error("Error viewing customer information:", error);
@@ -33,157 +278,37 @@ export const viewCustomerInfo = async (customerId: any) => {
   }
 };
 
-// CUS-02: Update Customer Information
-export const updateCustomerInfo = async (customerId: any, data: any) => {
+/**
+ * @deprecated Use updateCustomerProfile() instead
+ */
+export const updateCustomerInfo = async (customerId: string, data: any) => {
   try {
-    // Mock update
-    return await updateMockCustomer(customerId, data);
+    return await updateCustomerProfile(customerId, {
+      name: data.name || "",
+      phone: data.phone || "",
+      address: data.address || "",
+      status: data.status || "ACTIVE",
+    });
   } catch (error) {
     console.error("Error updating customer information:", error);
     throw error;
   }
 };
 
-// CUS-05: Update Customer Details
-export const updateCustomerDetails = async (_customerId: any, _data: any) => {
+/**
+ * @deprecated Use getCustomerActivity() instead
+ */
+export const viewCustomerActivity = async (customerId: string) => {
   try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.put(`/customers/${customerId}/details`, data);
-    return { data: { success: true, message: "Customer details updated" } };
-  } catch (error) {
-    console.error("Error updating customer details:", error);
-    throw error;
-  }
-};
-
-// CUS-06: Change Customer Status
-export const changeCustomerStatus = async (_customerId: any, status: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.patch(`/customers/${customerId}/status`, { status });
-    return { data: { success: true, message: `Customer status changed to ${status}` } };
-  } catch (error) {
-    console.error("Error changing customer status:", error);
-    throw error;
-  }
-};
-
-// CUS-07: Lock Customer Account
-export const lockCustomerAccount = async (_customerId: any, _reason: any = "") => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.post(`/customers/${customerId}/lock`, { reason });
-    return { data: { success: true, message: "Customer account locked" } };
-  } catch (error) {
-    console.error("Error locking customer account:", error);
-    throw error;
-  }
-};
-
-// CUS-08: Customer Information Bridge Service
-export const getCustomerBridgeInfo = async (customerId: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.get(`/customers/${customerId}/bridge-info`);
+    const response = await getCustomerActivity(customerId);
     return {
       data: {
-        customerId,
-        relatedServices: [],
-        linkedOrders: [],
-        linkedSuppliers: [],
-      },
-    };
-  } catch (error) {
-    console.error("Error fetching customer bridge information:", error);
-    throw error;
-  }
-};
-
-// CUS-09: Customer Update Bridge Service
-export const updateCustomerBridgeInfo = async (_customerId: any, _data: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.put(`/customers/${customerId}/bridge-info`, data);
-    return { data: { success: true, message: "Customer bridge information updated" } };
-  } catch (error) {
-    console.error("Error updating customer bridge information:", error);
-    throw error;
-  }
-};
-
-// CUS-10: Create Customer on Registration
-export const createCustomer = async (_data: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.post("/customers", data);
-    return { data: { success: true, message: "Customer created", customerId: "" } };
-  } catch (error) {
-    console.error("Error creating customer:", error);
-    throw error;
-  }
-};
-
-// CUS-11: Search Customers
-export const searchCustomers = async (_query: any, page: any = 1, _limit: any = 10) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.get("/customers/search", { params: { query, page, limit } });
-    return {
-      data: {
-        customers: [],
-        totalPages: 0,
-        currentPage: page,
-        totalItems: 0,
-      },
-    };
-  } catch (error) {
-    console.error("Error searching customers:", error);
-    throw error;
-  }
-};
-
-// CUS-12: Pagination
-export const getCustomersWithPagination = async (page: any = 1, limit: any = 10, _sort: any = "createdAt", _order: any = "desc") => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.get("/customers", { params: { page, limit, sort, order } });
-    return {
-      data: {
-        customers: [],
-        totalPages: 0,
-        currentPage: page,
-        totalItems: 0,
-        pageSize: limit,
-      },
-    };
-  } catch (error) {
-    console.error("Error fetching customers with pagination:", error);
-    throw error;
-  }
-};
-
-// CUS-13: Deactivate Customer
-export const deactivateCustomer = async (_customerId: any, _reason: any = "") => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.post(`/customers/${customerId}/deactivate`, { reason });
-    return { data: { success: true, message: "Customer deactivated" } };
-  } catch (error) {
-    console.error("Error deactivating customer:", error);
-    throw error;
-  }
-};
-
-// CUS-14: View Customer Activity
-export const viewCustomerActivity = async (_customerId: any, page: any = 1, _limit: any = 20) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.get(`/customers/${customerId}/activity`, { params: { page, limit } });
-    return {
-      data: {
-        activities: [],
-        totalPages: 0,
-        currentPage: page,
+        activities: response.data?.orders?.map((order) => ({
+          id: order.id,
+          action: `Order ${order.orderId}`,
+          description: `Order placed - ${order.status}`,
+          timestamp: order.createdAt,
+        })) || [],
       },
     };
   } catch (error) {
@@ -192,64 +317,21 @@ export const viewCustomerActivity = async (_customerId: any, page: any = 1, _lim
   }
 };
 
-// CUS-15: Publish Customer Events
-export const publishCustomerEvents = async (_customerId: any, _event: any, _data: any) => {
+/**
+ * @deprecated Use getCustomerAuditLogsAPI() instead
+ */
+export const getCustomerAuditLogs = async (customerId: string) => {
   try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.post(`/customers/${customerId}/events/publish`, { event, data });
-    return { data: { success: true, message: "Customer event published" } };
-  } catch (error) {
-    console.error("Error publishing customer event:", error);
-    throw error;
-  }
-};
-
-// CUS-16: Validate Customer Data
-export const validateCustomerData = async (_data: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.post("/customers/validate", data);
-    return { data: { isValid: true, errors: [] } };
-  } catch (error) {
-    console.error("Error validating customer data:", error);
-    throw error;
-  }
-};
-
-// CUS-17: Customer Profile Summary
-export const getCustomerProfileSummary = async (customerId: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.get(`/customers/${customerId}/profile-summary`);
+    const response = await getCustomerAuditLogsAPI(customerId);
     return {
       data: {
-        customerId,
-        name: "",
-        email: "",
-        phone: "",
-        totalOrders: 0,
-        totalSpent: 0,
-        lastOrderDate: "",
-        status: "",
-        memberSince: "",
-      },
-    };
-  } catch (error) {
-    console.error("Error fetching customer profile summary:", error);
-    throw error;
-  }
-};
-
-// CUS-18: Customer Audit Logs
-export const getCustomerAuditLogs = async (_customerId: any, page: any = 1, _limit: any = 20) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.get(`/customers/${customerId}/audit-logs`, { params: { page, limit } });
-    return {
-      data: {
-        logs: [],
-        totalPages: 0,
-        currentPage: page,
+        logs: response.data?.map((log) => ({
+          id: log.id,
+          action: log.action,
+          user: log.actorEmail || "System",
+          date: log.createdAt,
+          detail: log.detail,
+        })) || [],
       },
     };
   } catch (error) {
@@ -258,130 +340,115 @@ export const getCustomerAuditLogs = async (_customerId: any, page: any = 1, _lim
   }
 };
 
-// CUS-19: Customer Address Management
+/**
+ * ============================================================
+ * LEGACY / NOT IMPLEMENTED FUNCTIONS
+ * ============================================================
+ */
+
+export const getCurrentCustomerProfile = async (userId: string) => {
+  throw new Error("DO NOT USE - INTERNAL ENDPOINT");
+};
+
+export const updateCustomerDetails = async (userId: string, data: any) => {
+  throw new Error("DO NOT USE - INTERNAL ENDPOINT");
+};
+
+export const createCustomerBridge = async (data: any) => {
+  throw new Error("DO NOT USE - INTERNAL ENDPOINT");
+};
+
+export const getCustomerBridgeInfo = async (customerId: any) => {
+  return {
+    data: {
+      customerId,
+      relatedServices: [],
+      linkedOrders: [],
+      linkedSuppliers: [],
+    },
+  };
+};
+
+export const updateCustomerBridgeInfo = async (_customerId: any, _data: any) => {
+  return { data: { success: true, message: "Customer bridge information updated" } };
+};
+
+export const createCustomer = async (_data: any) => {
+  return { data: { success: true, message: "Customer created", customerId: "" } };
+};
+
+export const searchCustomersLegacy = async (_query: any, page: any = 1, _limit: any = 10) => {
+  return {
+    data: {
+      customers: [],
+      totalPages: 0,
+      currentPage: page,
+      totalItems: 0,
+    },
+  };
+};
+
+export const getCustomersWithPagination = async (page: any = 1, limit: any = 10, _sort: any = "createdAt", _order: any = "desc") => {
+  return {
+    data: {
+      customers: [],
+      totalPages: 0,
+      currentPage: page,
+      totalItems: 0,
+      pageSize: limit,
+    },
+  };
+};
+
+export const deactivateCustomer = async (_customerId: any, _reason: any = "") => {
+  return { data: { success: true, message: "Customer deactivated" } };
+};
+
+export const publishCustomerEvents = async (_customerId: any, _event: any, _data: any) => {
+  return { data: { success: true, message: "Customer event published" } };
+};
+
+export const validateCustomerData = async (_data: any) => {
+  return { data: { isValid: true, errors: [] } };
+};
+
+export const getCustomerProfileSummary = async (customerId: any) => {
+  return {
+    data: {
+      customerId,
+      name: "",
+      email: "",
+      phone: "",
+      totalOrders: 0,
+      totalSpent: 0,
+      lastOrderDate: "",
+      status: "",
+      memberSince: "",
+    },
+  };
+};
+
 export const getCustomerAddresses = async (_customerId: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.get(`/customers/${customerId}/addresses`);
-    return {
-      data: {
-        addresses: [],
-      },
-    };
-  } catch (error) {
-    console.error("Error fetching customer addresses:", error);
-    throw error;
-  }
+  return { data: { addresses: [] } };
 };
 
-// Get recent orders for customer
 export const getCustomerRecentOrders = async (_customerId: any, _limit: any = 5) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.get(`/customers/${customerId}/orders/recent`, { params: { limit } });
-    return {
-      data: {
-        orders: [
-          { id: "OD-24061", store: "Capital Coffee - District 1", status: "Preparing", total: "89,000đ", time: "Today • 15:25" },
-          { id: "OD-24012", store: "Capital Coffee - Thu Duc", status: "Delivered", total: "129,000đ", time: "Yesterday • 19:10" },
-          { id: "OD-23974", store: "Capital Coffee - Binh Thanh", status: "Cancelled", total: "59,000đ", time: "02/03 • 08:40" },
-        ],
-      },
-    };
-  } catch (error) {
-    console.error("Error fetching recent orders:", error);
-    throw error;
-  }
+  return { data: { orders: [] } };
 };
 
-// Get customer profile info (current logged-in user)
-export const getCurrentCustomerProfile = async (customerId: any = "CUST-001") => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.get("/customers/me/profile");
-    return {
-      data: {
-        id: customerId,
-        name: "Nguyễn Văn A",
-        email: "customer@example.com",
-        phone: "+84912345678",
-        avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=user",
-        loyaltyPoints: 2430,
-        status: "Active",
-        memberSince: "2024-01-15",
-        totalOrders: 28,
-        totalSpent: 3250000,
-        lastOrderDate: "2026-03-15",
-        membershipTier: "Gold",
-      },
-    };
-  } catch (error) {
-    console.error("Error fetching current customer profile:", error);
-    throw error;
-  }
-};
-
-export const addCustomerAddress = async (_customerId: any, _addressData: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.post(`/customers/${customerId}/addresses`, addressData);
-    return { data: { success: true, message: "Address added", addressId: "" } };
-  } catch (error) {
-    console.error("Error adding customer address:", error);
-    throw error;
-  }
-};
-
-export const updateCustomerAddress = async (_customerId: any, _addressId: any, _addressData: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.put(`/customers/${customerId}/addresses/${addressId}`, addressData);
-    return { data: { success: true, message: "Address updated" } };
-  } catch (error) {
-    console.error("Error updating customer address:", error);
-    throw error;
-  }
-};
-
-export const deleteCustomerAddress = async (_customerId: any, _addressId: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.delete(`/customers/${customerId}/addresses/${addressId}`);
-    return { data: { success: true, message: "Address deleted" } };
-  } catch (error) {
-    console.error("Error deleting customer address:", error);
-    throw error;
-  }
-};
-
-// CUS-20: Customer Preferences
 export const getCustomerPreferences = async (customerId: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.get(`/customers/${customerId}/preferences`);
-    return {
-      data: {
-        customerId,
-        emailNotifications: true,
-        smsNotifications: false,
-        newsletter: true,
-        language: "en",
-        theme: "light",
-      },
-    };
-  } catch (error) {
-    console.error("Error fetching customer preferences:", error);
-    throw error;
-  }
+  return {
+    data: {
+      customerId,
+      emailNotifications: true,
+      smsNotifications: false,
+      newsletter: true,
+      language: "en",
+      theme: "light",
+    },
+  };
 };
 
 export const updateCustomerPreferences = async (_customerId: any, _preferences: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.put(`/customers/${customerId}/preferences`, preferences);
-    return { data: { success: true, message: "Preferences updated" } };
-  } catch (error) {
-    console.error("Error updating customer preferences:", error);
-    throw error;
-  }
+  return { data: { success: true, message: "Preferences updated" } };
 };

@@ -1,67 +1,28 @@
-﻿import { useState, useEffect, ChangeEvent } from "react";
+﻿import { useState, useEffect, type ChangeEvent } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { Home, User, Activity, MapPin, History, Settings, Edit2 } from "lucide-react";
+import { Home, User, Zap, MapPin, History, Settings, Edit2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
-import { Badge } from "../../components/ui/badge";
 import { Separator } from "../../components/ui/separator";
 import {
-  getCurrentCustomerProfile,
-  updateCustomerInfo,
+  // ⚠️ NOTE: getCurrentCustomerProfile, updateCustomerDetails, createCustomerBridge
+  // are INTERNAL-ONLY endpoints - NOT used in UI
   viewCustomerActivity,
   getCustomerAddresses,
   getCustomerAuditLogs,
   updateCustomerPreferences,
 } from "../../features/customer/api/customerApi";
-
-interface Customer {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  avatar?: string;
-  loyaltyPoints: number;
-  status: string;
-  memberSince: string;
-  totalOrders: number;
-  totalSpent: number;
-  lastOrderDate?: string;
-  membershipTier: string;
-}
-
-interface Activity {
-  id: number;
-  action: string;
-  description: string;
-  timestamp: string;
-}
-
-interface Address {
-  id: number;
-  label: string;
-  street: string;
-  city: string;
-  isDefault: boolean;
-}
-
-interface AuditLog {
-  id: number;
-  action: string;
-  user: string;
-  date: string;
-}
-
-interface Preferences {
-  emailNotifications: boolean;
-  smsNotifications: boolean;
-  newsletters: boolean;
-  language: string;
-}
+import type {
+  Customer,
+  Activity,
+  Address,
+  AuditLog,
+  Preferences,
+} from "../../types/customer.types";
 
 const menuItems = [
   { id: "dashboard", label: "Dashboard", icon: Home, apiRef: "CUS-01, CUS-17" },
   { id: "profile", label: "Profile", icon: User, apiRef: "CUS-01, CUS-04" },
-  { id: "activity", label: "Activity", icon: Activity, apiRef: "CUS-14" },
+  { id: "activity", label: "Activity", icon: Zap, apiRef: "CUS-14" },
   { id: "addresses", label: "Addresses", icon: MapPin, apiRef: "CUS-19" },
   { id: "audit", label: "Audit", icon: History, apiRef: "CUS-18" },
   { id: "settings", label: "Settings", icon: Settings, apiRef: "CUS-20" },
@@ -103,17 +64,23 @@ function DashboardView({ customer }: { customer: Customer | null }) {
         <div className="space-y-3">
           <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
             <span className="text-sm text-gray-600">Status</span>
-            <Badge className={customer.status === "Active" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}>
+            <span className={`inline-flex px-2 py-1 rounded text-xs font-medium ${
+              customer.status === "ACTIVE" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
+            }`}>
               {customer.status}
-            </Badge>
+            </span>
           </div>
           <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
             <span className="text-sm text-gray-600">Membership Tier</span>
-            <Badge className="bg-amber-100 text-amber-800">{customer.membershipTier || "Standard"}</Badge>
+            <span className="inline-flex px-2 py-1 rounded text-xs font-medium bg-amber-100 text-amber-800">
+              {customer.membershipTier || "Standard"}
+            </span>
           </div>
           <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
             <span className="text-sm text-gray-600">Email Verified</span>
-            <Badge className="bg-blue-100 text-blue-800">✓ Yes</Badge>
+            <span className="inline-flex px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800">
+              ✓ Yes
+            </span>
           </div>
         </div>
       </div>
@@ -122,39 +89,35 @@ function DashboardView({ customer }: { customer: Customer | null }) {
 }
 
 // ── Profile View (CUS-01, CUS-04) ─────────────────────────────────────────
-function ProfileView({ customer, onUpdate }: { customer: Customer | null; onUpdate: (data: Customer) => void }) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [formData, setFormData] = useState<Customer>(customer || {} as Customer);
-  const [saving, setSaving] = useState(false);
-
-  const handleChange = (key: keyof Customer, value: any) => {
-    setFormData({ ...formData, [key]: value });
-  };
-
-  const handleSave = async (): Promise<void> => {
-    try {
-      setSaving(true);
-      await updateCustomerInfo(customer?.id || "current", formData);
-      onUpdate(formData);
-      setIsEditing(false);
-    } catch (error) {
-      console.error("Error updating:", error);
-    } finally {
-      setSaving(false);
-    }
-  };
+function ProfileView({ customer }: { customer: Customer | null }) {
+  if (!customer) return null;
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold text-gray-900">Profile Information</h2>
-        <Button onClick={() => setIsEditing(!isEditing)} variant={isEditing ? "destructive" : "default"} size="sm">
-          {isEditing ? "Cancel" : <><Edit2 className="w-4 h-4 mr-2" />Edit</>}
-        </Button>
+        <div className="flex items-center gap-2">
+          <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded">Read-Only</span>
+          {/* Edit button disabled - no public update endpoint */}
+          <Button
+            disabled
+            size="sm"
+            className="cursor-not-allowed"
+            title="Profile updates not available - waiting for public API endpoint"
+          >
+            <Edit2 className="w-4 h-4 mr-2" />Edit
+          </Button>
+        </div>
       </div>
 
       <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
+        <div className="p-3 bg-blue-50 border border-blue-200 rounded text-sm text-blue-900">
+          📌 Profile information is synced from your authentication session.
+          Updates require a public API endpoint from the backend.
+        </div>
+
         {[
+          { label: "ID", key: "id" },
           { label: "Name", key: "name" },
           { label: "Email", key: "email" },
           { label: "Phone", key: "phone" },
@@ -163,24 +126,11 @@ function ProfileView({ customer, onUpdate }: { customer: Customer | null; onUpda
         ].map((field) => (
           <div key={field.key}>
             <label className="text-sm font-medium text-gray-700">{field.label}</label>
-            {isEditing ? (
-              <Input
-                type="text"
-                value={formData[field.key as keyof Customer] || ""}
-                onChange={(e: ChangeEvent<HTMLInputElement>) => handleChange(field.key as keyof Customer, e.target.value)}
-                className="mt-1"
-              />
-            ) : (
-              <p className="mt-1 p-2 bg-gray-50 rounded text-gray-900">{formData[field.key as keyof Customer] || "-"}</p>
-            )}
+            <p className="mt-1 p-2 bg-gray-50 rounded text-gray-900 font-mono text-sm">
+              {customer[field.key as keyof Customer] || "-"}
+            </p>
           </div>
         ))}
-
-        {isEditing && (
-          <Button onClick={handleSave} disabled={saving} className="w-full mt-6">
-            {saving ? "Saving..." : "Save Changes"}
-          </Button>
-        )}
       </div>
     </div>
   );
@@ -269,7 +219,9 @@ function AddressesView({ customer }: { customer: Customer | null }) {
             <div key={addr.id} className="bg-white rounded-lg border border-gray-200 p-4">
               <div className="flex justify-between items-start mb-2">
                 <p className="font-semibold text-gray-900">{addr.label}</p>
-                {addr.isDefault && <Badge className="bg-blue-100 text-blue-800 text-xs">Default</Badge>}
+                {addr.isDefault && (
+                  <span className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded">Default</span>
+                )}
               </div>
               <p className="text-sm text-gray-600">{addr.street}</p>
               <p className="text-sm text-gray-600">{addr.city}</p>
@@ -393,7 +345,7 @@ function SettingsView({ customer }: { customer: Customer | null }) {
           </select>
         </div>
 
-        <Button onClick={handleSave} className="w-full mt-6">
+        <Button onClick={handleSave} size="lg" className="w-full mt-6">
           Save Preferences
         </Button>
       </div>
@@ -406,41 +358,44 @@ export default function CustomerPortalPage() {
   const { user } = useAuth();
   const [activeView, setActiveView] = useState("dashboard");
   const [customer, setCustomer] = useState<Customer | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const loadCustomer = async (): Promise<void> => {
-      // Check for both uppercase and lowercase to handle different role formats
-      const userRole = (user as any)?.role || '';
-      const isCustomer = userRole.toUpperCase() === 'CUSTOMER';
-      
-      if (!user || !isCustomer) {
-        setLoading(false);
-        return;
-      }
+    // ⚠️ IMPORTANT: Customer data should come from AuthContext
+    // NOT from internal auth-service endpoints
+    
+    const userRole = (user as any)?.role || '';
+    const isCustomer = userRole.toUpperCase() === 'CUSTOMER';
+    
+    if (!user || !user.id || !isCustomer) {
+      setLoading(false);
+      return;
+    }
 
-      try {
-        const res = await getCurrentCustomerProfile((user as any).id);
-        setCustomer(res.data as Customer);
-      } catch (error) {
-        console.error("Error loading customer:", error);
-        setCustomer({
-          id: (user as any).id,
-          name: (user as any).username || "Nguyễn Văn A",
-          email: (user as any).email || "customer@example.com",
-          phone: "+84912345678",
-          loyaltyPoints: 2430,
-          totalOrders: 28,
-          totalSpent: 3250000,
-          memberSince: "2024-01-15",
-          status: "Active",
-          membershipTier: "Gold",
-        });
-      } finally {
-        setLoading(false);
-      }
+    // Load customer data from AuthContext user object
+    // This is the authenticated user's info from login
+    const customerData: Customer = {
+      id: user.id,
+      name: (user as any).username || "Customer",
+      email: (user as any).email || (user as any).raw?.email || "customer@example.com",
+      phone: (user as any).phone || "Not provided",
+      address: (user as any).address || "Not provided",
+      status: "ACTIVE",
+      franchiseId: (user as any).raw?.franchiseId || (user as any).franchiseId || "00000000-0000-0000-0000-000000000001",
+      marketingOptin: true,
+      isFirstLogin: (user as any).isFirstLogin ?? false,
+      role: "CUSTOMER",
+      
+      // UI extensions - TODO: Get from appropriate services
+      loyaltyPoints: 0,      // TODO: From loyalty service (public endpoint)
+      totalOrders: 0,        // TODO: From order service (public endpoint)
+      totalSpent: 0,         // TODO: From order service (public endpoint)
+      membershipTier: "Standard",
+      avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${(user as any).email || user.id}`,
     };
-    loadCustomer();
+
+    setCustomer(customerData);
+    setLoading(false);
   }, [user]);
 
   if (loading) {
@@ -459,10 +414,14 @@ export default function CustomerPortalPage() {
             <h1 className="text-2xl font-bold text-gray-900">{customer?.name}</h1>
             <p className="text-sm text-gray-600">{customer?.email}</p>
             <div className="flex gap-2 mt-2">
-              <Badge className={customer?.status === "Active" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}>
+              <span className={`inline-flex px-2 py-1 rounded text-xs font-medium ${
+                customer?.status === "ACTIVE" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
+              }`}>
                 {customer?.status}
-              </Badge>
-              <Badge className="bg-amber-100 text-amber-800">{customer?.membershipTier || "Standard"}</Badge>
+              </span>
+              <span className="inline-flex px-2 py-1 rounded text-xs font-medium bg-amber-100 text-amber-800">
+                {customer?.membershipTier || "Standard"}
+              </span>
             </div>
           </div>
         </div>

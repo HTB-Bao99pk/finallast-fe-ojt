@@ -1,0 +1,153 @@
+import api from "../../../api/axios";
+import {
+  CREATE_ACCOUNT_URL,
+  CHANGE_ROLE_URL,
+  DEACTIVATE_USER_URL,
+  DELETE_USER_URL,
+  GET_CURRENT_USER_URL,
+} from "../../../constants/apiEndPoint";
+import type {
+  CreateAccountRequest,
+  CreateAccountResponse,
+  ChangeRoleRequest,
+  ChangeRoleResponse,
+  CurrentUserProfile,
+  ApiResponse,
+} from "../../../types/user.types";
+
+/**
+ * ============================================================
+ * USER MANAGEMENT APIs - ADMIN PANEL
+ * ============================================================
+ */
+
+/**
+ * API 1: Create new customer/user account
+ * POST /api/auth-service/users/create-account
+ * 
+ * @param payload - CreateAccountRequest (email, name, address, phone, franchiseId, roleName)
+ * @returns Promise<ApiResponse<CreateAccountResponse>>
+ */
+export const createAccount = async (
+  payload: CreateAccountRequest
+): Promise<ApiResponse<CreateAccountResponse>> => {
+  try {
+    console.log("[userManagementApi] Creating account with payload:", payload);
+
+    // Call real API
+    const response = await api.post<ApiResponse<CreateAccountResponse>>(
+      CREATE_ACCOUNT_URL,
+      {
+        email: payload.email,
+        name: payload.name,
+        address: payload.address,
+        phone: payload.phone,
+        franchiseId: payload.franchiseId,
+        roleName: payload.roleName,
+      }
+    );
+    console.log("[userManagementApi] Create account response:", response.data);
+    return response.data;
+  } catch (error) {
+    console.error("[userManagementApi] Error creating account:", error);
+    throw error;
+  }
+};
+
+/**
+ * API 2: Change user role
+ * PATCH /api/auth-service/users/{id}/role
+ * 
+ * @param userId - User ID (uuid)
+ * @param roleName - New role name (e.g., "ADMIN", "MANAGER", "STAFF")
+ * @returns Promise<ApiResponse<ChangeRoleResponse>>
+ */
+export const changeUserRole = async (
+  userId: string,
+  roleName: string
+): Promise<ApiResponse<ChangeRoleResponse>> => {
+  try {
+    console.log(`[userManagementApi] Changing role for user ${userId} to ${roleName}`);
+
+    // Call real API
+    const response = await api.patch<ApiResponse<ChangeRoleResponse>>(
+      CHANGE_ROLE_URL(userId),
+      { roleName }
+    );
+    console.log("[userManagementApi] Change role response:", response.data);
+    return response.data;
+  } catch (error) {
+    console.error("[userManagementApi] Error changing user role:", error);
+    throw error;
+  }
+};
+
+/**
+ * API 3: Deactivate user account
+ * PATCH /api/auth-service/users/{id}/deactivate
+ * 
+ * @param userId - User ID (uuid)
+ * @returns Promise<ApiResponse<any>>
+ */
+export const deactivateUser = async (
+  userId: string
+): Promise<ApiResponse> => {
+  try {
+    console.log(`[userManagementApi] Deactivating user ${userId}`);
+
+    // Call real API
+    const response = await api.patch<ApiResponse>(
+      DEACTIVATE_USER_URL(userId)
+    );
+    console.log("[userManagementApi] Deactivate response:", response.data);
+    return response.data;
+  } catch (error) {
+    console.error("[userManagementApi] Error deactivating user:", error);
+    throw error;
+  }
+};
+
+/**
+ * API 4: Delete user account (soft delete)
+ * DELETE /api/auth-service/users/{id}
+ * 
+ * @param userId - User ID (uuid)
+ * @returns Promise<ApiResponse<any>>
+ */
+export const deleteUser = async (userId: string): Promise<ApiResponse> => {
+  try {
+    console.log(`[userManagementApi] Deleting user ${userId}`);
+
+    // Call real API
+    const response = await api.delete<ApiResponse>(
+      DELETE_USER_URL(userId)
+    );
+    console.log("[userManagementApi] Delete response:", response.data);
+    return response.data;
+  } catch (error) {
+    console.error("[userManagementApi] Error deleting user:", error);
+    throw error;
+  }
+};
+
+/**
+ * API 5: Get current logged-in user profile
+ * GET /api/auth-service/users/me
+ * 
+ * @returns Promise<ApiResponse<CurrentUserProfile>>
+ */
+export const getCurrentUser = async (): Promise<ApiResponse<CurrentUserProfile>> => {
+  try {
+    console.log("[userManagementApi] Fetching current user profile");
+
+    // Call real API
+    const response = await api.get<ApiResponse<CurrentUserProfile>>(
+      GET_CURRENT_USER_URL
+    );
+    console.log("[userManagementApi] Current user response:", response.data);
+    return response.data;
+  } catch (error) {
+    console.error("[userManagementApi] Error fetching current user:", error);
+    throw error;
+  }
+};

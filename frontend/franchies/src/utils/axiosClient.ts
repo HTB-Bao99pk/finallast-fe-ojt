@@ -3,6 +3,8 @@
  * All frontend API calls should go through this helper.
  */
 
+import { API_GATE_WAY } from '../constants/api';
+
 const DEFAULT_HEADERS: Record<string, string> = {
   'Content-Type': 'application/json',
 };
@@ -99,16 +101,29 @@ function normalizeHeaders(headers?: HeadersInit): Record<string, string> {
 }
 
 function normalizePath(path: string): string {
-  const candidate = path.startsWith('/') ? path : `/${path}`;
+  if (/^https?:\/\//i.test(path)) return path;
+  const normalized = path.startsWith('/') ? path : `/${path}`;
 
-  if (candidate.startsWith('/api/')) {
-    return candidate.slice(4);
+  if (normalized === '/api' || normalized.startsWith('/api/')) {
+    return normalized;
   }
 
-  return candidate;
+  return `/api${normalized}`;
 }
 
 function withBranchId(path: string): string {
+  if (/^https?:\/\//i.test(path)) {
+    try {
+      const url = new URL(path);
+      if (url.searchParams.has('branchId')) {
+        url.searchParams.set('branchId', getBranchId());
+      }
+      return url.toString();
+    } catch {
+      return path;
+    }
+  }
+
   const [pathname, query = ''] = path.split('?');
   if (!query) return path;
 
@@ -123,24 +138,53 @@ function buildCandidates(path: string): string[] {
   const normalized = withBranchId(normalizePath(path));
   const candidates = [normalized];
 
-  if (normalized.startsWith('/staffs')) {
-    candidates.unshift(normalized.replace('/staffs', '/staff-service/staffs'));
-  }
+  if (!/^https?:\/\//i.test(normalized)) {
+    if (normalized.startsWith('/staffs')) {
+      candidates.unshift(normalized.replace('/staffs', '/staff-service/staffs'));
+    }
 
-  if (normalized.startsWith('/staff/')) {
-    candidates.unshift(normalized.replace('/staff/', '/staff-service/staff/'));
-  }
+    if (normalized.startsWith('/staff/')) {
+      candidates.unshift(normalized.replace('/staff/', '/staff-service/staff/'));
+    }
 
-  if (normalized.startsWith('/shifts')) {
-    candidates.unshift(normalized.replace('/shifts', '/shift-service/shifts'));
+    if (normalized.startsWith('/shifts')) {
+      candidates.unshift(normalized.replace('/shifts', '/shift-service/shifts'));
+    }
   }
 
   return [...new Set(candidates)];
 }
 
 function toUrl(path: string): string {
-  const isAbsolute = /^https?:\/\//i.test(path);
-  return isAbsolute ? path : `/api${path}`;
+  if (/^https?:\/\//i.test(path)) return path;
+
+  const apiBase =
+    import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '' : API_GATE_WAY);
+
+  if (!apiBase) return path;
+
+  const base = apiBase.endsWith('/') ? apiBase.slice(0, -1) : apiBase;
+
+  if (base.endsWith('/api') && (path === '/api' || path.startsWith('/api/'))) {
+    return `${base}${path.slice(4)}`;
+  }
+
+  return `${base}${path}`;
+}
+
+function withCacheBuster(url: string): string {
+  if (/^https?:\/\//i.test(url)) {
+    try {
+      const parsed = new URL(url);
+      parsed.searchParams.set('_ts', Date.now().toString());
+      return parsed.toString();
+    } catch {
+      return url;
+    }
+  }
+
+  const separator = url.includes('?') ? '&' : '?';
+  return `${url}${separator}_ts=${Date.now()}`;
 }
 
 export async function http(path: string, options: HttpOptions = {}) {
@@ -157,7 +201,8 @@ export async function http(path: string, options: HttpOptions = {}) {
 
   for (const candidatePath of candidates) {
     const url = toUrl(candidatePath);
-    const shouldAttachAuth = token && !skipAuth && !AUTH_PATH_REGEX.test(url);
+    const shouldAttachAuth = Boolean(token) && !skipAuth && !AUTH_PATH_REGEX.test(url);
+    const method = (options.method ?? 'GET').toUpperCase();
 
     const headers: Record<string, string> = {
       ...DEFAULT_HEADERS,
@@ -165,17 +210,31 @@ export async function http(path: string, options: HttpOptions = {}) {
       ...callerHeaders,
     };
 
-    // This header is safe and needed when downstream services tunnel through ngrok.
     headers['ngrok-skip-browser-warning'] = '1';
 
     if (options.body instanceof FormData) {
       delete headers['Content-Type'];
     }
 
-    const res = await fetch(url, {
+    if ((method === 'GET' || method === 'HEAD') && !options.cache) {
+      headers['Cache-Control'] = 'no-cache';
+      headers.Pragma = 'no-cache';
+    }
+
+    const requestOptions: RequestInit = {
       ...options,
       headers,
-    });
+      ...(method === 'GET' || method === 'HEAD'
+        ? { cache: options.cache ?? 'no-store' }
+        : {}),
+    };
+
+    let res = await fetch(url, requestOptions);
+
+    // Retry once with a cache buster when intermediate cache returns 304 without a body.
+    if (res.status === 304 && (method === 'GET' || method === 'HEAD')) {
+      res = await fetch(withCacheBuster(url), requestOptions);
+    }
 
     if (res.status === 404) {
       lastResponse = res;
@@ -188,14 +247,18 @@ export async function http(path: string, options: HttpOptions = {}) {
       const html = await res.text().catch(() => '');
       if (/ERR_NGROK_6024|ngrok(?:-free)?\.app|ngrok\.io/i.test(html)) {
         throw new Error(
-          'Ngrok warning page was returned instead of API JSON. Please keep requests on /api proxy and ensure gateway forwards ngrok-skip-browser-warning.'
+          'Ngrok warning page was returned instead of API JSON. Please keep requests on the correct path and ensure gateway forwards ngrok-skip-browser-warning.'
         );
       }
-      throw new Error('Expected JSON response but received HTML content.');
+      throw new Error(`Expected JSON but received HTML from ${url} (HTTP ${res.status}).`);
     }
 
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+
+    if (!res.ok) {
+      throw new Error(data.message || `HTTP ${res.status}`);
+    }
+
     return data.result ?? data;
   }
 

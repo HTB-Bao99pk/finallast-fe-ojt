@@ -1,3 +1,5 @@
+// Đường dẫn file: src/pages/supplier/SupplierList.tsx
+
 import { useCallback, useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
@@ -15,6 +17,10 @@ interface Supplier {
   id: string | number;
   name: string;
   contactEmail: string;
+  phone: string;
+  materialType: string;
+  taxCode: string;
+  address: string;
   region?: string;
   rating: number;
   updateAt: string;
@@ -316,12 +322,21 @@ export default function SupplierList() {
     <div className="page">
       <div className="page-header">
         <h1 className="page-title">Supplier Management</h1>
-        <button
-          className="btn-primary"
-          onClick={() => navigate("/admin/suppliers/create")}
-        >
-          + Add Supplier
-        </button>
+        <div className="header-actions">
+          <button
+            className="btn-secondary"
+            onClick={() => navigate("/admin/suppliers/dashboard")}
+          >
+            Dashboard
+          </button>
+
+          <button
+            className="btn-primary"
+            onClick={() => navigate("/admin/suppliers/create")}
+          >
+            + Add Supplier
+          </button>
+        </div>
       </div>
 
       {successMessage ? (
@@ -420,7 +435,8 @@ export default function SupplierList() {
             <thead>
               <tr>
                 <th>Name</th>
-                <th>Email</th>
+                <th>Contact</th>
+                <th>Tax Code</th>
                 <th>Region</th>
                 <th>Rating</th>
                 <th>Updated</th>
@@ -432,13 +448,13 @@ export default function SupplierList() {
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="empty">
+                  <td colSpan={8} className="empty">
                     Loading suppliers...
                   </td>
                 </tr>
               ) : suppliers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="empty">
+                  <td colSpan={8} className="empty">
                     No suppliers found
                   </td>
                 </tr>
@@ -446,9 +462,13 @@ export default function SupplierList() {
                 suppliers.map((s) => (
                   <tr key={s.id}>
                     <td>{s.name}</td>
-                    <td>{s.contactEmail}</td>
+                    <td>
+                      <div>{s.contactEmail}</div>
+                      <div style={{fontSize: '0.85em', color: '#666', marginTop: '4px'}}>{s.phone}</div>
+                    </td>
+                    <td>{s.taxCode || "-"}</td>
                     <td>{s.region || "-"}</td>
-                    <td>{s.rating}</td>
+                    <td>⭐ {s.rating}</td>
                     <td>{formatDateTime(s.updateAt)}</td>
                     <td>
                       <span className={`status ${s.status.toLowerCase()}`}>
