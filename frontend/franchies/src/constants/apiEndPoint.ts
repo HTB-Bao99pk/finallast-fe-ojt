@@ -73,3 +73,18 @@ export const FRANCHISE_STAFF_ASSIGN_URL = "/api/franchise-service/franchise-staf
 export const FRANCHISE_STAFF_BY_STAFF_URL = (staffId: string) => `/api/franchise-service/franchise-staff/staff/${staffId}/franchise`;
 export const FRANCHISE_STAFF_BY_FRANCHISE_URL = (franchiseId: string) => `/api/franchise-service/franchise-staff/franchise/${franchiseId}`;
 export const FRANCHISE_STAFF_REMOVE_URL = "/api/franchise-service/franchise-staff/remove";
+
+// Product Order APIs
+export const ORDER_BASE_URL = "/api/products/orders";
+export const ORDER_LIST_URL = "/api/products/orders/list";
+export const ORDER_HISTORY_URL = "/api/products/orders/history";
+export const ORDER_LIVE_URL = "/api/products/orders/live";
+export const ORDER_BY_ID_URL = (id: string) => `/api/products/orders/${id}`;
+export const ORDER_STATUS_URL = (id: string) => `/api/products/orders/${id}/status`;
+export const ORDER_REASSIGN_URL = (id: string) => `/api/products/orders/${id}/reassign`;
+export const ORDER_ITEM_CANCEL_URL = (orderId: string, itemId: string) => `/api/products/orders/${orderId}/items/${itemId}/cancel`;
+export const ORDER_STAFF_CANCEL_URL = (id: string) => `/api/products/orders/${id}/staff-cancel`;
+export const ORDER_CANCEL_URL = (id: string) => `/api/products/orders/${id}/cancel`;
+export const ORDER_FLAG_URL = (id: string) => `/api/products/orders/${id}/flag`;
+export const ORDER_PAYMENT_CALLBACK_URL = (id: string) => `/api/products/orders/${id}/payment-callback`;
+export const ORDER_ESTIMATE_TIME_URL = (id: string) => `/api/products/orders/${id}/estimate-time`;
