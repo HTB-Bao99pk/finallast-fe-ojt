@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, Link } from 'react-router-dom';
 import { Coffee, Mail, ArrowLeft, CheckCircle, Loader } from 'lucide-react';
+import forgotPasswordService from '../../services/ForgotPasswordService';
 
 export function ForgotPassword() {
   const [email, setEmail] = useState<string>('');
@@ -9,26 +10,45 @@ export function ForgotPassword() {
   const [loading, setLoading] = useState<boolean>(false);
   const navigate = useNavigate();
 
+  const validateEmail = (email: string): boolean => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError('');
 
-    if (!email) {
-      setError('Please enter your email');
+    if (!email.trim()) {
+      setError('Please enter your email address');
+      return;
+    }
+
+    if (!validateEmail(email)) {
+      setError('Please enter a valid email address');
       return;
     }
 
     setLoading(true);
 
-    // Simulate API call to send reset password email
-    setTimeout(() => {
+    try {
+      console.log('[ForgotPassword] Sending reset email...');
+      await forgotPasswordService.forgotPassword({ email });
+
+      console.log('[ForgotPassword] Email sent successfully');
       setSuccess(true);
-      setLoading(false);
+
       // Redirect to login after 3 seconds
       setTimeout(() => {
         navigate('/login');
       }, 3000);
-    }, 1000);
+    } catch (err: any) {
+      const message = err?.message || 'Failed to send reset email. Please try again.';
+      console.error('[ForgotPassword] Error:', message);
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -49,15 +69,15 @@ export function ForgotPassword() {
 
             <div className="mt-12 space-y-6">
               <div>
-                <h3 className="text-xl font-semibold mb-4 text-white">Qu�n m?t kh?u?</h3>
+                <h3 className="text-xl font-semibold mb-4 text-white">Quên mật khẩu?</h3>
                 <p className="text-amber-100 leading-relaxed">
-                  Nh?p d?a ch? email d� dang k�. Ch�ng t�i s? g?i cho b?n m?t li�n k?t d? d?t l?i m?t kh?u.
+                  Nhập địa chỉ email đã đăng kí. Chúng tôi sẽ gửi cho bạn một liên kết để đặt lại mật khẩu.
                 </p>
               </div>
 
               <div className="bg-amber-800/50 rounded-lg p-4 border border-amber-700">
                 <p className="text-sm text-amber-100">
-                  ?? Li�n k?t d?t l?i m?t kh?u s? h?t h?n sau 30 ph�t v� l� do b?o m?t.
+                  ⚠️ Liên kết đặt lại mật khẩu sẽ hết hạn sau 30 phút vì lý do bảo mật.
                 </p>
               </div>
             </div>
@@ -67,20 +87,20 @@ export function ForgotPassword() {
         {/* Right Side - Form */}
         <div className="bg-white rounded-3xl shadow-xl p-8 md:p-12">
           {/* Back to Login Link */}
-          <button
-            onClick={() => navigate('/login')}
+          <Link
+            to="/login"
             className="flex items-center gap-2 text-amber-600 hover:text-amber-700 font-medium mb-8 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            Quay l?i dang nh?p
-          </button>
+            Back to login
+          </Link>
 
           {!success ? (
             <>
               <div className="mb-8">
-                <h2 className="text-3xl font-bold text-gray-900 mb-2">Qu�n m?t kh?u</h2>
+                <h2 className="text-3xl font-bold text-gray-900 mb-2">Quên mật khẩu</h2>
                 <p className="text-gray-600">
-                  Nh?p email d? nh?n li�n k?t d?t l?i m?t kh?u
+                  Nhập email để nhận liên kết đặt lại mật khẩu
                 </p>
               </div>
 
@@ -94,7 +114,7 @@ export function ForgotPassword() {
                 {/* Email Input */}
                 <div>
                   <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
-                    �?a ch? Email
+                    Địa chỉ Email
                   </label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
@@ -119,17 +139,17 @@ export function ForgotPassword() {
                   {loading ? (
                     <>
                       <Loader className="w-4 h-4 animate-spin" />
-                      �ang g?i...
+                      Đang gửi...
                     </>
                   ) : (
-                    'G?i li�n k?t d?t l?i m?t kh?u'
+                    'Gửi liên kết đặt lại mật khẩu'
                   )}
                 </button>
 
                 {/* Info Box */}
                 <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
                   <p className="text-xs text-amber-900">
-                    ?? <strong>Tip:</strong> N?u kh�ng t�m th?y email, h�y ki?m tra thu m?c Spam ho?c Junk c?a b?n.
+                    💡 <strong>Tip:</strong> Nếu không tìm thấy email, hãy kiểm tra thư mục Spam hoặc Junk của bạn.
                   </p>
                 </div>
               </form>
@@ -142,20 +162,20 @@ export function ForgotPassword() {
 
               <div>
                 <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                  Email d� du?c g?i!
+                  Email đã được gửi!
                 </h2>
                 <p className="text-gray-600 mb-4">
-                  Vui l�ng ki?m tra email c?a b?n d? nh?n li�n k?t d?t l?i m?t kh?u.
+                  Vui lòng kiểm tra email của bạn để nhận liên kết đặt lại mật khẩu.
                 </p>
                 <p className="text-sm text-gray-500">
-                  Li�n k?t s? h?t h?n sau 30 ph�t.
+                  Liên kết sẽ hết hạn sau 30 phút.
                 </p>
               </div>
 
               <div className="pt-4 border-t border-gray-200">
                 <p className="text-sm text-gray-600 mb-4">
-                  Quay tr? l?i trang dang nh?p trong{' '}
-                  <span className="font-semibold text-amber-600">3 gi�y</span>...
+                  Quay trở lại trang đăng nhập trong{' '}
+                  <span className="font-semibold text-amber-600">3 giây</span>...
                 </p>
                 <button
                   onClick={() => navigate('/login')}

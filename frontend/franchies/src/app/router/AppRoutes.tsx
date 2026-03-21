@@ -12,7 +12,9 @@ import { Profile } from "../../components/Profile";
 import { Settings } from "../../components/Settings";
 // Auth
 import { Login } from "../../pages/auth/Login";
+import { Register } from "../../pages/auth/Register";
 import { ForgotPassword } from "../../pages/auth/ForgotPassword";
+import { ResetPassword } from "../../pages/auth/ResetPassword";
 // Guest pages
 import GuestPage from "../../pages/guest/GuestPage";
 import AboutPage from "../../pages/guest/AboutPage";
@@ -112,6 +114,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, Component: GuestPage },
       { path: "about", Component: AboutPage },
+      { path: "register", Component: Register },
       { path: "*", Component: NotFound },
     ],
   },
@@ -124,6 +127,11 @@ export const router = createBrowserRouter([
   {
     path: "/forgot-password",
     Component: ForgotPassword,
+    ErrorBoundary,
+  },
+  {
+    path: "/reset-password",
+    Component: ResetPassword,
     ErrorBoundary,
   },
   // ── Admin portal ───────────────────────────────────────────────────────────
