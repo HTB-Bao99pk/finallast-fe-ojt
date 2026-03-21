@@ -73,3 +73,26 @@ export const FRANCHISE_STAFF_ASSIGN_URL = "/api/franchise-service/franchise-staf
 export const FRANCHISE_STAFF_BY_STAFF_URL = (staffId: string) => `/api/franchise-service/franchise-staff/staff/${staffId}/franchise`;
 export const FRANCHISE_STAFF_BY_FRANCHISE_URL = (franchiseId: string) => `/api/franchise-service/franchise-staff/franchise/${franchiseId}`;
 export const FRANCHISE_STAFF_REMOVE_URL = "/api/franchise-service/franchise-staff/remove";
+
+// ============================================================
+// Auth Service - Customer APIs
+// ============================================================
+// ⚠️ WARNING: These are INTERNAL-ONLY endpoints
+// DO NOT USE FROM FRONTEND UI
+// These endpoints are for backend service-to-service communication only
+// 
+// Backend should provide public endpoints for:
+// - Customer profile retrieval
+// - Customer profile updates
+// - New customer registration
+// ============================================================
+
+// DO NOT USE - INTERNAL ENDPOINT
+// GET /api/auth-service/public/internal/customers/{userId}/details
+// export const CUSTOMER_DETAILS_URL = (userId: string) => `/api/auth-service/public/internal/customers/${userId}/details`;
+
+// DO NOT USE - INTERNAL ENDPOINT
+// POST /api/auth-service/public/internal/customers/bridge
+// export const CUSTOMER_BRIDGE_URL = `/api/auth-service/public/internal/customers/bridge`;
+
+// NOTE: Once backend provides public customer APIs, uncomment and use them instead

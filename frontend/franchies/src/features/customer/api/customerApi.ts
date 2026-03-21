@@ -1,6 +1,103 @@
+import api from "../../../api/axios";
+// ⚠️ INTERNAL ENDPOINTS - NOT IMPORTED
+// import {
+//   CUSTOMER_DETAILS_URL,
+//   CUSTOMER_BRIDGE_URL,
+// } from "../../../constants/apiEndPoint";
+import type {
+  CustomerDetails,
+  CustomerDetailsResponse,
+  UpdateCustomerDetailsRequest,
+  CreateCustomerBridgeRequest,
+  ApiResponse,
+} from "../../../types/customer.types";
 import { getCustomers as getMockCustomers, getCustomerById as getMockCustomerById, updateCustomer as updateMockCustomer } from "./mockCustomers";
 
-// CUS-03: Get All Customers
+/**
+ * ============================================================
+ * ⚠️ INTERNAL-ONLY ENDPOINTS - DO NOT USE FROM UI
+ * ============================================================
+ * 
+ * These endpoints are for INTERNAL/SERVICE-TO-SERVICE use only:
+ * - GET /api/auth-service/public/internal/customers/{userId}/details
+ * - PUT /api/auth-service/public/internal/customers/{userId}/details
+ * - POST /api/auth-service/public/internal/customers/bridge
+ * 
+ * UI/Frontend should NOT call these directly.
+ * Backend handles customer data management internally.
+ * 
+ * Instead, customer data should be loaded from:
+ * - AuthContext (user info from login/session)
+ * - BFF endpoints (if backend provides public APIs)
+ */
+
+/**
+ * @deprecated ❌ INTERNAL ENDPOINT - Do not use
+ * GET /api/auth-service/public/internal/customers/{userId}/details
+ * 
+ * This is an INTERNAL-ONLY endpoint for service-to-service communication.
+ * Frontend should not call this directly.
+ * 
+ * @throws Error - Always throws to prevent usage
+ */
+export const getCurrentCustomerProfile = async (userId: string): Promise<CustomerDetailsResponse> => {
+  throw new Error(
+    "❌ DO NOT USE - getCurrentCustomerProfile() calls INTERNAL-ONLY endpoint\n" +
+    "GET /api/auth-service/public/internal/customers/{userId}/details\n" +
+    "This endpoint is for backend service-to-service communication only.\n" +
+    "Customer data should be loaded from AuthContext or BFF endpoints."
+  );
+};
+
+/**
+ * @deprecated ❌ INTERNAL ENDPOINT - Do not use
+ * PUT /api/auth-service/public/internal/customers/{userId}/details
+ * 
+ * This is an INTERNAL-ONLY endpoint for service-to-service communication.
+ * Frontend should not call this directly.
+ * 
+ * @throws Error - Always throws to prevent usage
+ */
+export const updateCustomerDetails = async (
+  userId: string,
+  data: UpdateCustomerDetailsRequest
+): Promise<ApiResponse> => {
+  throw new Error(
+    "❌ DO NOT USE - updateCustomerDetails() calls INTERNAL-ONLY endpoint\n" +
+    "PUT /api/auth-service/public/internal/customers/{userId}/details\n" +
+    "This endpoint is for backend service-to-service communication only.\n" +
+    "Use BFF or public API endpoints for customer profile updates."
+  );
+};
+
+/**
+ * @deprecated ❌ INTERNAL ENDPOINT - Do not use
+ * POST /api/auth-service/public/internal/customers/bridge
+ * 
+ * Bridge endpoint is for INTERNAL service-to-service orchestration only.
+ * Frontend should not call this directly.
+ * Use standard public registration/authentication endpoints instead.
+ * 
+ * @throws Error - Always throws to prevent usage
+ */
+export const createCustomerBridge = async (
+  data: CreateCustomerBridgeRequest
+): Promise<ApiResponse> => {
+  throw new Error(
+    "❌ DO NOT USE - createCustomerBridge() calls INTERNAL-ONLY endpoint\n" +
+    "POST /api/auth-service/public/internal/customers/bridge\n" +
+    "Bridge endpoint is for internal orchestration (service-to-service) only.\n" +
+    "Use public /auth-service/register or /auth-service/login endpoints instead."
+  );
+};
+
+/**
+ * ============================================================
+ * DEPRECATED/LEGACY FUNCTIONS - Keep for backward compatibility
+ * ============================================================
+ */
+
+// CUS-03: Get All Customers (Legacy - still uses mock)
 export const getCustomers = async (user: any, _page: any = 1, _limit: any = 10) => {
   try {
     // For the mock implementation we ignore pagination.
@@ -11,7 +108,7 @@ export const getCustomers = async (user: any, _page: any = 1, _limit: any = 10) 
   }
 };
 
-// CUS-04: Get Customer Details
+// CUS-04: Get Customer Details (Legacy - still uses mock)
 export const getCustomerById = async (customerId: any) => {
   try {
     return await getMockCustomerById(customerId);
@@ -21,11 +118,9 @@ export const getCustomerById = async (customerId: any) => {
   }
 };
 
-// CUS-01: View Customer Information
+// CUS-01: View Customer Information (Legacy)
 export const viewCustomerInfo = async (customerId: any) => {
   try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.get(`/customers/${customerId}/info`);
     return await getCustomerById(customerId);
   } catch (error) {
     console.error("Error viewing customer information:", error);
@@ -33,25 +128,26 @@ export const viewCustomerInfo = async (customerId: any) => {
   }
 };
 
-// CUS-02: Update Customer Information
+// CUS-02: Update Customer Information (Legacy - wrapper for backward compat)
 export const updateCustomerInfo = async (customerId: any, data: any) => {
   try {
-    // Mock update
+    // Use new API if we have userId, otherwise mock
+    if (customerId && customerId !== "current") {
+      const updateData: UpdateCustomerDetailsRequest = {
+        name: data.name || "",
+        phone: data.phone || "",
+        address: data.address || "",
+        marketingOptin: data.marketingOptin ?? true,
+        franchiseId: data.franchiseId || "00000000-0000-0000-0000-000000000001",
+        status: data.status || "ACTIVE",
+      };
+      return await updateCustomerDetails(customerId, updateData);
+    }
+
+    // Fallback to mock
     return await updateMockCustomer(customerId, data);
   } catch (error) {
     console.error("Error updating customer information:", error);
-    throw error;
-  }
-};
-
-// CUS-05: Update Customer Details
-export const updateCustomerDetails = async (_customerId: any, _data: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.put(`/customers/${customerId}/details`, data);
-    return { data: { success: true, message: "Customer details updated" } };
-  } catch (error) {
-    console.error("Error updating customer details:", error);
     throw error;
   }
 };
@@ -294,67 +390,7 @@ export const getCustomerRecentOrders = async (_customerId: any, _limit: any = 5)
   }
 };
 
-// Get customer profile info (current logged-in user)
-export const getCurrentCustomerProfile = async (customerId: any = "CUST-001") => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.get("/customers/me/profile");
-    return {
-      data: {
-        id: customerId,
-        name: "Nguyễn Văn A",
-        email: "customer@example.com",
-        phone: "+84912345678",
-        avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=user",
-        loyaltyPoints: 2430,
-        status: "Active",
-        memberSince: "2024-01-15",
-        totalOrders: 28,
-        totalSpent: 3250000,
-        lastOrderDate: "2026-03-15",
-        membershipTier: "Gold",
-      },
-    };
-  } catch (error) {
-    console.error("Error fetching current customer profile:", error);
-    throw error;
-  }
-};
-
-export const addCustomerAddress = async (_customerId: any, _addressData: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.post(`/customers/${customerId}/addresses`, addressData);
-    return { data: { success: true, message: "Address added", addressId: "" } };
-  } catch (error) {
-    console.error("Error adding customer address:", error);
-    throw error;
-  }
-};
-
-export const updateCustomerAddress = async (_customerId: any, _addressId: any, _addressData: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.put(`/customers/${customerId}/addresses/${addressId}`, addressData);
-    return { data: { success: true, message: "Address updated" } };
-  } catch (error) {
-    console.error("Error updating customer address:", error);
-    throw error;
-  }
-};
-
-export const deleteCustomerAddress = async (_customerId: any, _addressId: any) => {
-  try {
-    // TODO: Replace with actual API call
-    // return await axiosClient.delete(`/customers/${customerId}/addresses/${addressId}`);
-    return { data: { success: true, message: "Address deleted" } };
-  } catch (error) {
-    console.error("Error deleting customer address:", error);
-    throw error;
-  }
-};
-
-// CUS-20: Customer Preferences
+// CUS-20: Customer Preferences (Legacy - mock)
 export const getCustomerPreferences = async (customerId: any) => {
   try {
     // TODO: Replace with actual API call

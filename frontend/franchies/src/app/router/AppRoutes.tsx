@@ -56,6 +56,9 @@ import SupplierList from "../../pages/supplier/SupplierList";
 
 // Admin/Supplier — Product feature pages
 import ProductManagement from "../../pages/supplier/ProductManagement";
+// Admin — Customer Management pages
+import AdminCustomerListPage from "../../pages/admin/customer/AdminCustomerListPage";
+import AdminCustomerDetailPage from "../../pages/admin/customer/AdminCustomerDetailPage";
 // Manager — generic pages
 import { ManagerDashboard } from "../../pages/manager/Dashboard";
 import { StaffManagement } from "../../pages/manager/StaffManagement";
@@ -160,6 +163,12 @@ export const router = createBrowserRouter([
       { path: "warehouse/request", Component: RequestPage },
       { path: "warehouse/request-history", Component: RequestHistoryPage },
       
+      // Customer Management routes
+      { path: "customers", Component: AdminCustomerListPage },
+      { path: "customers/:customerId/view", Component: AdminCustomerDetailPage },
+      { path: "customers/:customerId/edit", Component: AdminCustomerDetailPage },
+      { path: "customers/create", Component: AdminCustomerDetailPage },
+
       // Supplier Management routes
       { path: "suppliers", Component: SupplierList },
       { path: "suppliers/create", Component: CreateSupplier },
@@ -185,7 +194,7 @@ export const router = createBrowserRouter([
       { path: "stores", Component: NearbyStoresPage },
       { path: "rewards", Component: RewardsPage },
       { path: "membership", Component: MembershipPage },
-      { path: "portal", Component: CustomerPortalPage },
+      { path: "portal", Component: CustomerPortalPage }, // ← Customer self-view portal only
       { path: "notification", Component: NotificationPage },
       { path: "profile", Component: Profile },
       { path: "settings", Component: Settings },
