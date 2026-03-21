@@ -125,6 +125,87 @@ export interface AuditLog {
 }
 
 /**
+ * Audit Log Entry - detailed version from API
+ */
+export interface AuditLogEntry {
+  id: string;
+  action: string;
+  detail?: string;
+  createdAt: string;
+  actorId?: string;
+  actorEmail?: string;
+  entity?: string;
+  entityId?: string;
+  oldValue?: any;
+  newValue?: any;
+}
+
+/**
+ * Order in Activity
+ */
+export interface Order {
+  id: string;
+  orderId: string;
+  status: string;
+  totalAmount: number;
+  createdAt: string;
+  description?: string;
+}
+
+/**
+ * Search Request Body
+ */
+export interface CustomerSearchRequest {
+  name?: string;
+  email?: string;
+  phone?: string;
+  status?: string;
+  page?: number;
+  size?: number;
+  sortBy?: string;
+  sortDir?: string;
+}
+
+/**
+ * Search Response from API
+ */
+export interface CustomerSearchResponse {
+  statusCode: number;
+  success: boolean;
+  message: string;
+  data: {
+    content: Customer[];
+    totalElements: number;
+    totalPages: number;
+    currentPage: number;
+    pageSize: number;
+  };
+}
+
+/**
+ * Activity Response from API
+ */
+export interface CustomerActivityResponse {
+  statusCode: number;
+  success: boolean;
+  message: string;
+  data: {
+    profile?: CustomerDetails;
+    orders?: Order[];
+  };
+}
+
+/**
+ * Audit Response from API
+ */
+export interface CustomerAuditResponse {
+  statusCode: number;
+  success: boolean;
+  message: string;
+  data: AuditLogEntry[];
+}
+
+/**
  * Customer preferences
  */
 export interface Preferences {

@@ -75,24 +75,22 @@ export const FRANCHISE_STAFF_BY_FRANCHISE_URL = (franchiseId: string) => `/api/f
 export const FRANCHISE_STAFF_REMOVE_URL = "/api/franchise-service/franchise-staff/remove";
 
 // ============================================================
-// Auth Service - Customer APIs
+// Auth Service - Admin Customer Management APIs
 // ============================================================
-// ⚠️ WARNING: These are INTERNAL-ONLY endpoints
-// DO NOT USE FROM FRONTEND UI
-// These endpoints are for backend service-to-service communication only
-// 
-// Backend should provide public endpoints for:
-// - Customer profile retrieval
-// - Customer profile updates
-// - New customer registration
+export const ADMIN_CUSTOMER_ALL_PROFILE_URL = "/api/auth-service/admin/customers/all-profile";
+export const ADMIN_CUSTOMER_PROFILE_URL = (userId: string) => `/api/auth-service/admin/customers/${userId}/profile`;
+export const ADMIN_CUSTOMER_SEARCH_URL = "/api/auth-service/admin/customers/search";
+export const ADMIN_CUSTOMER_ACTIVITY_URL = (userId: string) => `/api/auth-service/admin/customers/${userId}/activity`;
+export const ADMIN_CUSTOMER_AUDIT_URL = (userId: string) => `/api/auth-service/admin/customers/${userId}/audit`;
+export const ADMIN_CUSTOMER_LOCK_URL = (userId: string) => `/api/auth-service/admin/customers/${userId}/profile/lock`;
+export const ADMIN_CUSTOMER_UNLOCK_URL = (userId: string) => `/api/auth-service/admin/customers/${userId}/profile/unlock`;
+export const ADMIN_CUSTOMER_STATUS_URL = (userId: string) => `/api/auth-service/admin/customers/${userId}/profile/status`;
+
 // ============================================================
-
-// DO NOT USE - INTERNAL ENDPOINT
-// GET /api/auth-service/public/internal/customers/{userId}/details
-// export const CUSTOMER_DETAILS_URL = (userId: string) => `/api/auth-service/public/internal/customers/${userId}/details`;
-
-// DO NOT USE - INTERNAL ENDPOINT
-// POST /api/auth-service/public/internal/customers/bridge
-// export const CUSTOMER_BRIDGE_URL = `/api/auth-service/public/internal/customers/bridge`;
-
-// NOTE: Once backend provides public customer APIs, uncomment and use them instead
+// Auth Service - User Management APIs (NEW)
+// ============================================================
+export const CREATE_ACCOUNT_URL = "/api/auth-service/users/create-account";
+export const CHANGE_ROLE_URL = (userId: string) => `/api/auth-service/users/${userId}/role`;
+export const DEACTIVATE_USER_URL = (userId: string) => `/api/auth-service/users/${userId}/deactivate`;
+export const DELETE_USER_URL = (userId: string) => `/api/auth-service/users/${userId}`;
+export const GET_CURRENT_USER_URL = "/api/auth-service/users/me";
