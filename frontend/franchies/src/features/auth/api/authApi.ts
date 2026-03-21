@@ -232,7 +232,12 @@ export async function registerCustomer({ name, email, password, address, phone, 
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || `Register failed: ${response.status}`);
+      // Handle duplicate phone error specifically
+      const errorMessage = errorData.message || `Register failed: ${response.status}`;
+      if (errorMessage.includes('users_phone_key') || errorMessage.includes('duplicate key')) {
+        throw new Error('Số điện thoại này đã được đăng ký. Vui lòng sử dụng số điện thoại khác.');
+      }
+      throw new Error(errorMessage);
     }
 
     const result = await response.json();
@@ -244,4 +249,19 @@ export async function registerCustomer({ name, email, password, address, phone, 
   }
 }
 
-export default { login, register, registerCustomer, refreshToken, logout, getProfile, verifyToken, forgotPassword, resetPassword, changePassword };
+// ===== 11. CHECK PHONE UNIQUENESS =====
+export async function checkPhoneExists(phone: string) {
+  try {
+    // This is a local validation - in production, you might want to call a backend endpoint
+    // For now, we'll rely on the backend error handling
+    if (!phone || phone.length < 10) {
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error('[authApi.checkPhoneExists] Error:', error);
+    return false;
+  }
+}
+
+export default { login, register, registerCustomer, checkPhoneExists, refreshToken, logout, getProfile, verifyToken, forgotPassword, resetPassword, changePassword };

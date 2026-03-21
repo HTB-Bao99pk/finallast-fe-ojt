@@ -96,6 +96,13 @@ export function Register() {
       return;
     }
 
+    // Validate phone format (Vietnamese phone)
+    const phoneRegex = /^0\d{9,10}$/; // Vietnamese format: 0 followed by 9-10 digits
+    if (!phoneRegex.test(form.phone.trim())) {
+      setError('Số điện thoại không hợp lệ. Vui lòng nhập số điện thoại theo định dạng 0xxxxxxxxx');
+      return;
+    }
+
     setLoading(true);
     try {
       if (form.role === 'CUSTOMER') {
