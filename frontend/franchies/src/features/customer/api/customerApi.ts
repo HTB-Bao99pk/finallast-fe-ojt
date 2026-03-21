@@ -38,19 +38,29 @@ export const searchCustomers = async (
 ): Promise<CustomerSearchResponse> => {
   try {
     console.log('[customerApi] Searching customers with params:', searchParams);
+    
+    // Build payload - exclude status if it's empty/ALL
+    const payload: Record<string, any> = {
+      name: searchParams.name || "",
+      email: searchParams.email || "",
+      phone: searchParams.phone || "",
+      page: (searchParams.page || 1) - 1, // Backend 0-indexed, frontend 1-indexed
+      size: searchParams.size || 10,
+      sortBy: searchParams.sortBy || "createdAt",
+      sortDir: searchParams.sortDir || "DESC",
+    };
+    
+    // Only include status if it has a value
+    if (searchParams.status && searchParams.status !== "") {
+      payload.status = searchParams.status;
+    }
+    
+    console.log('[customerApi] Final payload:', payload);
+    
     // Call real API
     const response = await api.post<CustomerSearchResponse>(
       ADMIN_CUSTOMER_SEARCH_URL,
-      {
-        name: searchParams.name || "",
-        email: searchParams.email || "",
-        phone: searchParams.phone || "",
-        status: searchParams.status || "",
-        page: (searchParams.page || 1) - 1, // Backend 0-indexed, frontend 1-indexed
-        size: searchParams.size || 10,
-        sortBy: searchParams.sortBy || "createdAt",
-        sortDir: searchParams.sortDir || "DESC",
-      }
+      payload
     );
     console.log('[customerApi] searchCustomers response:', {
       statusCode: response.data?.statusCode,

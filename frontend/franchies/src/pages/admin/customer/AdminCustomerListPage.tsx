@@ -176,6 +176,18 @@ export default function AdminCustomerListPage() {
     return labels[status] || status;
   };
 
+  // Role badge styling
+  const getRoleBadge = (role: string | undefined) => {
+    const variants: Record<string, string> = {
+      ADMIN: "bg-red-100 text-red-800",
+      MANAGER: "bg-purple-100 text-purple-800",
+      STAFF: "bg-orange-100 text-orange-800",
+      CUSTOMER: "bg-blue-100 text-blue-800",
+      SUPPLIER: "bg-green-100 text-green-800",
+    };
+    return variants[role || "CUSTOMER"] || "bg-gray-100 text-gray-800";
+  };
+
   // Helper function to count statuses from current page
   const getStatusCounts = () => {
     const counts = {
@@ -316,6 +328,7 @@ export default function AdminCustomerListPage() {
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Phone</TableHead>
+                  <TableHead>Role</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Joined</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -332,6 +345,15 @@ export default function AdminCustomerListPage() {
                     </TableCell>
                     <TableCell className="text-sm">{customer.email}</TableCell>
                     <TableCell className="text-sm">{customer.phone}</TableCell>
+                    <TableCell>
+                      <span
+                        className={`inline-flex px-2 py-1 rounded text-xs font-medium ${getRoleBadge(
+                          customer.role
+                        )}`}
+                      >
+                        {customer.role || "CUSTOMER"}
+                      </span>
+                    </TableCell>
                     <TableCell>
                       <span
                         className={`inline-flex px-2 py-1 rounded text-xs font-medium ${getStatusBadge(
