@@ -100,6 +100,21 @@ const AdminLayout = () => {
             <span>Quản Lý Reward</span>
           </Link>
 
+          {/* CUSTOMER MANAGEMENT */}
+          <Link
+            to="/admin/customers"
+            className={`nav-item ${isActive("/admin/customers") ? "active" : ""}`}
+          >
+            <span className="nav-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3z"/>
+                <path d="M8 11c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3z"/>
+                <path d="M16 13c-2.67 0-8 1.34-8 4v3h16v-3c0-2.66-5.33-4-8-4z"/>
+              </svg>
+            </span>
+            <span>Customer Management</span>
+          </Link>
+
           {/* ✅ WAREHOUSE → DASHBOARD */}
           <Link 
             to="/admin/warehouse"
@@ -128,14 +143,6 @@ const AdminLayout = () => {
             </svg>
             </span>
             <span>Quản Lý Nhà Cung Cấp</span>
-          </Link>
-          <Link to="/admin/customers" className={`nav-item ${isActive('/admin/customers') ? 'active' : ''}`}>
-            <span className="nav-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3z"/>
-              </svg>
-            </span>
-            <span>Quản Lý Khách Hàng</span>
           </Link>
 
           {/* SETTINGS */}

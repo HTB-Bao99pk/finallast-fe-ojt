@@ -73,3 +73,24 @@ export const FRANCHISE_STAFF_ASSIGN_URL = "/api/franchise-service/franchise-staf
 export const FRANCHISE_STAFF_BY_STAFF_URL = (staffId: string) => `/api/franchise-service/franchise-staff/staff/${staffId}/franchise`;
 export const FRANCHISE_STAFF_BY_FRANCHISE_URL = (franchiseId: string) => `/api/franchise-service/franchise-staff/franchise/${franchiseId}`;
 export const FRANCHISE_STAFF_REMOVE_URL = "/api/franchise-service/franchise-staff/remove";
+
+// ============================================================
+// Auth Service - Admin Customer Management APIs
+// ============================================================
+export const ADMIN_CUSTOMER_ALL_PROFILE_URL = "/api/auth-service/admin/customers/all-profile";
+export const ADMIN_CUSTOMER_PROFILE_URL = (userId: string) => `/api/auth-service/admin/customers/${userId}/profile`;
+export const ADMIN_CUSTOMER_SEARCH_URL = "/api/auth-service/admin/customers/search";
+export const ADMIN_CUSTOMER_ACTIVITY_URL = (userId: string) => `/api/auth-service/admin/customers/${userId}/activity`;
+export const ADMIN_CUSTOMER_AUDIT_URL = (userId: string) => `/api/auth-service/admin/customers/${userId}/audit`;
+export const ADMIN_CUSTOMER_LOCK_URL = (userId: string) => `/api/auth-service/admin/customers/${userId}/profile/lock`;
+export const ADMIN_CUSTOMER_UNLOCK_URL = (userId: string) => `/api/auth-service/admin/customers/${userId}/profile/unlock`;
+export const ADMIN_CUSTOMER_STATUS_URL = (userId: string) => `/api/auth-service/admin/customers/${userId}/profile/status`;
+
+// ============================================================
+// Auth Service - User Management APIs (NEW)
+// ============================================================
+export const CREATE_ACCOUNT_URL = "/api/auth-service/users/create-account";
+export const CHANGE_ROLE_URL = (userId: string) => `/api/auth-service/users/${userId}/role`;
+export const DEACTIVATE_USER_URL = (userId: string) => `/api/auth-service/users/${userId}/deactivate`;
+export const DELETE_USER_URL = (userId: string) => `/api/auth-service/users/${userId}`;
+export const GET_CURRENT_USER_URL = "/api/auth-service/users/me";
