@@ -1,4 +1,3 @@
-import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 
@@ -14,12 +13,10 @@ const rootElement = document.getElementById("root");
 
 if (rootElement) {
   createRoot(rootElement).render(
-    <React.StrictMode>
       <AuthProvider>
         <App />
         {/* Toaster giúp hiển thị thông báo popup đẹp mắt */}
         <Toaster richColors position="top-right" />
       </AuthProvider>
-    </React.StrictMode>
   );
 }
