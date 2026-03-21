@@ -5,9 +5,10 @@ import type {
 } from 'axios';
 
 // 👉 baseURL chuẩn cho dev + production
+// Dev: proxy thông qua '/api', Prod: dùng full VITE_AUTH_SERVICE_URL
 const apiUrl = import.meta.env.DEV
-  ? '/api'
-  : import.meta.env.VITE_API_BASE_URL;
+  ? ''  // Dev: endpoints include full /api/auth-service/... paths, proxy handles routing
+  : (import.meta.env.VITE_AUTH_SERVICE_URL || import.meta.env.VITE_API_BASE_URL);
 
 type CustomAxiosRequestConfig = InternalAxiosRequestConfig & {
   skipAuth?: boolean;
@@ -54,15 +55,7 @@ const api = axios.create({
 // ================= REQUEST =================
 api.interceptors.request.use(
   (config: CustomAxiosRequestConfig) => {
-
-    // 👉 fix double /api khi dev
-    if (
-      config.baseURL === '/api' &&
-      typeof config.url === 'string' &&
-      config.url.startsWith('/api/')
-    ) {
-      config.url = config.url.slice(4);
-    }
+    // Note: baseURL is '' in dev, so no double /api issue anymore
 
     const token = getStoredToken();
     const fullUrl = `${config.url || ''}`;
@@ -78,6 +71,13 @@ api.interceptors.request.use(
     // 👉 attach token nếu cần
     if (token && !isPublicAuthEndpoint && !skipAuth) {
       config.headers.Authorization = `Bearer ${token}`;
+      console.debug('[axios] Token attached to', config.url, {
+        hasToken: !!token,
+        tokenPrefix: token.substring(0, 15) + '...',
+        authHeader: config.headers.Authorization.substring(0, 20) + '...'
+      });
+    } else if (!token) {
+      console.warn('[axios] No token found for request to', config.url);
     }
 
     return config;
@@ -90,7 +90,19 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status;
+    const url = error.config?.url;
+    
+    console.error('[axios] Response error:', {
+      status,
+      url,
+      statusCode: error.response?.data?.statusCode,
+      message: error.response?.data?.message || error.message,
+      hasToken: !!localStorage.getItem('auth_token')
+    });
+
+    if (status === 401) {
+      console.warn('[axios] 401 Unauthorized - clearing storage and redirecting to login');
       const keys = [
         'token',
         'auth_token',
@@ -106,6 +118,8 @@ api.interceptors.response.use(
       if (location.pathname !== '/login') {
         location.href = '/login';
       }
+    } else if (status === 403) {
+      console.error('[axios] 403 Forbidden - user may not have required permissions for this endpoint');
     }
 
     return Promise.reject(error);

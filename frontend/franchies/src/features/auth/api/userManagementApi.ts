@@ -138,16 +138,28 @@ export const deleteUser = async (userId: string): Promise<ApiResponse> => {
  */
 export const getCurrentUser = async (): Promise<ApiResponse<CurrentUserProfile>> => {
   try {
-    console.log("[userManagementApi] Fetching current user profile");
+    console.log("[userManagementApi] Fetching current user profile from:", GET_CURRENT_USER_URL);
 
     // Call real API
     const response = await api.get<ApiResponse<CurrentUserProfile>>(
       GET_CURRENT_USER_URL
     );
-    console.log("[userManagementApi] Current user response:", response.data);
+    console.log("[userManagementApi] Current user response:", {
+      statusCode: response.data?.statusCode,
+      success: response.data?.success,
+      userId: response.data?.data?.id,
+      role: response.data?.data?.roleName,
+      message: response.data?.message
+    });
     return response.data;
   } catch (error) {
-    console.error("[userManagementApi] Error fetching current user:", error);
+    console.error("[userManagementApi] Error fetching current user:", {
+      status: error?.response?.status,
+      statusCode: error?.response?.data?.statusCode,
+      message: error?.response?.data?.message || error?.message,
+      url: error?.config?.url,
+      hasToken: !!localStorage.getItem('auth_token')
+    });
     throw error;
   }
 };

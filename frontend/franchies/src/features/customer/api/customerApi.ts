@@ -37,6 +37,7 @@ export const searchCustomers = async (
   searchParams: CustomerSearchRequest
 ): Promise<CustomerSearchResponse> => {
   try {
+    console.log('[customerApi] Searching customers with params:', searchParams);
     // Call real API
     const response = await api.post<CustomerSearchResponse>(
       ADMIN_CUSTOMER_SEARCH_URL,
@@ -51,9 +52,22 @@ export const searchCustomers = async (
         sortDir: searchParams.sortDir || "DESC",
       }
     );
+    console.log('[customerApi] searchCustomers response:', {
+      statusCode: response.data?.statusCode,
+      success: response.data?.success,
+      contentLength: response.data?.data?.content?.length || 0,
+      totalElements: response.data?.data?.totalElements,
+      message: response.data?.message
+    });
     return response.data;
   } catch (error) {
-    console.error("Error searching customers:", error);
+    console.error('[customerApi] Error searching customers:', {
+      status: error?.response?.status,
+      statusCode: error?.response?.data?.statusCode,
+      message: error?.response?.data?.message || error?.message,
+      url: error?.config?.url,
+      params: searchParams
+    });
     throw error;
   }
 };
@@ -69,10 +83,22 @@ export const getAllCustomerProfiles = async (): Promise<{
   data: Customer[];
 }> => {
   try {
+    console.log('[customerApi] Fetching all profiles from:', ADMIN_CUSTOMER_ALL_PROFILE_URL);
     const response = await api.get(ADMIN_CUSTOMER_ALL_PROFILE_URL);
+    console.log('[customerApi] getAllCustomerProfiles response:', {
+      statusCode: response.data?.statusCode,
+      success: response.data?.success,
+      dataLength: response.data?.data?.length || 0,
+      message: response.data?.message
+    });
     return response.data;
   } catch (error) {
-    console.error("Error fetching all customer profiles:", error);
+    console.error('[customerApi] Error fetching all customer profiles:', {
+      status: error?.response?.status,
+      statusCode: error?.response?.data?.statusCode,
+      message: error?.response?.data?.message || error?.message,
+      url: error?.config?.url
+    });
     throw error;
   }
 };

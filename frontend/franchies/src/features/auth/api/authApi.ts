@@ -26,8 +26,15 @@ export async function login({ email, password }) {
     }
 
     const result = await response.json();
-    console.debug('[authApi.login] Success:', result);
-    return result?.data ?? result;
+    console.debug('[authApi.login] Raw Response:', result);
+    
+    // Extract data layer - backend returns { statusCode, success, message, data: {...} }
+    const dataLayer = result?.data ?? result;
+    console.debug('[authApi.login] Data Layer:', dataLayer);
+    console.debug('[authApi.login] AccessToken:', dataLayer?.accessToken ? '✓ Found' : '❌ Not found');
+    console.debug('[authApi.login] User:', dataLayer?.user ? '✓ Found' : '❌ Not found');
+    
+    return dataLayer;
   } catch (error) {
     console.error('[authApi.login] Error:', error);
     throw error;

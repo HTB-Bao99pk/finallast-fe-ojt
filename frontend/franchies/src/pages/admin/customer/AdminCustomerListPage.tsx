@@ -56,6 +56,13 @@ export default function AdminCustomerListPage() {
         setLoading(true);
         setError(null);
         
+        console.log('[AdminCustomerListPage] Loading customers with filters:', {
+          searchTerm,
+          statusFilter,
+          currentPage,
+          itemsPerPage
+        });
+
         // Call search API with filters and pagination
         const res = await searchCustomers({
           name: searchTerm,
@@ -64,16 +71,30 @@ export default function AdminCustomerListPage() {
           size: itemsPerPage,
         });
 
+        console.log('[AdminCustomerListPage] Search result:', {
+          success: res.success,
+          statusCode: res.statusCode,
+          contentLength: res.data?.content?.length,
+          totalElements: res.data?.totalElements
+        });
+
         if (res.success && res.data) {
           setCustomers(res.data.content || []);
           setTotalPages(res.data.totalPages || 1);
           setTotalItems(res.data.totalElements || 0);
         } else {
-          console.warn("API returned success: false", res);
+          console.warn('[AdminCustomerListPage] API returned success: false', res);
           setCustomers([]);
+          setError('Failed to load customers: API returned false');
         }
       } catch (error) {
-        console.error("Error loading customers:", error);
+        console.error('[AdminCustomerListPage] Error loading customers:', {
+          status: error?.response?.status,
+          statusCode: error?.response?.data?.statusCode,
+          message: error?.response?.data?.message || error?.message,
+          hasToken: !!localStorage.getItem('auth_token'),
+          userRole: user?.role
+        });
         setError("Failed to load customers. Please try again.");
         setCustomers([]);
       } finally {
