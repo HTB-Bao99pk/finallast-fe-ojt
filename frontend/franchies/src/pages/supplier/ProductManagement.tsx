@@ -1,3 +1,5 @@
+// Đường dẫn file: src/pages/supplier/ProductManagement.tsx
+
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Plus } from "lucide-react";
@@ -20,8 +22,11 @@ interface ProductItem {
   id: string | number;
   productId: string | number;
   supplierId: string | number;
-  price: number | string;
-  deliveryDateTimes: number | string | null;
+  name: string;
+  unit: string;
+  pricePerUnit: number | string;
+  leadTimeDays: number | string | null;
+  minOrderQuantity: number | string;
   isActive: boolean;
 }
 
@@ -160,9 +165,10 @@ export default function ProductManagement() {
     }
 
     try {
+      // Gọi API với dataBody gửi lên cho Update (sửa lại theo DTO backend nếu backend mong đợi tên biến khác, mặc định DTO đang lấy price và deliveryDateTimes trong request update)
       await updateSupplierProduct(supplierId, product.productId, {
-        price: Number(product.price),
-        deliveryDateTimes: Number(product.deliveryDateTimes),
+        price: Number(product.pricePerUnit),
+        deliveryDateTimes: Number(product.leadTimeDays),
         isActive: nextStatus,
       });
 
@@ -174,8 +180,8 @@ export default function ProductManagement() {
 
   const openEditModal = (product: ProductItem) => {
     setEditingProduct(product);
-    setEditPrice(String(product.price ?? ""));
-    setEditDeliveryDateTimes(String(product.deliveryDateTimes ?? 1));
+    setEditPrice(String(product.pricePerUnit ?? ""));
+    setEditDeliveryDateTimes(String(product.leadTimeDays ?? 1));
     setEditIsActive(Boolean(product.isActive));
   };
 
@@ -242,7 +248,7 @@ export default function ProductManagement() {
 
     const createPath = location.pathname.startsWith("/admin/")
       ? `/admin/suppliers/${supplierId}/products/create`
-      : `/supplier/${supplierId}/products/create`;
+      : `/supplier/products/create`;
 
     navigate(createPath);
   };
@@ -278,8 +284,9 @@ export default function ProductManagement() {
                   <tr>
                     <th>ProductId</th>
                     <th>Product Name</th>
-                    <th>Price</th>
-                    <th>Delivery Date Times</th>
+                    <th>Price/Unit</th>
+                    <th>Lead Time</th>
+                    <th>Min Order Qty</th>
                     <th>Status</th>
                     <th className="actions">Actions</th>
                   </tr>
@@ -288,19 +295,23 @@ export default function ProductManagement() {
                 <tbody>
                   {loading ? (
                     <tr>
-                      <td colSpan={6} className="empty">Loading...</td>
+                      <td colSpan={7} className="empty">Loading...</td>
                     </tr>
                   ) : products.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="empty">No products found</td>
+                      <td colSpan={7} className="empty">No products found</td>
                     </tr>
                   ) : (
                     products.map((item) => (
                       <tr key={item.id ?? item.productId}>
                         <td>{item.productId}</td>
-                        <td>{item.productName}</td>
-                        <td>{formatPrice(item.price)}</td>
-                        <td>{item.deliveryDateTimes ?? "-"}</td>
+                        <td>
+                          <div>{item.name}</div>
+                          <div style={{fontSize: '0.85em', color: '#666'}}>Unit: {item.unit}</div>
+                        </td>
+                        <td>{formatPrice(item.pricePerUnit)}</td>
+                        <td>{item.leadTimeDays ?? "-"} Days</td>
+                        <td>{item.minOrderQuantity ?? "-"}</td>
                         <td>
                           <span className={`spm-status ${item.isActive ? "active" : "inactive"}`}>
                             {item.isActive ? "Active" : "Inactive"}
@@ -372,7 +383,7 @@ export default function ProductManagement() {
                   </label>
 
                   <label className="spm-modal-field">
-                    <span>Price</span>
+                    <span>Price (VND)</span>
                     <input
                       type="number"
                       min={0}
@@ -384,7 +395,7 @@ export default function ProductManagement() {
                   </label>
 
                   <label className="spm-modal-field">
-                    <span>Delivery Date Times</span>
+                    <span>Lead Time (Days)</span>
                     <input
                       type="number"
                       min={1}

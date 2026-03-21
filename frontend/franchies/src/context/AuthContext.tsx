@@ -7,7 +7,7 @@ const AuthContext = createContext(null);
 
 // ================= HELPER =================
 const normalizeRole = (role) => {
-    const value = String(role || '').toUpperCase().replace(/^ROLE_/, '');
+    const value = String(role || '').trim().toUpperCase().replace(/^ROLE_/, '');
     return value || 'CUSTOMER';
 };
 
