@@ -164,33 +164,6 @@ export function Login() {
                 </Link>
               </p>
             </div>
-
-            {/* Demo Credentials */}
-            <div className="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
-               <p className="text-xs text-gray-600 mb-3 font-medium">Demo Credentials (by Role):</p>
-              <div className="space-y-2 text-xs text-gray-600">
-                <div>
-                  <p className="font-medium">Admin:</p>
-                  <p>Email: admin@capitalcoffee.com</p>
-                  <p>Password: admin123</p>
-                </div>
-                <div>
-                  <p className="font-medium">Manager:</p>
-                  <p>Email: manager@capitalcoffee.com</p>
-                  <p>Password: manager123</p>
-                </div>
-                <div>
-                  <p className="font-medium text-amber-700">Customer:</p>
-                  <p>Email: customer@capitalcoffee.com</p>
-                  <p>Password: customer123</p>
-                </div>
-                <div>
-                  <p className="font-medium">Staff:</p>
-                  <p>Email: staff@capitalcoffee.com</p>
-                  <p>Password: staff123</p>
-                </div>
-              </div>
-            </div>
           </form>
         </div>
       </div>
