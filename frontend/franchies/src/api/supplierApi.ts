@@ -1,28 +1,14 @@
-const BASE_URL = "https://supplier-service-7qc3.onrender.com";
+import { http } from "../utils/axiosClient"; // Lưu ý: Chỉnh sửa lại đường dẫn import file axiosClient cho đúng với thư mục hiện tại của bạn
 
 /* =========================
    GET ALL (pagination)
 ========================= */
 export const getAllSuppliers = async (page: number = 0, size: number = 10): Promise<any> => {
-    const res = await fetch(
-        `${BASE_URL}/suppliers?page=${page}&size=${size}`
-    );
-
-    if (!res.ok) throw new Error("Unable to fetch supplier list.");
-
-    const data = await res.json();
-    return data.result;
+    return http(`/suppliers?page=${page}&size=${size}`);
 };
 
 export const getAllSuppliersInDashboard = async (page: number = 0, size: number = 10): Promise<any> => {
-    const res = await fetch(
-        `${BASE_URL}/suppliers/all-statuses?page=${page}&size=${size}`
-    );
-
-    if (!res.ok) throw new Error("Unable to fetch supplier list.");
-
-    const data = await res.json();
-    return data.result;
+    return http(`/suppliers/all-statuses?page=${page}&size=${size}`);
 };
 
 /* =========================
@@ -41,136 +27,71 @@ export const filterSuppliers = async (params: Record<string, any>): Promise<any>
         }
     });
 
-    const res = await fetch(
-        `${BASE_URL}/suppliers/filter?${query.toString()}`
-    );
-
-    if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || "Filter failed.");
-    }
-
-    const data = await res.json();
-    return data.result;
+    return http(`/suppliers/filter?${query.toString()}`);
 };
 
 /* =========================
    SEARCH BY KEYWORD
 ========================= */
 export const searchSuppliersByKeyword = async (keyword: string, page: number = 0, size: number = 10): Promise<any> => {
-    const res = await fetch(
-        `${BASE_URL}/suppliers/search?keyword=${encodeURIComponent(keyword)}&page=${page}&size=${size}`
-    );
-
-    if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || "Search failed.");
-    }
-
-    const data = await res.json();
-    return data.result;
+    return http(`/suppliers/search?keyword=${encodeURIComponent(keyword)}&page=${page}&size=${size}`);
 };
 
 /* =========================
    GET BY ID
 ========================= */
 export const getSupplierById = async (id: string | number): Promise<any> => {
-    const res = await fetch(`${BASE_URL}/suppliers/${id}`);
-
-    if (!res.ok) throw new Error("Unable to fetch supplier details.");
-
-    const data = await res.json();
-    return data.result;
+    return http(`/suppliers/${id}`);
 };
 
 /* =========================
    UPDATE
 ========================= */
 export const updateSupplier = async (id: string | number, dataBody: any, user: string): Promise<any> => {
-    const res = await fetch(`${BASE_URL}/suppliers/${id}`, {
+    return http(`/suppliers/${id}`, {
         method: "PUT",
-        headers: {
-            "Content-Type": "application/json",
-            USER: user,
-        },
+        headers: { USER: user },
         body: JSON.stringify(dataBody),
     });
-
-    if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || "Update failed.");
-    }
-
-    const data = await res.json();
-    return data.result;
 };
 
 /* =========================
    TOGGLE SUSPEND
 ========================= */
 export const toggleSuspend = async (id: string | number, user: string): Promise<any> => {
-    const res = await fetch(
-        `${BASE_URL}/suppliers/${id}/toggle-suspend`,
-        {
-            method: "PATCH",
-            headers: { USER: user },
-        }
-    );
-
-    if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || "Operation failed.");
-    }
-
-    const data = await res.json();
-    return data.result;
+    return http(`/suppliers/${id}/toggle-suspend`, {
+        method: "PATCH",
+        headers: { USER: user },
+    });
 };
 
 /* =========================
    CREATE
 ========================= */
 export const createSupplier = async (dataBody: any, user: string): Promise<any> => {
-    const res = await fetch(`${BASE_URL}/suppliers`, {
+    return http(`/suppliers`, {
         method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            USER: user,
-        },
+        headers: { USER: user },
         body: JSON.stringify(dataBody),
     });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-        const error: any = new Error(data.message || "Create failed");
-        error.errors = data.result; 
-        throw error;
-    }
-
-    return data.result;
 };
 
 /* =========================
    APPROVE, REJECT
 ========================= */
 export const reviewSupplier = async (id: string | number, status: string, user: string, reason: string = ""): Promise<any> => {
-    const res = await fetch(
-        `${BASE_URL}/suppliers/${id}/review?status=${status}&reason=${encodeURIComponent(reason)}`,
+    return http(
+        `/suppliers/${id}/review?status=${status}&reason=${encodeURIComponent(reason)}`,
         {
             method: "PATCH",
             headers: { USER: user },
         }
     );
-
-    if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.message || "Review failed.");
-    }
-
-    const data = await res.json();
-    return data.result;
 };
 
+/* =========================
+   GET PRODUCTS BY SUPPLIER ID
+========================= */
 export const getProductsBySupplierId = async (
     supplierId: string | number,
     params: {
@@ -198,14 +119,12 @@ export const getProductsBySupplierId = async (
         }
     });
 
-    const res = await fetch(`${BASE_URL}/suppliers/${supplierId}/products?${query.toString()}`);
-
-    if (!res.ok) throw new Error("Unable to fetch supplier products.");
-
-    const data = await res.json();
-    return data.result; 
+    return http(`/suppliers/${supplierId}/products?${query.toString()}`);
 };
 
+/* =========================
+   SEARCH SUPPLIER PRODUCTS
+========================= */
 export const searchSupplierProducts = async (params: {
     productId?: string;
     supplierId?: string | number;
@@ -234,92 +153,54 @@ export const searchSupplierProducts = async (params: {
         }
     });
 
-    const res = await fetch(`${BASE_URL}/suppliers/products/search?${query.toString()}`);
-
-    if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || "Unable to search supplier products.");
-    }
-
-    const data = await res.json();
-    return data.result;
+    return http(`/suppliers/products/search?${query.toString()}`);
 };
 
 /* =========================
    COMPARE SUPPLIERS BY PRODUCT
 ========================= */
 export const compareSuppliers = async (productId: string | number): Promise<any> => {
-    const res = await fetch(`${BASE_URL}/suppliers/products/${productId}/compare`);
-
-    if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || "Unable to fetch comparison data.");
-    }
-
-    const data = await res.json();
-    return data.result;
+    return http(`/suppliers/products/${productId}/compare`);
 };
 
 /* =========================
    UPDATE SUPPLIER PRODUCT
 ========================= */
 export const updateSupplierProduct = async (supplierId: string | number, productId: string | number, dataBody: any): Promise<any> => {
-    const res = await fetch(`${BASE_URL}/suppliers/${supplierId}/products/${productId}`, {
+    return http(`/suppliers/${supplierId}/products/${productId}`, {
         method: "PATCH",
-        headers: {
-            "Content-Type": "application/json",
-            USER: "admin_user",
-        },
+        headers: { USER: "admin_user" },
         body: JSON.stringify(dataBody),
     });
-
-    if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || "Update product failed.");
-    }
-
-    const data = await res.json();
-    return data.result;
 };
 
 /* =========================
    GET APPROVED SUPPLIERS
 ========================= */
 export const getApprovedSuppliers = async (page: number = 0, size: number = 10): Promise<any> => {
-    const res = await fetch(`${BASE_URL}/suppliers/approved?page=${page}&size=${size}`);
-
-    if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || "Unable to fetch approved suppliers.");
-    }
-
-    const data = await res.json();
-    return data.result; 
+    return http(`/suppliers/approved?page=${page}&size=${size}`);
 };
 
+/* =========================
+   GET SUPPLIER AUDIT LOGS
+========================= */
 export const getSupplierAuditLogs = async (supplierId: string | number, page: number = 0, size: number = 10): Promise<any> => {
-    const res = await fetch(`${BASE_URL}/suppliers/${supplierId}/audit-logs?page=${page}&size=${size}`);
-    if (!res.ok) throw new Error("Unable to fetch audit logs.");
-    const data = await res.json();
-    return data.result;
+    return http(`/suppliers/${supplierId}/audit-logs?page=${page}&size=${size}`);
 };
 
+/* =========================
+   DELETE SUPPLIER
+========================= */
 export const deleteSupplier = async (id: string | number, userName: string = "admin_user"): Promise<any> => {
-  const res = await fetch(`${BASE_URL}/suppliers/${id}`, {
-    method: "DELETE",
-    headers: {
-      "Content-Type": "application/json",
-      "USER": userName,
-    },
-  });
-
-  if (!res.ok) {
-    const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.message || "Không thể xóa nhà cung cấp");
-  }
-  return res.json();
+    return http(`/suppliers/${id}`, {
+        method: "DELETE",
+        headers: { USER: userName },
+    });
 };
 
+/* =========================
+   CREATE SUPPLIER PRODUCT
+========================= */
 export const createSupplierProduct = async (
     supplierId: string | number,
     dataBody: {
@@ -329,26 +210,20 @@ export const createSupplierProduct = async (
     },
     user: string
 ): Promise<any> => {
-    const res = await fetch(`${BASE_URL}/suppliers/${supplierId}/products`, {
+    return http(`/suppliers/${supplierId}/products`, {
         method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            USER: user,
-        },
+        headers: { USER: user },
         body: JSON.stringify({
             productId: dataBody.productId,
             price: dataBody.price,
             deliveryDateTimes: dataBody.deliveryDateTimes,
         }),
     });
+};
 
-    const data = await res.json();
-
-    if (!res.ok) {
-        const error: any = new Error(data.message || "Create failed");
-        error.errors = data.result; 
-        throw error;
-    }
-
-    return data.result;
+/* =========================
+   GET DASHBOARD SUMMARY
+========================= */
+export const getDashboardSummary = async (): Promise<any> => {
+    return http(`/suppliers/dashboard-summary`);
 };

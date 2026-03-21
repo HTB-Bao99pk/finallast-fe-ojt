@@ -7,6 +7,9 @@ import { StaffLayout } from "./components/layout/StaffLayout";
 import { SupplierLayout } from "./components/layout/SupplierLayout";
 import NotFound, { ErrorBoundary } from "./pages/NotFound";
 import { Login } from "./pages/auth/Login";
+import { ForgotPassword } from "./pages/auth/ForgotPassword";
+import { ResetPassword } from "./pages/auth/ResetPassword";
+import { Register } from "./pages/auth/Register";
 // Admin pages
 import { Dashboard } from "./pages/admin/Dashboard";
 import { OrderManagement } from "./pages/admin/OrderManagement";
@@ -15,6 +18,8 @@ import { FranchiseOperations } from "./features/franchise/pages/admin/FranchiseO
 import { CustomerLoyalty } from "./pages/admin/CustomerLoyalty";
 import { ERPIntegration } from "./pages/admin/ERPIntegration";
 import { Compliance } from "./pages/admin/Compliance";
+import AdminCustomerListPage from "./pages/admin/customer/AdminCustomerListPage";
+import AdminCustomerDetailPage from "./pages/admin/customer/AdminCustomerDetailPage";
 import { Notification } from "./pages/admin/Notification";
 // Settings moved to shared component (src/components/Settings)
 import { FranchiseList } from "./features/franchise/pages/admin/FranchiseListPage";
@@ -25,18 +30,18 @@ import { ContractDetail } from "./pages/admin/contract/ContractDetail";
 import { OperationalConfig } from "./pages/admin/OperationalConfig";
 import { WarehouseMapping } from "./pages/admin/WarehouseMapping";
 import { SupplierMappingApproval } from "./pages/admin/SupplierMappingApproval";
-// Admin — Supplier Management pages
-import SupplierDashboard from "./pages/admin/supplier/SupplierDashboard";
-import SupplierList from "./pages/admin/supplier/SupplierList";
-import SupplierDetail from "./pages/admin/supplier/SupplierDetail";
-import CreateSupplier from "./pages/admin/supplier/CreateSupplier";
-import UpdateSupplier from "./pages/admin/supplier/UpdateSupplier";
-import ViewApprovedSupplier from "./pages/admin/supplier/ViewApprovedSupplier";
-import CompareSuppliers from "./pages/admin/supplier/CompareSuppliers";
-import SupplierAuditLogs from "./pages/admin/supplier/SupplierAuditLogs";
-import ProductManagement from "./pages/admin/supplier/ProductManagement";
-import ProductDetail from "./pages/admin/supplier/ProductDetail";
-import UpdateProduct from "./pages/admin/supplier/UpdateProduct";
+// Admin — Supplier Management pages (temporarily disabled - files not found)
+// import SupplierDashboard from "./pages/admin/supplier/SupplierDashboard";
+// import SupplierList from "./pages/admin/supplier/SupplierList";
+// import SupplierDetail from "./pages/admin/supplier/SupplierDetail";
+// import CreateSupplier from "./pages/admin/supplier/CreateSupplier";
+// import UpdateSupplier from "./pages/admin/supplier/UpdateSupplier";
+// import ViewApprovedSupplier from "./pages/admin/supplier/ViewApprovedSupplier";
+// import CompareSuppliers from "./pages/admin/supplier/CompareSuppliers";
+// import SupplierAuditLogs from "./pages/admin/supplier/SupplierAuditLogs";
+// import ProductManagement from "./pages/admin/supplier/ProductManagement";
+// import ProductDetail from "./pages/admin/supplier/ProductDetail";
+// import UpdateProduct from "./pages/admin/supplier/UpdateProduct";
 // Manager pages
 import { ManagerDashboard } from "./pages/manager/Dashboard";
 import { StaffManagement } from "./pages/manager/StaffManagement";
@@ -99,13 +104,23 @@ export const router = createBrowserRouter([
         children: [
             { index: true, Component: GuestPage },
             { path: "about", Component: AboutPage },
-            { path: "*", Component: NotFound },
+            { path: "register", Component: Register },
         ],
     },
     // ── Auth ──────────────────────────────────────────────────────────────────
     {
         path: "/login",
         Component: Login,
+        ErrorBoundary,
+    },
+    {
+        path: "/forgot-password",
+        Component: ForgotPassword,
+        ErrorBoundary,
+    },
+    {
+        path: "/reset-password",
+        Component: ResetPassword,
         ErrorBoundary,
     },
     // ── Admin portal ──────────────────────────────────────────────────────────
@@ -123,6 +138,8 @@ export const router = createBrowserRouter([
             { path: "loyalty", Component: CustomerLoyalty },
             { path: "erp", Component: ERPIntegration },
             { path: "compliance", Component: Compliance },
+            { path: "customers", Component: AdminCustomerListPage },
+            { path: "customers/:id", Component: AdminCustomerDetailPage },
             { path: "notification", Component: Notification },
             { path: "settings", Component: Settings },
             { path: "franchises", Component: FranchiseList },
@@ -133,19 +150,19 @@ export const router = createBrowserRouter([
             { path: "op-config", Component: OperationalConfig },
             { path: "warehouse-mapping", Component: WarehouseMapping },
             { path: "supplier-approval", Component: SupplierMappingApproval },
-            // Supplier Management routes
-            { path: "suppliers", Component: SupplierList },
-            { path: "suppliers/dashboard", Component: SupplierDashboard },
-            { path: "suppliers/create", Component: CreateSupplier },
-            { path: "suppliers/approved", Component: ViewApprovedSupplier },
-            { path: "suppliers/:id", Component: SupplierDetail },
-            { path: "suppliers/update/:id", Component: UpdateSupplier },
-            { path: "suppliers/:id/audit", Component: SupplierAuditLogs },
-            { path: "suppliers/compare/:productId", Component: CompareSuppliers },
-            // Product Management routes
-            { path: "products", Component: ProductManagement },
-            { path: "products/:id", Component: ProductDetail },
-            { path: "products/update/:id", Component: UpdateProduct },
+            // Supplier Management routes (disabled - imports not found)
+            // { path: "suppliers", Component: SupplierList },
+            // { path: "suppliers/dashboard", Component: SupplierDashboard },
+            // { path: "suppliers/create", Component: CreateSupplier },
+            // { path: "suppliers/approved", Component: ViewApprovedSupplier },
+            // { path: "suppliers/:id", Component: SupplierDetail },
+            // { path: "suppliers/update/:id", Component: UpdateSupplier },
+            // { path: "suppliers/:id/audit", Component: SupplierAuditLogs },
+            // { path: "suppliers/compare/:productId", Component: CompareSuppliers },
+            // Product Management routes (disabled - imports not found)
+            // { path: "products", Component: ProductManagement },
+            // { path: "products/:id", Component: ProductDetail },
+            // { path: "products/update/:id", Component: UpdateProduct },
             { path: "*", Component: NotFound },
         ],
     },
@@ -247,6 +264,12 @@ export const router = createBrowserRouter([
             { path: "settings", Component: Settings },
             { path: "*", Component: NotFound },
         ],
+    },
+    // ── 404 Catch-all (must be last) ──────────────────────────────────────────
+    {
+        path: "*",
+        Component: NotFound,
+        ErrorBoundary,
     },
 ]);
 

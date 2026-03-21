@@ -6,8 +6,6 @@ import {
   Plus,
   Edit2,
   Eye,
-  Lock,
-  Trash2,
   ChevronLeft,
   ChevronRight,
   Filter,
@@ -22,8 +20,15 @@ import {
   TableHeader,
   TableRow,
 } from "../../../components/ui/table";
-import { Badge } from "../../../components/ui/badge";
-import { getCustomers } from "../../../features/customer/api/customerApi";
+import { searchCustomers } from "../../../features/customer/api/customerApi";
+import {
+  changeUserRole,
+  deactivateUser,
+  deleteUser,
+} from "../../../features/auth/api/userManagementApi";
+import { CreateCustomerModal } from "./CreateCustomerModal";
+import { ChangeRoleModal } from "./ChangeRoleModal";
+import ActionDropdown from "../../../components/ActionDropdown";
 import type { Customer } from "../../../types/customer.types";
 
 export default function AdminCustomerListPage() {
@@ -34,18 +39,42 @@ export default function AdminCustomerListPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
   const itemsPerPage = 10;
+  const [error, setError] = useState<string | null>(null);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isChangeRoleModalOpen, setIsChangeRoleModalOpen] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+  const [isActionLoading, setIsActionLoading] = useState(false);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  // Load customers on mount
+  // Load customers when search term, status, or page changes
   useEffect(() => {
     const loadCustomers = async () => {
       try {
         setLoading(true);
-        const res = await getCustomers(user);
-        const customerList = res.data?.customers || [];
-        setCustomers(customerList);
+        setError(null);
+        
+        // Call search API with filters and pagination
+        const res = await searchCustomers({
+          name: searchTerm,
+          status: statusFilter === "ALL" ? "" : statusFilter,
+          page: currentPage,
+          size: itemsPerPage,
+        });
+
+        if (res.success && res.data) {
+          setCustomers(res.data.content || []);
+          setTotalPages(res.data.totalPages || 1);
+          setTotalItems(res.data.totalElements || 0);
+        } else {
+          console.warn("API returned success: false", res);
+          setCustomers([]);
+        }
       } catch (error) {
         console.error("Error loading customers:", error);
+        setError("Failed to load customers. Please try again.");
         setCustomers([]);
       } finally {
         setLoading(false);
@@ -55,29 +84,52 @@ export default function AdminCustomerListPage() {
     if (user) {
       loadCustomers();
     }
-  }, [user]);
+  }, [user, searchTerm, statusFilter, currentPage, refreshTrigger]);
 
-  // Filter & search logic
-  const filteredCustomers = customers.filter((customer) => {
-    const matchesSearch =
-      customer.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      customer.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      customer.id?.includes(searchTerm) ||
-      customer.phone?.includes(searchTerm);
+  // ============ ACTION HANDLERS ============
 
-    const matchesStatus =
-      statusFilter === "ALL" || customer.status === statusFilter;
+  const handleDeactivateClick = async (customerId: string) => {
+    if (!confirm("Are you sure you want to deactivate this customer?")) return;
+    try {
+      setIsActionLoading(true);
+      const response = await deactivateUser(customerId);
+      if (response.success) {
+        setCustomers((prev) =>
+          prev.map((c) => (c.id === customerId ? { ...c, status: "INACTIVE" } : c))
+        );
+        alert("Customer deactivated successfully");
+      } else {
+        alert(response.message || "Failed to deactivate customer");
+      }
+    } catch (error) {
+      console.error("Error deactivating customer:", error);
+      alert("Failed to deactivate customer");
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
 
-    return matchesSearch && matchesStatus;
-  });
+  const handleDeleteClick = async (customerId: string) => {
+    if (!confirm("Are you sure you want to delete this customer? This action cannot be undone."))
+      return;
+    try {
+      setIsActionLoading(true);
+      const response = await deleteUser(customerId);
+      if (response.success) {
+        setCustomers((prev) => prev.filter((c) => c.id !== customerId));
+        alert("Customer deleted successfully");
+      } else {
+        alert(response.message || "Failed to delete customer");
+      }
+    } catch (error) {
+      console.error("Error deleting customer:", error);
+      alert("Failed to delete customer");
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
 
-  // Pagination
-  const totalPages = Math.ceil(filteredCustomers.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const paginatedCustomers = filteredCustomers.slice(
-    startIndex,
-    startIndex + itemsPerPage
-  );
+  // ============ STATUS BADGE & LABEL ============
 
   // Status badge styling
   const getStatusBadge = (status: string) => {
@@ -103,6 +155,24 @@ export default function AdminCustomerListPage() {
     return labels[status] || status;
   };
 
+  // Helper function to count statuses from current page
+  const getStatusCounts = () => {
+    const counts = {
+      total: totalItems,
+      active: 0,
+      inactive: 0,
+      locked: 0,
+    };
+    customers.forEach((c) => {
+      if (c.status === "ACTIVE") counts.active++;
+      else if (c.status === "INACTIVE") counts.inactive++;
+      else if (c.status === "LOCKED") counts.locked++;
+    });
+    return counts;
+  };
+
+  const counts = getStatusCounts();
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -116,7 +186,7 @@ export default function AdminCustomerListPage() {
           </p>
         </div>
         <Button
-          onClick={() => navigate("/admin/customers/create")}
+          onClick={() => setIsCreateModalOpen(true)}
           className="flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white"
         >
           <Plus className="w-4 h-4" />
@@ -129,76 +199,92 @@ export default function AdminCustomerListPage() {
         <div className="bg-white rounded-lg border border-gray-200 p-4">
           <p className="text-sm text-gray-600">Total Customers</p>
           <p className="text-2xl font-bold text-gray-900 mt-2">
-            {customers.length}
+            {counts.total}
           </p>
         </div>
         <div className="bg-white rounded-lg border border-gray-200 p-4">
           <p className="text-sm text-gray-600">Active</p>
           <p className="text-2xl font-bold text-green-600 mt-2">
-            {customers.filter((c) => c.status === "ACTIVE").length}
+            {counts.active}
           </p>
         </div>
         <div className="bg-white rounded-lg border border-gray-200 p-4">
           <p className="text-sm text-gray-600">Inactive</p>
           <p className="text-2xl font-bold text-gray-600 mt-2">
-            {customers.filter((c) => c.status === "INACTIVE").length}
+            {counts.inactive}
           </p>
         </div>
         <div className="bg-white rounded-lg border border-gray-200 p-4">
           <p className="text-sm text-gray-600">Locked</p>
           <p className="text-2xl font-bold text-red-600 mt-2">
-            {customers.filter((c) => c.status === "LOCKED").length}
+            {counts.locked}
           </p>
         </div>
       </div>
 
-      {/* Search & Filter */}
+      {/* Filters & Search */}
       <div className="bg-white rounded-lg border border-gray-200 p-4 space-y-4">
-        <div className="flex gap-3">
-          <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <Input
-              type="text"
-              placeholder="Search by name, email, phone, or ID..."
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="pl-10"
-            />
+        <div className="flex gap-4 flex-wrap items-end">
+          {/* Search Input */}
+          <div className="flex-1 min-w-[250px]">
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Search
+            </label>
+            <div className="relative">
+              <Search className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+              <Input
+                type="text"
+                placeholder="Search by name, email, phone..."
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setCurrentPage(1); // Reset to page 1
+                }}
+                className="pl-10"
+              />
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-gray-600" />
+
+          {/* Status Filter */}
+          <div className="min-w-[150px]">
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Status
+            </label>
             <select
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value);
-                setCurrentPage(1);
+                setCurrentPage(1); // Reset to page 1
               }}
-              className="px-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
             >
-              <option value="ALL">All Status</option>
+              <option value="ALL">All</option>
               <option value="ACTIVE">Active</option>
               <option value="INACTIVE">Inactive</option>
               <option value="LOCKED">Locked</option>
+              <option value="SUSPENDED">Suspended</option>
               <option value="DELETED">Deleted</option>
             </select>
           </div>
         </div>
       </div>
 
+      {/* Error Message */}
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-800">
+          {error}
+        </div>
+      )}
+
       {/* Table */}
       <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-gray-500">
-            Loading data...
+          <div className="p-8 text-center text-gray-600">
+            Loading customers...
           </div>
-        ) : paginatedCustomers.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">
-            {searchTerm || statusFilter !== "ALL"
-              ? "No matching customers found"
-              : "No customers yet"}
+        ) : customers.length === 0 ? (
+          <div className="p-8 text-center text-gray-600">
+            No customers found
           </div>
         ) : (
           <>
@@ -215,10 +301,10 @@ export default function AdminCustomerListPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {paginatedCustomers.map((customer, index) => (
+                {customers.map((customer) => (
                   <TableRow key={customer.id}>
                     <TableCell className="font-mono text-sm font-medium">
-                      {String(startIndex + index + 1).padStart(2, "0")}
+                      {customer.id}
                     </TableCell>
                     <TableCell className="font-medium">
                       {customer.name}
@@ -269,6 +355,31 @@ export default function AdminCustomerListPage() {
                         >
                           <Edit2 className="w-4 h-4" />
                         </Button>
+                        <ActionDropdown
+                          actions={[
+                            {
+                              label: "Change Role",
+                              onClick: () => {
+                                setSelectedCustomer(customer);
+                                setIsChangeRoleModalOpen(true);
+                              },
+                              type: "detail",
+                              disabled: isActionLoading,
+                            },
+                            {
+                              label: "Deactivate",
+                              onClick: () => handleDeactivateClick(customer.id),
+                              type: "danger",
+                              disabled: isActionLoading || customer.status === "INACTIVE",
+                            },
+                            {
+                              label: "Delete",
+                              onClick: () => handleDeleteClick(customer.id),
+                              type: "danger",
+                              disabled: isActionLoading,
+                            },
+                          ]}
+                        />
                       </div>
                     </TableCell>
                   </TableRow>
@@ -280,15 +391,14 @@ export default function AdminCustomerListPage() {
             {totalPages > 1 && (
               <div className="flex items-center justify-between p-4 border-t border-gray-200">
                 <p className="text-sm text-gray-600">
-                  Showing{" "}
-                  <span className="font-medium">{startIndex + 1}</span>
-                  {" to "}
-                  <span className="font-medium">
-                    {Math.min(startIndex + itemsPerPage, filteredCustomers.length)}
-                  </span>
+                  Page{" "}
+                  <span className="font-medium">{currentPage}</span>
                   {" of "}
-                  <span className="font-medium">{filteredCustomers.length}</span>
-                  {" results"}
+                  <span className="font-medium">{totalPages}</span>
+                  {" | "}
+                  Total{" "}
+                  <span className="font-medium">{totalItems}</span>
+                  {" items"}
                 </p>
                 <div className="flex gap-2">
                   <Button
@@ -342,6 +452,35 @@ export default function AdminCustomerListPage() {
           </>
         )}
       </div>
+
+      {/* Create Customer Modal */}
+      <CreateCustomerModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        franchiseId={user?.franchiseId || ""}
+        onSuccess={() => {
+          setCurrentPage(1);
+          setRefreshTrigger((prev) => prev + 1);
+        }}
+      />
+
+      {/* Change Role Modal */}
+      <ChangeRoleModal
+        isOpen={isChangeRoleModalOpen}
+        onClose={() => {
+          setIsChangeRoleModalOpen(false);
+          setSelectedCustomer(null);
+        }}
+        customerId={selectedCustomer?.id || ""}
+        customerName={selectedCustomer?.name || ""}
+        currentRole={selectedCustomer?.roleName || "CUSTOMER"}
+        onSuccess={() => {
+          // Reload customers list after role change
+          if (user) {
+            setCurrentPage(1);
+          }
+        }}
+      />
     </div>
   );
 }

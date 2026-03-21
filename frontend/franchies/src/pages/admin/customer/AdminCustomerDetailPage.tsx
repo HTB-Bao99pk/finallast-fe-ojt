@@ -22,11 +22,14 @@ import {
 } from "../../../components/ui/table";
 import {
   getCustomerById,
-  updateCustomerInfo,
-  viewCustomerActivity,
-  getCustomerAuditLogs,
+  updateCustomerProfile,
+  getCustomerActivity,
+  getCustomerAuditLogsAPI,
+  lockCustomerAccount,
+  unlockCustomerAccount,
+  changeCustomerStatus,
 } from "../../../features/customer/api/customerApi";
-import type { Customer, Activity, AuditLog } from "../../../types/customer.types";
+import type { Customer, AuditLogEntry, Order } from "../../../types/customer.types";
 
 export default function AdminCustomerDetailPage() {
   const { customerId } = useParams<{ customerId: string }>();
@@ -41,8 +44,10 @@ export default function AdminCustomerDetailPage() {
   const [activeTab, setActiveTab] = useState<"profile" | "activity" | "audit">(
     "profile"
   );
-  const [activities, setActivities] = useState<Activity[]>([]);
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [activities, setActivities] = useState<Order[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Form state for editing
   const [formData, setFormData] = useState({
@@ -50,16 +55,17 @@ export default function AdminCustomerDetailPage() {
     email: "",
     phone: "",
     address: "",
-    status: "ACTIVE",
   });
 
   // Load customer data if not in location state
   useEffect(() => {
-    if (!customer && customerId) {
+    if (!customer && customerId && customerId !== "create") {
       const loadCustomer = async () => {
         try {
           setLoading(true);
+          setError(null);
           const res = await getCustomerById(customerId);
+          
           const customerData = res.data || res;
           setCustomer(customerData);
           setFormData({
@@ -67,55 +73,56 @@ export default function AdminCustomerDetailPage() {
             email: customerData.email || "",
             phone: customerData.phone || "",
             address: customerData.address || "",
-            status: customerData.status || "ACTIVE",
           });
         } catch (error) {
           console.error("Error loading customer:", error);
+          setError("Failed to load customer details");
         } finally {
           setLoading(false);
         }
       };
       loadCustomer();
-    } else if (customer) {
+    } else if (customer && !formData.name) {
       setFormData({
         name: customer.name || "",
         email: customer.email || "",
         phone: customer.phone || "",
         address: customer.address || "",
-        status: customer.status || "ACTIVE",
       });
     }
   }, [customerId, customer]);
 
   // Load activity logs
   useEffect(() => {
-    if (customer?.id) {
+    if (customer?.id && activeTab === "activity") {
       const loadActivity = async () => {
         try {
-          const res = await viewCustomerActivity(customer.id);
-          setActivities((res.data as any).activities || []);
+          const res = await getCustomerActivity(customer.id);
+          setActivities(res.data?.orders || []);
         } catch (error) {
           console.error("Error loading activity:", error);
+          setError("Failed to load activity logs");
         }
       };
       loadActivity();
     }
-  }, [customer?.id]);
+  }, [customer?.id, activeTab]);
 
   // Load audit logs
   useEffect(() => {
-    if (customer?.id) {
+    if (customer?.id && activeTab === "audit") {
       const loadLogs = async () => {
         try {
-          const res = await getCustomerAuditLogs(customer.id);
-          setAuditLogs((res.data as any).logs || []);
+          const res = await getCustomerAuditLogsAPI(customer.id);
+          setAuditLogs(res.data || []);
         } catch (error) {
           console.error("Error loading audit logs:", error);
+          setError("Failed to load audit logs");
         }
       };
       loadLogs();
     }
-  }, [customer?.id]);
+  }, [customer?.id, activeTab]);
 
   // Handle form input change
   const handleInputChange = (
@@ -125,23 +132,38 @@ export default function AdminCustomerDetailPage() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  // Save changes
+  // Save profile changes
   const handleSave = async () => {
-    if (!customerId) return;
+    if (!customerId || customerId === "create") return;
     try {
       setSaving(true);
-      await updateCustomerInfo(customerId, formData);
-      setCustomer((prev) =>
-        prev
-          ? {
-              ...prev,
-              ...formData,
-            }
-          : null
-      );
-      setEditMode(false);
-    } catch (error) {
-      console.error("Error saving customer:", error);
+      setError(null);
+      console.log("[AdminCustomerDetailPage] Saving profile with data:", formData);
+      const response = await updateCustomerProfile(customerId, formData);
+      console.log("[AdminCustomerDetailPage] Save response:", response);
+      
+      if (response && response.data) {
+        setCustomer((prev) =>
+          prev
+            ? {
+                ...prev,
+                ...formData,
+                ...response.data,
+              }
+            : null
+        );
+        setEditMode(false);
+        setSuccessMessage("Customer profile updated successfully");
+        setTimeout(() => setSuccessMessage(null), 3000);
+      } else {
+        setError(response?.message || "Failed to save customer profile");
+      }
+    } catch (error: any) {
+      console.error("[AdminCustomerDetailPage] Error saving customer:", error);
+      const errorMsg = error?.response?.data?.message ||
+        error?.message ||
+        "Failed to save customer profile";
+      setError(errorMsg);
     } finally {
       setSaving(false);
     }
@@ -155,10 +177,81 @@ export default function AdminCustomerDetailPage() {
         email: customer.email || "",
         phone: customer.phone || "",
         address: customer.address || "",
-        status: customer.status || "ACTIVE",
       });
     }
     setEditMode(false);
+  };
+
+  // Lock account
+  const handleLock = async () => {
+    if (!customerId) return;
+    try {
+      setSaving(true);
+      setError(null);
+      await lockCustomerAccount(customerId);
+      setCustomer((prev) =>
+        prev ? { ...prev, status: "LOCKED" } : null
+      );
+      setSuccessMessage("Customer account locked successfully");
+      setTimeout(() => setSuccessMessage(null), 3000);
+    } catch (error) {
+      console.error("Error locking account:", error);
+      setError("Failed to lock customer account");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Unlock account
+  const handleUnlock = async () => {
+    if (!customerId) return;
+    try {
+      setSaving(true);
+      setError(null);
+      await unlockCustomerAccount(customerId);
+      setCustomer((prev) =>
+        prev ? { ...prev, status: "ACTIVE" } : null
+      );
+      setSuccessMessage("Customer account unlocked successfully");
+      setTimeout(() => setSuccessMessage(null), 3000);
+    } catch (error) {
+      console.error("Error unlocking account:", error);
+      setError("Failed to unlock customer account");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Change status
+  const handleStatusChange = async (newStatus: string) => {
+    if (!customerId) return;
+    try {
+      setSaving(true);
+      setError(null);
+      await changeCustomerStatus(customerId, newStatus);
+      setCustomer((prev) =>
+        prev ? { ...prev, status: newStatus } : null
+      );
+      setSuccessMessage(`Customer status changed to ${newStatus}`);
+      setTimeout(() => setSuccessMessage(null), 3000);
+    } catch (error) {
+      console.error("Error changing status:", error);
+      setError("Failed to change customer status");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Get status color
+  const getStatusColor = (status: string) => {
+    const colors: Record<string, string> = {
+      ACTIVE: "bg-green-100 text-green-800",
+      INACTIVE: "bg-gray-100 text-gray-800",
+      SUSPENDED: "bg-yellow-100 text-yellow-800",
+      LOCKED: "bg-red-100 text-red-800",
+      DELETED: "bg-red-100 text-red-800",
+    };
+    return colors[status] || "bg-gray-100 text-gray-800";
   };
 
   if (loading) {
@@ -182,18 +275,34 @@ export default function AdminCustomerDetailPage() {
     );
   }
 
-  const getStatusColor = (status: string) => {
-    const colors: Record<string, string> = {
-      ACTIVE: "bg-green-100 text-green-800",
-      INACTIVE: "bg-gray-100 text-gray-800",
-      SUSPENDED: "bg-yellow-100 text-yellow-800",
-      DELETED: "bg-red-100 text-red-800",
-    };
-    return colors[status] || "bg-gray-100 text-gray-800";
-  };
-
   return (
     <div className="space-y-6 pb-8">
+      {/* Error Message */}
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center justify-between">
+          <p className="text-red-800">{error}</p>
+          <button
+            onClick={() => setError(null)}
+            className="text-red-400 hover:text-red-600"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      )}
+
+      {/* Success Message */}
+      {successMessage && (
+        <div className="bg-green-50 border border-green-200 rounded-lg p-4 flex items-center justify-between">
+          <p className="text-green-800">{successMessage}</p>
+          <button
+            onClick={() => setSuccessMessage(null)}
+            className="text-green-400 hover:text-green-600"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <Button
@@ -411,27 +520,6 @@ export default function AdminCustomerDetailPage() {
                       className={!editMode ? "bg-gray-50" : ""}
                     />
                   </div>
-
-                  {/* Status */}
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Status
-                    </label>
-                    <select
-                      name="status"
-                      value={formData.status}
-                      onChange={handleInputChange}
-                      disabled={!editMode}
-                      className={`w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 ${
-                        !editMode ? "bg-gray-50" : ""
-                      }`}
-                    >
-                      <option value="ACTIVE">ACTIVE</option>
-                      <option value="INACTIVE">INACTIVE</option>
-                      <option value="LOCKED">LOCKED</option>
-                      <option value="DELETED">DELETED</option>
-                    </select>
-                  </div>
                 </div>
               </div>
 
@@ -467,28 +555,42 @@ export default function AdminCustomerDetailPage() {
           )}
 
           {activeTab === "activity" && (
-            <div className="space-y-4">
+            <div>
               {activities && activities.length > 0 ? (
-                activities.map((activity) => (
-                  <div
-                    key={activity.id}
-                    className="p-4 border border-gray-200 rounded-lg"
-                  >
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <p className="font-semibold text-gray-900">
-                          {activity.action}
-                        </p>
-                        <p className="text-sm text-gray-600">
-                          {activity.description}
-                        </p>
-                      </div>
-                      <span className="text-xs text-gray-500 whitespace-nowrap">
-                        {activity.timestamp}
-                      </span>
-                    </div>
-                  </div>
-                ))
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Order ID</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Date</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {activities.map((activity) => (
+                      <TableRow key={activity.id}>
+                        <TableCell className="font-medium">
+                          {activity.orderId}
+                        </TableCell>
+                        <TableCell>
+                          <span
+                            className={`inline-flex px-2 py-1 rounded text-xs font-semibold ${getStatusColor(
+                              activity.status
+                            )}`}
+                          >
+                            {activity.status}
+                          </span>
+                        </TableCell>
+                        <TableCell>${activity.totalAmount?.toLocaleString()}</TableCell>
+                        <TableCell className="text-sm text-gray-600">
+                          {new Date(activity.createdAt).toLocaleDateString(
+                            "en-US"
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               ) : (
                 <p className="text-gray-500 text-center py-8">
                   No activity yet
@@ -504,8 +606,9 @@ export default function AdminCustomerDetailPage() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Action</TableHead>
-                      <TableHead>User</TableHead>
+                      <TableHead>Actor</TableHead>
                       <TableHead>Date</TableHead>
+                      <TableHead>Details</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -514,9 +617,12 @@ export default function AdminCustomerDetailPage() {
                         <TableCell className="font-medium">
                           {log.action}
                         </TableCell>
-                        <TableCell>{log.user}</TableCell>
+                        <TableCell>{log.actorEmail || log.actorId}</TableCell>
                         <TableCell className="text-sm text-gray-600">
-                          {log.date}
+                          {new Date(log.createdAt).toLocaleDateString("en-US")}
+                        </TableCell>
+                        <TableCell className="text-sm text-gray-600">
+                          {log.detail}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -532,27 +638,33 @@ export default function AdminCustomerDetailPage() {
         </div>
       </div>
 
-      {/* Danger Zone - Only in Edit Mode */}
-      {editMode && (
+      {/* Danger Zone - Always visible */}
+      {customer && (
         <>
           <Separator className="my-6" />
           <div className="bg-red-50 border border-red-200 rounded-lg p-6">
-            <h3 className="font-semibold text-red-900 mb-4">Danger Zone</h3>
+            <h3 className="font-semibold text-red-900 mb-4">Account Actions</h3>
             <div className="space-y-3">
-              <Button
-                variant="outline"
-                className="text-red-600 border-red-600 hover:bg-red-50 w-full justify-start"
-              >
-                <Lock className="w-4 h-4 mr-2" />
-                Lock Account
-              </Button>
-              <Button
-                variant="outline"
-                className="text-red-600 border-red-600 hover:bg-red-50 w-full justify-start"
-              >
-                <Trash2 className="w-4 h-4 mr-2" />
-                Delete Customer
-              </Button>
+              {customer.status === "LOCKED" ? (
+                <Button
+                  onClick={handleUnlock}
+                  disabled={saving}
+                  className="bg-yellow-600 hover:bg-yellow-700 w-full justify-start"
+                >
+                  <Lock className="w-4 h-4 mr-2" />
+                  {saving ? "Unlocking..." : "Unlock Account"}
+                </Button>
+              ) : (
+                <Button
+                  onClick={handleLock}
+                  disabled={saving}
+                  variant="outline"
+                  className="text-red-600 border-red-600 hover:bg-red-50 w-full justify-start"
+                >
+                  <Lock className="w-4 h-4 mr-2" />
+                  {saving ? "Locking..." : "Lock Account"}
+                </Button>
+              )}
             </div>
           </div>
         </>

@@ -316,12 +316,21 @@ export default function SupplierList() {
     <div className="page">
       <div className="page-header">
         <h1 className="page-title">Supplier Management</h1>
-        <button
-          className="btn-primary"
-          onClick={() => navigate("/admin/suppliers/create")}
-        >
-          + Add Supplier
-        </button>
+        <div className="header-actions">
+          <button
+            className="btn-secondary"
+            onClick={() => navigate("/admin/suppliers/dashboard")}
+          >
+            Dashboard
+          </button>
+
+          <button
+            className="btn-primary"
+            onClick={() => navigate("/admin/suppliers/create")}
+          >
+            + Add Supplier
+          </button>
+        </div>
       </div>
 
       {successMessage ? (

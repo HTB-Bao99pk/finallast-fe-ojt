@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import * as authApi from '../features/auth/api/authApi';
+import { getCurrentUser } from '../features/auth/api/userManagementApi';
 import api from '../api/axios';
 
 const AuthContext = createContext(null);
@@ -71,6 +72,40 @@ export function AuthProvider({ children }) {
             }
         } catch {
             // ignore
+        }
+    }, []);
+
+    // Fetch current user from API on mount
+    useEffect(() => {
+        const fetchCurrentUser = async () => {
+            try {
+                const response = await getCurrentUser();
+                if (response.success && response.data) {
+                    console.log('[AuthContext] Current user fetched:', response.data);
+                    const currentUserData = response.data;
+                    const userObj = {
+                        id: currentUserData.id,
+                        username: currentUserData.name || currentUserData.email,
+                        email: currentUserData.email,
+                        name: currentUserData.name,
+                        role: normalizeRole(currentUserData.roleName),
+                        roleName: currentUserData.roleName,
+                        franchiseId: currentUserData.franchiseId,
+                        status: currentUserData.status,
+                    };
+                    setUser(userObj);
+                    localStorage.setItem('auth_user', JSON.stringify(userObj));
+                }
+            } catch (error) {
+                console.error('[AuthContext] Error fetching current user:', error);
+                // Silently fail - user might not be authenticated
+            }
+        };
+
+        // Only fetch if user exists (already logged in)
+        const existingUser = localStorage.getItem('auth_user');
+        if (existingUser) {
+            fetchCurrentUser();
         }
     }, []);
 

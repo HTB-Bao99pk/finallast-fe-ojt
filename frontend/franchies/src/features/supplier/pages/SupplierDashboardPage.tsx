@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Users, CheckCircle, AlertCircle, Clock, TrendingUp, Trash2 } from 'lucide-react';
+import { Users, CheckCircle, AlertCircle, Clock, TrendingUp, Trash2, ArrowLeft } from 'lucide-react';
 import {
   LineChart, Line, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
@@ -7,21 +7,62 @@ import {
 import { Link } from 'react-router-dom';
 import { getAllSuppliersInDashboard } from '../api/supplierApi';
 
+interface SupplierDashboardItem {
+  id: string | number;
+  name: string;
+  contactEmail: string;
+  region?: string | null;
+  status: string;
+  updateAt?: string | null;
+}
+
+interface SupplierDashboardStats {
+  total: number;
+  approved: number;
+  pending: number;
+  suspended: number;
+  deleted: number;
+}
+
+interface GrowthDataPoint {
+  month: string;
+  suppliers: number;
+}
+
+type AlertType = 'warning' | 'critical' | 'info';
+
+interface DynamicAlert {
+  type: AlertType;
+  title: string;
+  message: string;
+  time: string;
+}
+
 export default function SupplierDashboard() {
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({ total: 0, approved: 0, pending: 0, suspended: 0 });
-  const [recentSuppliers, setRecentSuppliers] = useState([]);
-  const [growthData, setGrowthData] = useState([]);
-  const [dynamicAlerts, setDynamicAlerts] = useState([]);
+  const [stats, setStats] = useState<SupplierDashboardStats>({
+    total: 0,
+    approved: 0,
+    pending: 0,
+    suspended: 0,
+    deleted: 0,
+  });
+  const [recentSuppliers, setRecentSuppliers] = useState<SupplierDashboardItem[]>([]);
+  const [growthData, setGrowthData] = useState<GrowthDataPoint[]>([]);
+  const [dynamicAlerts, setDynamicAlerts] = useState<DynamicAlert[]>([]);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
         const result = await getAllSuppliersInDashboard(0, 100);
-        const list = result?.content || result || [];
+        const list: SupplierDashboardItem[] = Array.isArray(result?.content)
+          ? result.content
+          : Array.isArray(result)
+            ? result
+            : [];
 
         let approvedCount = 0, pendingCount = 0, suspendedCount = 0, deletedCount = 0;
-        list.forEach(s => {
+        list.forEach((s) => {
           if (s.status === 'APPROVED') approvedCount++;
           if (s.status === 'PENDING') pendingCount++;
           if (s.status === 'SUSPENDED') suspendedCount++;
@@ -30,21 +71,28 @@ export default function SupplierDashboard() {
 
         setStats({ total: list.length, approved: approvedCount, pending: pendingCount, suspended: suspendedCount, deleted: deletedCount });
 
-        const sortedList = [...list].sort((a, b) => new Date(b.updateAt) - new Date(a.updateAt));
+        const sortedList = [...list].sort(
+          (a, b) =>
+            new Date(b.updateAt ?? 0).getTime() -
+            new Date(a.updateAt ?? 0).getTime()
+        );
         setRecentSuppliers(sortedList.slice(0, 4));
 
-        const monthCounts = {};
-        [...list].reverse().forEach(s => {
+        const monthCounts: Record<string, number> = {};
+        [...list].reverse().forEach((s) => {
           const date = new Date(s.updateAt || Date.now());
           const month = date.toLocaleString('en-US', { month: 'short' });
           monthCounts[month] = (monthCounts[month] || 0) + 1;
         });
 
-        const chartData = Object.keys(monthCounts).map(month => ({ month, suppliers: monthCounts[month] }));
+        const chartData: GrowthDataPoint[] = Object.keys(monthCounts).map((month) => ({
+          month,
+          suppliers: monthCounts[month],
+        }));
         if (chartData.length === 1) chartData.unshift({ month: 'Prev', suppliers: 0 });
         setGrowthData(chartData);
 
-        const alerts = [];
+        const alerts: DynamicAlert[] = [];
         if (pendingCount > 0) alerts.push({ type: 'warning', title: 'Pending Approvals', message: `You have ${pendingCount} suppliers waiting for review.`, time: 'Just now' });
         if (suspendedCount > 0) alerts.push({ type: 'critical', title: 'Suspended Accounts', message: `There are ${suspendedCount} suspended suppliers requiring attention.`, time: 'Recently' });
         if (sortedList.length > 0) alerts.push({ type: 'info', title: 'Recent Activity', message: `${sortedList[0].name} was recently updated.`, time: 'Today' });
@@ -73,7 +121,7 @@ export default function SupplierDashboard() {
     { name: 'Deleted', value: stats.deleted, color: '#6b7280' },
   ].filter(item => item.value > 0);
 
-  const formatDate = (dateString) => {
+  const formatDate = (dateString?: string | null) => {
     if (!dateString) return "-";
     return new Date(dateString).toLocaleDateString("en-GB", { day: '2-digit', month: 'short', year: 'numeric' });
   };
@@ -82,9 +130,18 @@ export default function SupplierDashboard() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Supplier Overview</h1>
-        <p className="mt-1 text-gray-600">Track and manage your supply chain partners</p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Supplier Overview</h1>
+          <p className="mt-1 text-gray-600">Track and manage your supply chain partners</p>
+        </div>
+        <Link
+          to="/admin/suppliers"
+          className="inline-flex items-center gap-2 self-start rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Supplier Management
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -111,12 +168,12 @@ export default function SupplierDashboard() {
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
           <h3 className="mb-4 text-lg font-semibold text-gray-900">Monthly Supplier Growth</h3>
-          <div className="h-[300px] w-full">
+          <div className="h-75 w-full">
             {growthData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={growthData}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ angle: 0, dy: 10 }} />
+                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ dy: 10 }} />
                   <YAxis axisLine={false} tickLine={false} allowDecimals={false} />
                   <Tooltip cursor={{ stroke: '#d1d5db', strokeWidth: 1 }} />
                   <Line type="monotone" dataKey="suppliers" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} name="Suppliers Updated/Added" />
@@ -130,7 +187,7 @@ export default function SupplierDashboard() {
 
         <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
           <h3 className="mb-4 text-lg font-semibold text-gray-900">Status Distribution</h3>
-          <div className="h-[300px] w-full">
+          <div className="h-75 w-full">
             {statusDistribution.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
