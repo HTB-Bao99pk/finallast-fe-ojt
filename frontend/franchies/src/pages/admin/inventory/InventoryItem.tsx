@@ -208,22 +208,34 @@ const InventoryItem = () => {
 
   const handleSaveAddStock = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage(""); 
+
     if (!editingItem) return;
     const qty = Number(addStockForm.quantityToAdd);
     if (Number.isNaN(qty) || qty <= 0) {
       return setErrorMessage("Quantity to add must be > 0.");
     }
 
-    await addInventoryStock({
-      ingredientId: editingItem.id,
-      quantityToAdd: qty,
-      reason: addStockForm.reason.trim() || undefined,
-      performedBy: addStockForm.performedBy.trim() || undefined,
-    });
+    try {
+      await addInventoryStock({
+        ingredientId: editingItem.id,
+        ingredientName: editingItem.name, 
+        quantityToAdd: qty,
+        unit: editingItem.unit, 
+        reason: addStockForm.reason.trim() || undefined,
+        performedBy: addStockForm.performedBy.trim() || undefined,
+      });
 
-    openSuccess("Stock added successfully.");
-    await fetchData();
-    triggerClose();
+      openSuccess("Stock added successfully.");
+      await fetchData(); 
+      triggerClose(); 
+
+    } catch (error: any) {
+      console.error("Add stock failed:", error);
+      
+      const backendMessage = error.response?.data?.metadata?.message || error.response?.data?.message;
+      setErrorMessage(backendMessage || "Failed to add stock. Please check again.");
+    }
   };
 
   const handleOpenDeduct = (item: InventoryItemType) => {
