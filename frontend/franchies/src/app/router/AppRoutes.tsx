@@ -55,6 +55,7 @@ import SupplierAuditLogs from "../../pages/supplier/SupplierAuditLogs";
 import ViewApprovedSupplier from "../../pages/supplier/ViewApprovedSupplier";
 import CompareSuppliers from "../../pages/supplier/CompareSuppliers";
 import SupplierList from "../../pages/supplier/SupplierList";
+import SupplierDashboard from "../../pages/supplier/SupplierDashboardPage";
 
 // Admin/Supplier — Product feature pages
 import ProductManagement from "../../pages/supplier/ProductManagement";
@@ -170,6 +171,7 @@ export const router = createBrowserRouter([
       
       // Supplier Management routes
       { path: "suppliers", Component: SupplierList },
+      { path: "suppliers/dashboard", Component: SupplierDashboard },
       { path: "suppliers/create", Component: CreateSupplier },
       { path: "suppliers/approved", Component: ViewApprovedSupplier },
       { path: "suppliers/:id", Component: SupplierDetail },
