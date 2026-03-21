@@ -11,6 +11,7 @@ import {
   Loader,
   Mail,
   MapPin,
+  Phone,
   User,
 } from 'lucide-react';
 import { register, registerCustomer } from '../../features/auth/api/authApi';
@@ -21,7 +22,9 @@ type RegisterForm = {
   password: string;
   confirmPassword: string;
   address: string;
+  phone: string;
   role: string;
+  franchiseId: string;
 };
 
 const REGISTRATION_ROLES = [
@@ -47,6 +50,11 @@ const REGISTRATION_ROLES = [
   },
 ];
 
+const FRANCHISE_OPTIONS = [
+  { id: '3fa85f64-5717-4562-b3fc-2c963f66afa6', label: 'Capital Coffee Saigon' },
+  { id: 'd061c003-4593-4a3b-b9f5-eec2b6323cf9', label: 'Capital Coffee Hanoi' },
+];
+
 export function Register() {
   const navigate = useNavigate();
   const [form, setForm] = useState<RegisterForm>({
@@ -55,7 +63,9 @@ export function Register() {
     password: '',
     confirmPassword: '',
     address: '',
+    phone: '',
     role: REGISTRATION_ROLES[0].value,
+    franchiseId: FRANCHISE_OPTIONS[0].id,
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -76,7 +86,7 @@ export function Register() {
     event.preventDefault();
     setError('');
 
-    if (!form.name || !form.email || !form.password || !form.confirmPassword) {
+    if (!form.name || !form.email || !form.password || !form.confirmPassword || !form.phone) {
       setError('Vui lòng điền đủ thông tin bắt buộc.');
       return;
     }
@@ -94,7 +104,9 @@ export function Register() {
         email: form.email.trim(),
         password: form.password,
         address: form.address.trim(),
+        phone: form.phone.trim(),
         role: form.role,
+        franchiseId: form.franchiseId,
       });
 
       setSuccess(true);
@@ -122,21 +134,20 @@ export function Register() {
 
             <div className="space-y-6 mt-12">
               <div className="text-white/80 leading-relaxed">
-                <h3 className="text-xl font-semibold mb-4">Gia nhập hệ sinh thái</h3>
+                <h3 className="text-xl font-semibold mb-4">Join the ecosystem</h3>
                 <p>
-                  Đăng ký tài khoản để quản lý bán hàng, theo dõi tồn kho, hay tận hưởng ưu đãi thành viên
-                  của Capital Coffee.
+                  Sign up to manage sales, track inventory, or unlock exclusive member benefits from Capital Coffee.
                 </p>
               </div>
               <div className="bg-amber-800/50 rounded-lg p-4 border border-amber-700">
                 <p className="text-sm text-amber-100">
-                  Mỗi tài khoản đều được đăng ký kèm vai trò cụ thể (Customer, Staff, Manager, Admin) để đảm bảo
-                  quyền truy cập đúng mục tiêu công việc.
+                  Every account is tied to a specific role (Customer, Staff, Manager, Admin) to keep access aligned with
+                  business purpose.
                 </p>
               </div>
               <div className="bg-amber-800/50 rounded-lg p-4 border border-amber-700">
                 <p className="text-sm text-amber-100">
-                  Dữ liệu được bảo mật theo tiêu chuẩn doanh nghiệp; nếu có thắc mắc hãy liên hệ team vận hành.
+                  Data is secured to enterprise standards; reach out to the operations team if you need help.
                 </p>
               </div>
             </div>
@@ -275,27 +286,63 @@ export function Register() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2" htmlFor="address">
-                    Địa chỉ
-                  </label>
-                  <div className="relative">
-                    <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                    <input
-                      id="address"
-                      type="text"
-                      value={form.address}
-                      onChange={handleChange('address')}
-                      placeholder="Ví dụ: 74 Pasteur, Q.1, TP. HCM"
-                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-                    />
-                  </div>
+                <label className="block text-sm font-medium text-gray-700 mb-2" htmlFor="address">
+                  Địa chỉ
+                </label>
+                <div className="relative">
+                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <input
+                    id="address"
+                    type="text"
+                    value={form.address}
+                    onChange={handleChange('address')}
+                    placeholder="Ví dụ: 74 Pasteur, Q.1, TP. HCM"
+                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                  />
                 </div>
+              </div>
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2" htmlFor="phone">
+                  Số điện thoại
+                </label>
+                <div className="relative">
+                  <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <input
+                    id="phone"
+                    type="tel"
+                    value={form.phone}
+                    onChange={handleChange('phone')}
+                    placeholder="Ví dụ: 0986123456"
+                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2" htmlFor="franchiseId">
+                  Cửa hàng liên kết
+                </label>
+                <select
+                  id="franchiseId"
+                  value={form.franchiseId}
+                  onChange={(event) => setForm((prev) => ({ ...prev, franchiseId: event.target.value }))}
+                  className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
                 >
+                  {FRANCHISE_OPTIONS.map((franchise) => (
+                    <option key={franchise.id} value={franchise.id}>
+                      {franchise.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
                   {loading ? (
                     <>
                       <Loader className="w-4 h-4 animate-spin" />
