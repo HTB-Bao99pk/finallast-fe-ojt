@@ -68,6 +68,19 @@ api.interceptors.request.use(
       config.skipAuth ||
       config.headers?.['X-Skip-Auth'] === 'true';
 
+    // 👉 DEBUG: Log for PATCH requests to change role endpoint
+    if (config.method?.toUpperCase() === 'PATCH' && fullUrl?.includes('role')) {
+      console.log("[axios] ========== PATCH ROLE REQUEST DEBUG ==========");
+      console.log("[axios] URL:", fullUrl);
+      console.log("[axios] Method:", config.method?.toUpperCase());
+      console.log("[axios] isPublicAuthEndpoint:", isPublicAuthEndpoint);
+      console.log("[axios] skipAuth:", skipAuth);
+      console.log("[axios] Token available:", !!token);
+      console.log("[axios] Token prefix:", token ? token.substring(0, 20) + '...' : 'N/A');
+      console.log("[axios] Request body:", config.data);
+      console.log("[axios] Headers before attachment:", config.headers);
+    }
+
     // 👉 attach token nếu cần
     if (token && !isPublicAuthEndpoint && !skipAuth) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -76,6 +89,13 @@ api.interceptors.request.use(
         tokenPrefix: token.substring(0, 15) + '...',
         authHeader: config.headers.Authorization.substring(0, 20) + '...'
       });
+      
+      // 👉 DEBUG: Log for PATCH role
+      if (config.method?.toUpperCase() === 'PATCH' && fullUrl?.includes('role')) {
+        console.log("[axios] Token ATTACHED to Authorization header");
+        console.log("[axios] Authorization header:", config.headers.Authorization?.substring(0, 30) + '...');
+        console.log("[axios] ================================================");
+      }
     } else if (!token) {
       console.warn('[axios] No token found for request to', config.url);
     }
@@ -100,6 +120,23 @@ api.interceptors.response.use(
       message: error.response?.data?.message || error.message,
       hasToken: !!localStorage.getItem('auth_token')
     });
+
+    // 👉 DEBUG: Enhanced logging for PATCH role endpoint
+    if (error.config?.method?.toUpperCase() === 'PATCH' && url?.includes('role')) {
+      console.error("[axios] ========== 403 ROLE REQUEST DEBUG ==========");
+      console.error("[axios] Full URL:", url);
+      console.error("[axios] HTTP Status:", status);
+      console.error("[axios] Response Headers:", error.response?.headers);
+      console.error("[axios] Response Body:", error.response?.data);
+      console.error("[axios] Response Status Text:", error.response?.statusText);
+      console.error("[axios] Request Config:", {
+        method: error.config?.method,
+        url: error.config?.url,
+        data: error.config?.data,
+        headers: error.config?.headers,
+      });
+      console.error("[axios] =========================================");
+    }
 
     if (status === 401) {
       console.warn('[axios] 401 Unauthorized - clearing storage and redirecting to login');

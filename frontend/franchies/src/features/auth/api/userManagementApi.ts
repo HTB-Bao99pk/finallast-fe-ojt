@@ -66,18 +66,53 @@ export const changeUserRole = async (
   userId: string,
   roleName: string
 ): Promise<ApiResponse<ChangeRoleResponse>> => {
+  const endpoint = CHANGE_ROLE_URL(userId);
+  const payload = { roleName };
+  const token = localStorage.getItem('auth_token') || localStorage.getItem('token');
+  
   try {
-    console.log(`[userManagementApi] Changing role for user ${userId} to ${roleName}`);
+    console.log("[userManagementApi] ========== CHANGE ROLE REQUEST ==========");
+    console.log(`[userManagementApi] Endpoint: PATCH ${endpoint}`);
+    console.log(`[userManagementApi] User ID: ${userId}`);
+    console.log(`[userManagementApi] New Role: ${roleName}`);
+    console.log(`[userManagementApi] Request Body:`, payload);
+    console.log(`[userManagementApi] Token exists: ${!!token}`);
+    console.log(`[userManagementApi] Token prefix: ${token ? token.substring(0, 20) + '...' : 'N/A'}`);
+    console.log("[userManagementApi] =========================================");
 
     // Call real API
     const response = await api.patch<ApiResponse<ChangeRoleResponse>>(
-      CHANGE_ROLE_URL(userId),
-      { roleName }
+      endpoint,
+      payload
     );
-    console.log("[userManagementApi] Change role response:", response.data);
+    
+    console.log("[userManagementApi] ========== CHANGE ROLE RESPONSE ==========");
+    console.log("[userManagementApi] Status Code:", response.status);
+    console.log("[userManagementApi] Response Data:", {
+      statusCode: response.data?.statusCode,
+      success: response.data?.success,
+      message: response.data?.message
+    });
+    console.log("[userManagementApi] =========================================");
+    
     return response.data;
-  } catch (error) {
-    console.error("[userManagementApi] Error changing user role:", error);
+  } catch (error: any) {
+    const errorResponse = error?.response?.data || {};
+    console.error("[userManagementApi] ========== CHANGE ROLE ERROR ==========");
+    console.error("[userManagementApi] HTTP Status:", error?.response?.status);
+    console.error("[userManagementApi] Backend Message:", errorResponse?.message || "No message");
+    console.error("[userManagementApi] Backend Error:", errorResponse?.error || "No error field");
+    console.error("[userManagementApi] Complete Response:", JSON.stringify(errorResponse, null, 2));
+    console.error("[userManagementApi] Request Details:", {
+      endpoint: endpoint,
+      httpMethod: "PATCH",
+      userId: userId,
+      requestBody: payload,
+      url: error?.config?.url,
+      axiosMethod: error?.config?.method,
+    });
+    console.error("[userManagementApi] Full AxiosError:", error);
+    console.error("[userManagementApi] =========================================");
     throw error;
   }
 };

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { X, AlertCircle, CheckCircle, Loader } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { changeUserRole } from "../../../features/auth/api/userManagementApi";
+import { useAuth } from "../../../context/AuthContext";
 
 interface ChangeRoleModalProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ export function ChangeRoleModal({
   currentRole = "CUSTOMER",
   onSuccess,
 }: ChangeRoleModalProps) {
+  const { user: currentUser } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -39,7 +41,19 @@ export function ChangeRoleModal({
       setLoading(true);
       setError(null);
 
-      console.log(`[ChangeRoleModal] Changing role for user ${customerId} to ${selectedRole}`);
+      console.log("[ChangeRoleModal] ========== CHANGE ROLE REQUEST ==========");
+      console.log("[ChangeRoleModal] CURRENT USER OBJECT:", JSON.stringify(currentUser, null, 2));
+      console.log(`[ChangeRoleModal] Current User ID: ${currentUser?.id}`);
+      console.log(`[ChangeRoleModal] Current User Username: ${currentUser?.username}`);
+      console.log(`[ChangeRoleModal] Current User Role: ${currentUser?.role}`);
+      console.log(`[ChangeRoleModal] Current User Email: ${currentUser?.email}`);
+      console.log("[ChangeRoleModal] ---");
+      console.log(`[ChangeRoleModal] Target Customer ID: ${customerId}`);
+      console.log(`[ChangeRoleModal] Target Customer Name: ${customerName}`);
+      console.log(`[ChangeRoleModal] Current Customer Role: ${currentRole}`);
+      console.log(`[ChangeRoleModal] New Role: ${selectedRole}`);
+      console.log("[ChangeRoleModal] ==========================================");
+      
       const response = await changeUserRole(customerId, selectedRole);
 
       console.log("[ChangeRoleModal] Response:", response);
