@@ -86,6 +86,7 @@ import TrackDeliveryPage from "./pages/customer/TrackDeliveryPage";
 import NearbyStoresPage from "./pages/customer/NearbyStoresPage";
 import RewardsPage from "./pages/customer/RewardsPage";
 import MembershipPage from "./pages/customer/MembershipPage";
+import CustomerPortalPage from "./pages/customer/CustomerPortalPage";
 // Guest pages
 import GuestPage from "./pages/guest/GuestPage";
 import AboutPage from "./pages/guest/AboutPage";
@@ -155,6 +156,7 @@ export const router = createBrowserRouter([
         ErrorBoundary,
         children: [
             { index: true, Component: CustomerHomePage },
+            { path: "portal", Component: CustomerPortalPage },
             { path: "orders", Component: MyOrdersPage },
             { path: "tracking", Component: TrackDeliveryPage },
             { path: "stores", Component: NearbyStoresPage },

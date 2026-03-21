@@ -410,7 +410,11 @@ export default function CustomerPortalPage() {
 
   useEffect(() => {
     const loadCustomer = async (): Promise<void> => {
-      if (!user || (user as any).role !== 'customer') {
+      // Check for both uppercase and lowercase to handle different role formats
+      const userRole = (user as any)?.role || '';
+      const isCustomer = userRole.toUpperCase() === 'CUSTOMER';
+      
+      if (!user || !isCustomer) {
         setLoading(false);
         return;
       }
