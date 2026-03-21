@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Coffee, Lock, Mail, Eye, EyeOff } from 'lucide-react';
 export function Login() {
@@ -17,13 +17,13 @@ export function Login() {
       { id: 'CUSTOMER', label: 'Customer', description: 'Loyalty and orders' },
     ];
 
-    const normalizeRole = (role) => String(role || '').toUpperCase().replace(/^ROLE_/, '');
+    const normalizeRole = (role) => String(role || '').trim().toUpperCase().replace(/^ROLE_/, '');
     const redirectMap = {
       ADMIN: '/admin',
       MANAGER: '/manager',
       CUSTOMER: '/customer',
       STAFF: '/staff',
-      SUPPLIER: '/supplier',
+      SUPPLIER: '/supplier/products',
     };
 
     const handleLogin = async (e) => {
@@ -145,9 +145,9 @@ export function Login() {
                 <input type="checkbox" className="w-4 h-4 text-amber-600 border-gray-300 rounded focus:ring-amber-500"/>
                 <span className="text-sm text-gray-600">Remember me</span>
               </label>
-              <button type="button" className="text-sm text-amber-600 hover:text-amber-700 font-medium">
+              <Link to="/forgot-password" className="text-sm text-amber-600 hover:text-amber-700 font-medium">
                 Forgot password?
-              </button>
+              </Link>
             </div>
 
             {/* Submit Button */}
@@ -155,31 +155,14 @@ export function Login() {
               {loading ? 'Signing in...' : 'Sign In'}
             </button>
 
-            {/* Demo Credentials */}
-            <div className="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
-               <p className="text-xs text-gray-600 mb-3 font-medium">Demo Credentials (by Role):</p>
-              <div className="space-y-2 text-xs text-gray-600">
-                <div>
-                  <p className="font-medium">Admin:</p>
-                  <p>Email: admin@capitalcoffee.com</p>
-                  <p>Password: admin123</p>
-                </div>
-                <div>
-                  <p className="font-medium">Manager:</p>
-                  <p>Email: manager@capitalcoffee.com</p>
-                  <p>Password: manager123</p>
-                </div>
-                <div>
-                  <p className="font-medium text-amber-700">Customer:</p>
-                  <p>Email: customer@capitalcoffee.com</p>
-                  <p>Password: customer123</p>
-                </div>
-                <div>
-                  <p className="font-medium">Staff:</p>
-                  <p>Email: staff@capitalcoffee.com</p>
-                  <p>Password: staff123</p>
-                </div>
-              </div>
+            {/* Sign Up Link */}
+            <div className="text-center mt-6 pt-6 border-t border-gray-200">
+              <p className="text-gray-600">
+                Don't have an account?{' '}
+                <Link to="/register" className="text-amber-600 hover:text-amber-700 font-semibold">
+                  Sign up
+                </Link>
+              </p>
             </div>
           </form>
         </div>

@@ -7,7 +7,7 @@ const AuthContext = createContext(null);
 
 // ================= HELPER =================
 const normalizeRole = (role) => {
-    const value = String(role || '').toUpperCase().replace(/^ROLE_/, '');
+    const value = String(role || '').trim().toUpperCase().replace(/^ROLE_/, '');
     return value || 'CUSTOMER';
 };
 
@@ -62,16 +62,22 @@ const extractRoleFromToken = (token) => {
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
 
+    console.log('[AuthContext] Provider mounted, initializing...');
+
     // Load từ localStorage
     useEffect(() => {
         try {
+            console.log('[AuthContext] Loading user from localStorage...');
             const raw = localStorage.getItem('auth_user');
             if (raw) {
                 const parsed = JSON.parse(raw);
                 setUser({ ...parsed, role: normalizeRole(parsed?.role) });
+                console.log('[AuthContext] User loaded from localStorage:', parsed?.username);
+            } else {
+                console.log('[AuthContext] No user in localStorage');
             }
-        } catch {
-            // ignore
+        } catch (err) {
+            console.error('[AuthContext] Error loading from localStorage:', err);
         }
     }, []);
 
@@ -79,9 +85,12 @@ export function AuthProvider({ children }) {
     useEffect(() => {
         const fetchCurrentUser = async () => {
             try {
+                console.log('[AuthContext] Fetching current user...');
                 const response = await getCurrentUser();
-                if (response.success && response.data) {
-                    console.log('[AuthContext] Current user fetched:', response.data);
+                console.log('[AuthContext] getCurrentUser response:', response);
+                
+                if (response?.success && response?.data) {
+                    console.log('[AuthContext] Current user fetched successfully:', response.data);
                     const currentUserData = response.data;
                     const userObj = {
                         id: currentUserData.id,
@@ -95,10 +104,17 @@ export function AuthProvider({ children }) {
                     };
                     setUser(userObj);
                     localStorage.setItem('auth_user', JSON.stringify(userObj));
+                } else {
+                    console.warn('[AuthContext] getCurrentUser returned non-success:', response);
                 }
             } catch (error) {
-                console.error('[AuthContext] Error fetching current user:', error);
-                // Silently fail - user might not be authenticated
+                console.error('[AuthContext] Error fetching current user:', {
+                  message: error?.message,
+                  status: error?.response?.status,
+                  statusCode: error?.response?.data?.statusCode,
+                  url: error?.config?.url
+                });
+                // Silently fail - user might not be authenticated yet
             }
         };
 
@@ -131,14 +147,24 @@ export function AuthProvider({ children }) {
             return userObj;
         }
 
-        const resp = await authApi.login({ email: emailOrUser, password: passwordOrToken });
+    const resp = await authApi.login({ email: emailOrUser, password: passwordOrToken });
 
-        const authPayload = resp?.data ?? resp?.result ?? resp;
-        const userData = authPayload?.user ?? authPayload;
+    // authApi.login() returns the data layer: { accessToken, user, ... }
+    // No extra nesting needed here
+    console.debug('[AuthContext.login] Login response:', resp);
+    
+    const authPayload = resp;  // Already unwrapped by authApi
+    const userData = authPayload?.user ?? authPayload;
 
-        const accessToken = authPayload?.accessToken || authPayload?.token || null;
-        const refreshToken = authPayload?.refreshToken || null;
-        const expiresIn = authPayload?.expiresIn ?? null;
+    const accessToken = authPayload?.accessToken || authPayload?.token || null;
+    const refreshToken = authPayload?.refreshToken || null;
+    const expiresIn = authPayload?.expiresIn ?? null;
+
+    console.log('[AuthContext.login] Token extracted:', {
+      accessToken: accessToken ? `${accessToken.substring(0, 20)}...` : 'null',
+      refreshToken: refreshToken ? '✓' : '✗',
+      expiresIn: expiresIn ? `${expiresIn}ms` : 'null'
+    });
 
         const roleFromPayload = extractRole(userData);
         const roleFromToken = extractRoleFromToken(accessToken);
@@ -190,6 +216,8 @@ export function AuthProvider({ children }) {
         login,
         logout
     }), [user]);
+
+    console.log('[AuthContext] Provider rendering with user:', user?.username || 'no user');
 
     return (
         <AuthContext.Provider value={authValue}>

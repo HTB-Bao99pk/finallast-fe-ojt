@@ -1,4 +1,3 @@
-import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 
@@ -10,16 +9,20 @@ import { Toaster } from "sonner";
 import "./assets/css/warehouseCss.css";
 import "./styles/index.css";
 
+console.log('[main.tsx] App initializing...');
+
 const rootElement = document.getElementById("root");
 
+console.log('[main.tsx] Root element found:', !!rootElement);
+
 if (rootElement) {
+  console.log('[main.tsx] Rendering React app...');
   createRoot(rootElement).render(
-    <React.StrictMode>
       <AuthProvider>
         <App />
         {/* Toaster giúp hiển thị thông báo popup đẹp mắt */}
         <Toaster richColors position="top-right" />
       </AuthProvider>
-    </React.StrictMode>
   );
+  console.log('[main.tsx] React rendered successfully');
 }

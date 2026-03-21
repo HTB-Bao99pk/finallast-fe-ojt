@@ -193,10 +193,7 @@ function AddressesView({ customer }: { customer: Customer | null }) {
     const loadAddresses = async (): Promise<void> => {
       try {
         const res = await getCustomerAddresses(customer?.id || "current");
-        setAddresses((res.data as any).addresses?.length > 0 ? (res.data as any).addresses : [
-          { id: 1, label: "Home", street: "123 Main St", city: "HCMC", isDefault: true },
-          { id: 2, label: "Office", street: "456 Work Ave", city: "HCMC", isDefault: false },
-        ]);
+        setAddresses((res.data as any).addresses?.length > 0 ? (res.data as any).addresses : []);
 
       } catch (error) {
         console.error("Error loading addresses:", error);
@@ -213,6 +210,8 @@ function AddressesView({ customer }: { customer: Customer | null }) {
 
       {loading ? (
         <p className="text-gray-500">Loading...</p>
+      ) : addresses.length === 0 ? (
+        <p className="text-gray-500 text-center py-8">No addresses found</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {addresses.map((addr) => (

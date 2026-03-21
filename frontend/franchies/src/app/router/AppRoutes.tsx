@@ -12,7 +12,9 @@ import { Profile } from "../../components/Profile";
 import { Settings } from "../../components/Settings";
 // Auth
 import { Login } from "../../pages/auth/Login";
+import { Register } from "../../pages/auth/Register";
 import { ForgotPassword } from "../../pages/auth/ForgotPassword";
+import { ResetPassword } from "../../pages/auth/ResetPassword";
 // Guest pages
 import GuestPage from "../../pages/guest/GuestPage";
 import AboutPage from "../../pages/guest/AboutPage";
@@ -53,6 +55,7 @@ import SupplierAuditLogs from "../../pages/supplier/SupplierAuditLogs";
 import ViewApprovedSupplier from "../../pages/supplier/ViewApprovedSupplier";
 import CompareSuppliers from "../../pages/supplier/CompareSuppliers";
 import SupplierList from "../../pages/supplier/SupplierList";
+import SupplierDashboard from "../../pages/supplier/SupplierDashboardPage";
 
 // Admin/Supplier — Product feature pages
 import ProductManagement from "../../pages/supplier/ProductManagement";
@@ -114,6 +117,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, Component: GuestPage },
       { path: "about", Component: AboutPage },
+      { path: "register", Component: Register },
       { path: "*", Component: NotFound },
     ],
   },
@@ -126,6 +130,11 @@ export const router = createBrowserRouter([
   {
     path: "/forgot-password",
     Component: ForgotPassword,
+    ErrorBoundary,
+  },
+  {
+    path: "/reset-password",
+    Component: ResetPassword,
     ErrorBoundary,
   },
   // ── Admin portal ───────────────────────────────────────────────────────────
@@ -171,6 +180,7 @@ export const router = createBrowserRouter([
 
       // Supplier Management routes
       { path: "suppliers", Component: SupplierList },
+      { path: "suppliers/dashboard", Component: SupplierDashboard },
       { path: "suppliers/create", Component: CreateSupplier },
       { path: "suppliers/approved", Component: ViewApprovedSupplier },
       { path: "suppliers/:id", Component: SupplierDetail },
@@ -264,6 +274,8 @@ export const router = createBrowserRouter([
     ErrorBoundary,
     children: [
       { index: true, Component: ProductManagement },
+      { path: "products", Component: ProductManagement },
+      { path: "products/create", Component: CreateSupplierProduct },
       { path: ":supplierId/products", Component: ProductManagement },
       { path: ":supplierId/products/create", Component: CreateSupplierProduct },
       { path: "compare/:productId", Component: CompareSuppliers },
