@@ -3,7 +3,9 @@ import {
   ArrowLeft,
   BadgeDollarSign,
   Boxes,
+  FileText,
   Save,
+  Scale,
   TimerReset,
 } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -13,55 +15,46 @@ import "./ProductManagement.css";
 import "./CreateSupplierProduct.css";
 
 interface CreateProductFormState {
+  name: string;
+  unit: string;
+  description: string;
+  pricePerUnit: string;
   productId: string;
-  price: string;
-  deliveryDateTimes: string;
+  minOrderQuantity: string;
+  leadTimeDays: string;
 }
 
 const DEFAULT_FORM: CreateProductFormState = {
+  name: "",
+  unit: "",
+  description: "",
+  pricePerUnit: "",
   productId: "",
-  price: "",
-  deliveryDateTimes: "1",
+  minOrderQuantity: "1",
+  leadTimeDays: "1",
 };
 
 export default function CreateSupplierProduct() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { supplierId } = useParams<{ supplierId: string }>();
+  const { supplierId: supplierIdParam } = useParams<{ supplierId: string }>();
   const { currentUser } = useAuth();
+  const supplierId = supplierIdParam || currentUser?.id;
 
   const [form, setForm] = useState<CreateProductFormState>(DEFAULT_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
-  const actionUser = currentUser?.username ?? "admin_user";
-  const userName = currentUser?.username || "Supplier Portal";
-  const userRole = currentUser?.role || "Supplier";
   const isAdminPath = location.pathname.startsWith("/admin/");
 
-  const avatarText = useMemo(() => {
-    const text = String(userName || "SP")
-      .split(" ")
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((item) => item.charAt(0).toUpperCase())
-      .join("");
-
-    return text || "SP";
-  }, [userName]);
-
   const backPath = useMemo(() => {
-    if (!supplierId) {
-      return "/";
-    }
-
     return isAdminPath
       ? `/admin/suppliers/${supplierId}/products`
-      : `/supplier/${supplierId}/products`;
+      : "/supplier/products";
   }, [isAdminPath, supplierId]);
 
-  const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleInputChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = event.target;
     setForm((prev) => ({ ...prev, [name]: value }));
   };
@@ -70,25 +63,46 @@ export default function CreateSupplierProduct() {
     event.preventDefault();
 
     if (!supplierId) {
-      setErrorMessage("Missing supplierId in URL.");
+      setErrorMessage("Missing supplierId. Please log in again as supplier.");
       return;
     }
 
-    const price = Number(form.price);
-    const deliveryDateTimes = Number(form.deliveryDateTimes);
+    const pricePerUnit = Number(form.pricePerUnit);
+    const minOrderQuantity = Number(form.minOrderQuantity);
+    const leadTimeDays = Number(form.leadTimeDays);
+
+    if (!form.name.trim()) {
+      setErrorMessage("Name is required.");
+      return;
+    }
+
+    if (!form.unit.trim()) {
+      setErrorMessage("Unit is required.");
+      return;
+    }
+
+    if (!form.description.trim()) {
+      setErrorMessage("Description is required.");
+      return;
+    }
 
     if (!form.productId.trim()) {
       setErrorMessage("Product ID is required.");
       return;
     }
 
-    if (!Number.isFinite(price) || price < 0) {
-      setErrorMessage("Price must be a valid number and >= 0.");
+    if (!Number.isFinite(pricePerUnit) || pricePerUnit < 0.01) {
+      setErrorMessage("Price Per Unit must be a valid number and >= 0.01.");
       return;
     }
 
-    if (!Number.isFinite(deliveryDateTimes) || deliveryDateTimes < 1) {
-      setErrorMessage("Delivery Date Times must be >= 1.");
+    if (!Number.isInteger(minOrderQuantity) || minOrderQuantity < 1) {
+      setErrorMessage("Min Order Quantity must be an integer and >= 1.");
+      return;
+    }
+
+    if (!Number.isInteger(leadTimeDays) || leadTimeDays < 1 || leadTimeDays > 365) {
+      setErrorMessage("Lead Time Days must be an integer from 1 to 365.");
       return;
     }
 
@@ -100,11 +114,14 @@ export default function CreateSupplierProduct() {
       await createSupplierProduct(
         supplierId,
         {
+          name: form.name.trim(),
+          unit: form.unit.trim(),
+          description: form.description.trim(),
+          pricePerUnit,
           productId: form.productId.trim(),
-          price,
-          deliveryDateTimes,
+          minOrderQuantity,
+          leadTimeDays,
         },
-        actionUser
       );
 
       setSuccessMessage("Product created successfully.");
@@ -144,6 +161,36 @@ export default function CreateSupplierProduct() {
 
               <form className="csp-form" onSubmit={handleSubmit}>
                 <label className="csp-field csp-field-full">
+                  <span>Name</span>
+                  <div className="csp-input-wrap">
+                    <Boxes size={16} className="csp-input-icon" />
+                    <input
+                      type="text"
+                      name="name"
+                      value={form.name}
+                      onChange={handleInputChange}
+                      placeholder="e.g. Arabica Green Bean"
+                      required
+                    />
+                  </div>
+                </label>
+
+                <label className="csp-field">
+                  <span>Unit</span>
+                  <div className="csp-input-wrap">
+                    <Scale size={16} className="csp-input-icon" />
+                    <input
+                      type="text"
+                      name="unit"
+                      value={form.unit}
+                      onChange={handleInputChange}
+                      placeholder="e.g. kg"
+                      required
+                    />
+                  </div>
+                </label>
+
+                <label className="csp-field csp-field-full">
                   <span>Product ID</span>
                   <div className="csp-input-wrap">
                     <Boxes size={16} className="csp-input-icon" />
@@ -152,22 +199,22 @@ export default function CreateSupplierProduct() {
                       name="productId"
                       value={form.productId}
                       onChange={handleInputChange}
-                      placeholder="VD: COFFEE_BEAN_001"
+                      placeholder="e.g. COFFEE_BEAN_001"
                       required
                     />
                   </div>
                 </label>
 
                 <label className="csp-field">
-                  <span>Price</span>
+                  <span>Price Per Unit</span>
                   <div className="csp-input-wrap">
                     <BadgeDollarSign size={16} className="csp-input-icon" />
                     <input
                       type="number"
-                      name="price"
-                      min={0}
+                      name="pricePerUnit"
+                      min={0.01}
                       step="0.01"
-                      value={form.price}
+                      value={form.pricePerUnit}
                       onChange={handleInputChange}
                       placeholder="0"
                       required
@@ -176,17 +223,50 @@ export default function CreateSupplierProduct() {
                 </label>
 
                 <label className="csp-field">
-                  <span>Delivery Date Times</span>
+                  <span>Min Order Quantity</span>
                   <div className="csp-input-wrap">
                     <TimerReset size={16} className="csp-input-icon" />
                     <input
                       type="number"
-                      name="deliveryDateTimes"
+                      name="minOrderQuantity"
                       min={1}
                       step="1"
-                      value={form.deliveryDateTimes}
+                      value={form.minOrderQuantity}
                       onChange={handleInputChange}
                       placeholder="1"
+                      required
+                    />
+                  </div>
+                </label>
+
+                <label className="csp-field">
+                  <span>Lead Time Days</span>
+                  <div className="csp-input-wrap">
+                    <TimerReset size={16} className="csp-input-icon" />
+                    <input
+                      type="number"
+                      name="leadTimeDays"
+                      min={1}
+                      max={365}
+                      step="1"
+                      value={form.leadTimeDays}
+                      onChange={handleInputChange}
+                      placeholder="1"
+                      required
+                    />
+                  </div>
+                </label>
+
+                <label className="csp-field csp-field-full">
+                  <span>Description</span>
+                  <div className="csp-input-wrap csp-input-wrap-textarea">
+                    <FileText size={16} className="csp-input-icon" />
+                    <textarea
+                      name="description"
+                      value={form.description}
+                      onChange={handleInputChange}
+                      placeholder="Enter a short product description"
+                      rows={3}
                       required
                     />
                   </div>

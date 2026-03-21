@@ -94,3 +94,6 @@ export const CHANGE_ROLE_URL = (userId: string) => `/api/auth-service/users/${us
 export const DEACTIVATE_USER_URL = (userId: string) => `/api/auth-service/users/${userId}/deactivate`;
 export const DELETE_USER_URL = (userId: string) => `/api/auth-service/users/${userId}`;
 export const GET_CURRENT_USER_URL = "/api/auth-service/users/me";
+// Supplier APIs
+export const SUPPLIER_URL = "/suppliers";
+export const SUPPLIER_PRODUCT_URL = "/suppliers/products";

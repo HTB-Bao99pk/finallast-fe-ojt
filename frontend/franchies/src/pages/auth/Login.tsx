@@ -17,13 +17,13 @@ export function Login() {
       { id: 'CUSTOMER', label: 'Customer', description: 'Loyalty and orders' },
     ];
 
-    const normalizeRole = (role) => String(role || '').toUpperCase().replace(/^ROLE_/, '');
+    const normalizeRole = (role) => String(role || '').trim().toUpperCase().replace(/^ROLE_/, '');
     const redirectMap = {
       ADMIN: '/admin',
       MANAGER: '/manager',
       CUSTOMER: '/customer',
       STAFF: '/staff',
-      SUPPLIER: '/supplier',
+      SUPPLIER: '/supplier/products',
     };
 
     const handleLogin = async (e) => {
