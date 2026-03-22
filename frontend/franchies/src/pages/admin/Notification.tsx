@@ -17,83 +17,8 @@ import {
 
 
 // ─── Mock data — xoá đi sau khi gắn API thật ──────────────────────────────
-const MOCK_SUMMARY = { total: 142, unread: 18, errors: 5, warnings: 14 };
-
-const MOCK_LOGS = [
-  {
-    id: 'NTF-001',
-    type: 'ERROR' as const,
-    title: 'Payment gateway timeout',
-    message: 'Franchise #12 failed to process payment for order ORD-3302. Gateway returned 504.',
-    source: 'Payment Service',
-    timestamp: '2026-03-15 10:14:22',
-    status: 'unread',
-  },
-  {
-    id: 'NTF-002',
-    type: 'WARNING' as const,
-    title: 'Low inventory threshold reached',
-    message: 'Coffee beans stock at Riverside Brew #08 dropped below 10 kg.',
-    source: 'Inventory Service',
-    timestamp: '2026-03-15 09:55:10',
-    status: 'unread',
-  },
-  {
-    id: 'NTF-003',
-    type: 'SUCCESS' as const,
-    title: 'Supplier contract renewed',
-    message: 'Contract with Premium Beans Co. was automatically renewed for 12 months.',
-    source: 'Contract Service',
-    timestamp: '2026-03-15 08:30:00',
-    status: 'read',
-  },
-  {
-    id: 'NTF-004',
-    type: 'INFO' as const,
-    title: 'New supplier registration',
-    message: 'GreenLeaf Supplies submitted a registration request awaiting admin approval.',
-    source: 'Supplier Service',
-    timestamp: '2026-03-14 17:22:48',
-    status: 'read',
-  },
-  {
-    id: 'NTF-005',
-    type: 'ERROR' as const,
-    title: 'ERP sync failed',
-    message: 'Daily ERP reconciliation job failed. Check ERP integration logs for details.',
-    source: 'ERP Service',
-    timestamp: '2026-03-14 12:00:05',
-    status: 'unread',
-  },
-  {
-    id: 'NTF-006',
-    type: 'WARNING' as const,
-    title: 'Compliance review due',
-    message: 'City Center #15 must complete quarterly food safety review by 2026-03-20.',
-    source: 'Compliance Service',
-    timestamp: '2026-03-14 09:00:00',
-    status: 'read',
-  },
-  {
-    id: 'NTF-007',
-    type: 'SUCCESS' as const,
-    title: 'Order fulfilled',
-    message: 'Order ORD-3290 delivered to North Region warehouse. All items confirmed.',
-    source: 'Order Service',
-    timestamp: '2026-03-13 16:45:33',
-    status: 'read',
-  },
-  {
-    id: 'NTF-008',
-    type: 'INFO' as const,
-    title: 'Scheduled maintenance window',
-    message: 'System maintenance scheduled for 2026-03-20 02:00–04:00 UTC.',
-    source: 'System',
-    timestamp: '2026-03-13 11:00:00',
-    status: 'read',
-  },
-];
-// ─────────────────────────────────────────────────────────────────────────────
+// const MOCK_SUMMARY = { total: 142, unread: 18, errors: 5, warnings: 14 };
+// const MOCK_LOGS = [...];
 
 const TYPE_CONFIG: Record<string, any> = {
   ERROR:   { icon: XCircle,       color: 'text-red-600',    bg: 'bg-red-100',    badge: 'bg-red-100 text-red-700' },
@@ -128,8 +53,8 @@ function TypeBadge({ type }: any) {
 }
 
 export function Notification() {
-  const [logs, setLogs] = useState(MOCK_LOGS);
-  const [summary, setSummary] = useState(MOCK_SUMMARY);
+  const [logs, setLogs] = useState([]);
+  const [summary, setSummary] = useState({ total: 0, unread: 0, errors: 0, warnings: 0 });
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
