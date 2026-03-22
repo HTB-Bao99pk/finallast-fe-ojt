@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Bell, Search, LogOut, Menu, X, Coffee, Settings, User, } from 'lucide-react';
+import { LoginSuccessNotification } from '../LoginSuccessNotification';
 // ── Component ─────────────────────────────────────────────────────────────────
 export function MainLayout({ navItems, portalLabel, user, searchPlaceholder = 'Search...', profilePath, settingsPath, }) {
     const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -70,6 +71,9 @@ export function MainLayout({ navItems, portalLabel, user, searchPlaceholder = 'S
         navigate('/login');
     };
     return (<div className="flex h-screen bg-gray-50">
+      {/* Login Success Notification */}
+      <LoginSuccessNotification />
+      
       {/* ── Sidebar ─────────────────────────────────────────────────────────── */}
       <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-gradient-to-b from-amber-900 to-amber-950 text-white transition-all duration-300 flex flex-col`}>
         {/* Logo */}

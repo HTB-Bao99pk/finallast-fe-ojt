@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Coffee, Lock, Mail, Eye, EyeOff } from 'lucide-react';
+import { toast } from 'react-toastify';
+
 export function Login() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -34,10 +36,26 @@ export function Login() {
         // Always trust role from backend response; selectedRole is only a UI hint.
         const role = normalizeRole(user?.role) || normalizeRole(selectedRole) || 'CUSTOMER';
         console.debug('[Login] resolved role + redirect:', { role, redirect: redirectMap[role], user });
+        
+        // Show success notification
+        toast.success(`Welcome back, ${user?.username || 'User'}! Login successful.`, {
+          position: 'top-right',
+          autoClose: 3000,
+        });
+        
+        // Set flag for dashboard notification
+        sessionStorage.setItem('login_success', 'true');
+        
         navigate(redirectMap[role] || '/');
       } catch (err) {
         console.error(err);
-        alert(err.message || 'Login failed');
+        const errorMessage = err.message || 'Login failed. Please check your credentials.';
+        
+        // Show error notification
+        toast.error(errorMessage, {
+          position: 'top-right',
+          autoClose: 3000,
+        });
       } finally {
         setLoading(false);
       }
