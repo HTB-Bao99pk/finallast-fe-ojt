@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useMemo } from 'react';
-import * as authApi from '../features/auth/api/authApi';
+import * as authApi from '../services/authService';
 import api from '../api/axios';
 
 const AuthContext = createContext(null);

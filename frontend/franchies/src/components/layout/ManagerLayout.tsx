@@ -1,11 +1,20 @@
 import { MainLayout } from './MainLayout';
 import { managerNavItems } from './managerMenu';
-const managerUser = {
-    name: 'Michael Chen',
-    role: 'Store Manager',
-    email: 'michael.chen@capitalcoffee.com',
-    avatar: 'MC',
-};
+import { useAuth } from '../../context/AuthContext';
+
 export function ManagerLayout() {
-    return (<MainLayout navItems={managerNavItems} portalLabel="Store Manager Portal" user={managerUser} searchPlaceholder="Search staff, orders, inventory..." profilePath="/manager/profile" settingsPath="/manager/settings"/>);
+    const { user } = useAuth();
+    const loginUser = user?.raw?.user || user || {};
+
+    const displayName = loginUser?.name || user?.username || 'Manager';
+    const displayEmail = loginUser?.email || 'manager@example.com';
+    const displayRole = String(loginUser?.role || user?.role || 'MANAGER');
+    const avatar = String(displayName || displayEmail || 'M').trim().charAt(0).toUpperCase();
+
+    return (<MainLayout navItems={managerNavItems} portalLabel="Store Manager Portal" user={{
+            name: displayName,
+            role: displayRole,
+            email: displayEmail,
+            avatar,
+        }} searchPlaceholder="Search staff, orders, inventory..." profilePath="/manager/profile" settingsPath="/manager/settings"/>);
 }

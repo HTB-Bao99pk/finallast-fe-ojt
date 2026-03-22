@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
-import { getFranchiseDetail, getFranchiseConfiguration, activateFranchise, deactivateFranchise } from '../../../features/franchise/api/franchiseApi';
+import { getFranchiseDetail, getFranchiseConfiguration, activateFranchise, deactivateFranchise } from '../../../services/franchiseService';
 import { ArrowLeft, Building2, Edit2, Power, Ban, FileText, Settings, CheckCircle, X, AlertTriangle, Clock, Globe, MapPin, Shield, RefreshCw, Plus, } from 'lucide-react';
-import { FranchiseStatusBadge } from '../../../features/franchise/components/FranchiseBadges';
+import { FranchiseStatusBadge } from '../../../components/franchise/FranchiseBadges';
 // ── Mock Data ─────────────────────────────────────────────────────────────────
 const MOCK_FRANCHISE = {
     'fr-001': { franchiseId: 'fr-001', franchiseCode: 'CC-HN-001', franchiseName: 'Capital Coffee Hoàn Kiếm', address: '25 Đinh Tiên Hoàng, Hoàn Kiếm, Hà Nội', region: 'North', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', featureFlags: { loyaltyEnabled: true, onlineOrder: true, deliveryEnabled: false }, createdAt: '2025-01-10', updatedAt: '2026-02-28' },
@@ -487,4 +487,5 @@ export function FranchiseDetail() {
       {showAssignOwner && <AssignOwnerModal action={showAssignOwner} onClose={() => setShowAssignOwner(null)}/>}
     </div>);
 }
+
 

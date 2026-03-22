@@ -152,8 +152,10 @@ function buildCandidates(path: string): string[] {
 function toUrl(path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
 
-  const apiBase =
-    import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : API_GATE_WAY);
+  // Always use Vite dev proxy in local development to avoid browser CORS issues.
+  const apiBase = import.meta.env.DEV
+    ? '/api'
+    : import.meta.env.VITE_API_URL || API_GATE_WAY;
 
   if (!apiBase) return path;
 

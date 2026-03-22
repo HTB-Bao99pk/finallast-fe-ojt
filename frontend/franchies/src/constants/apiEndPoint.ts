@@ -73,3 +73,11 @@ export const FRANCHISE_STAFF_ASSIGN_URL = "/api/franchise-service/franchise-staf
 export const FRANCHISE_STAFF_BY_STAFF_URL = (staffId: string) => `/api/franchise-service/franchise-staff/staff/${staffId}/franchise`;
 export const FRANCHISE_STAFF_BY_FRANCHISE_URL = (franchiseId: string) => `/api/franchise-service/franchise-staff/franchise/${franchiseId}`;
 export const FRANCHISE_STAFF_REMOVE_URL = "/api/franchise-service/franchise-staff/remove";
+
+// Auth Service - User Management APIs
+export const CREATE_ACCOUNT_URL = "/api/auth-service/users/create-account";
+export const CHANGE_ROLE_URL = (userId: string) => `/api/auth-service/users/${userId}/role`;
+export const DEACTIVATE_USER_URL = (userId: string) =>
+  `/api/auth-service/users/${userId}/deactivate`;
+export const DELETE_USER_URL = (userId: string) => `/api/auth-service/users/${userId}`;
+export const GET_CURRENT_USER_URL = "/api/auth-service/users/me";

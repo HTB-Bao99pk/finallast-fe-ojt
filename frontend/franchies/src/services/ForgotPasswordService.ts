@@ -7,7 +7,7 @@
  * Handles error messaging, response parsing, logging
  */
 
-import * as authApi from '../features/auth/api/authApi';
+import * as authApi from './authService';
 
 // ================= TYPES =================
 
@@ -215,3 +215,4 @@ class ForgotPasswordService {
 }
 
 export default new ForgotPasswordService();
+

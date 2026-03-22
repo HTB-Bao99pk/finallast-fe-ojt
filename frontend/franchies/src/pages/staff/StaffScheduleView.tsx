@@ -1,14 +1,10 @@
 ﻿import { useState, useEffect } from "react";
 import { CalendarDays, Clock, MapPin, Loader2, Calendar, RefreshCw } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { getSchedulesByStaff as getSchedulesByStaffService } from "../../services/staffService";
 
 async function getSchedulesByStaff(staffId) {
-    const res = await fetch(`/api/staff/${staffId}/schedules`, {
-        headers: { 'Content-Type': 'application/json' },
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
-    return data.result ?? data;
+    return getSchedulesByStaffService(staffId);
 }
 
 export default function StaffScheduleView() {

@@ -149,9 +149,7 @@ export function ManagerDashboard() {
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-gray-900">Store Alerts</h3>
-            <Link to="/manager/operations" className="text-sm text-amber-600 hover:text-amber-700 font-medium">
-              View All
-            </Link>
+            <span className="text-sm text-gray-400 font-medium">View All</span>
           </div>
           <div className="space-y-3">
             {alerts.map((alert) => {
@@ -183,9 +181,7 @@ export function ManagerDashboard() {
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-gray-900">Recent Orders</h3>
-            <Link to="/manager/operations" className="text-sm text-amber-600 hover:text-amber-700 font-medium">
-              View All
-            </Link>
+            <span className="text-sm text-gray-400 font-medium">View All</span>
           </div>
           <div className="space-y-3">
             {recentOrders.map((order) => (<div key={order.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">

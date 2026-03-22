@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { http } from "../../../utils/axiosClient";
+import { getShiftsByDate as getShiftsByDateService } from "../../../services/shiftService";
 
 async function fetchShiftsByDate(date) {
-    return http(`/shifts?date=${date}`);
+    return getShiftsByDateService(date);
 }
-
 const getTodayDateLocal = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -176,4 +175,7 @@ export default function Attendance() {
         </div>
     );
 }
+
+
+
 

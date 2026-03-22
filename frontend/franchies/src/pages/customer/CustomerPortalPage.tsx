@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, ChangeEvent } from "react";
+import { useState, useEffect, ChangeEvent } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { Home, User, Activity, MapPin, History, Settings, Edit2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -12,7 +12,7 @@ import {
   getCustomerAddresses,
   getCustomerAuditLogs,
   updateCustomerPreferences,
-} from "../../features/customer/api/customerApi";
+} from "../../services/customerService";
 
 interface Customer {
   id: string;
@@ -67,7 +67,7 @@ const menuItems = [
   { id: "settings", label: "Settings", icon: Settings, apiRef: "CUS-20" },
 ];
 
-// ── Dashboard View ────────────────────────────────────────────────────────────
+// -- Dashboard View ------------------------------------------------------------
 function DashboardView({ customer }: { customer: Customer | null }) {
   if (!customer) return null;
 
@@ -87,7 +87,7 @@ function DashboardView({ customer }: { customer: Customer | null }) {
         <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
           <p className="text-xs text-purple-600 uppercase font-semibold">Total Spent</p>
           <p className="text-3xl font-bold text-purple-900 mt-2">
-            {customer.totalSpent ? (customer.totalSpent / 1000000).toFixed(1) : 0}M đ
+            {customer.totalSpent ? (customer.totalSpent / 1000000).toFixed(1) : 0}M d
           </p>
         </div>
         <div className="bg-gradient-to-br from-amber-50 to-amber-100 rounded-lg p-4 border border-amber-200">
@@ -113,7 +113,7 @@ function DashboardView({ customer }: { customer: Customer | null }) {
           </div>
           <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
             <span className="text-sm text-gray-600">Email Verified</span>
-            <Badge className="bg-blue-100 text-blue-800">✓ Yes</Badge>
+            <Badge className="bg-blue-100 text-blue-800">? Yes</Badge>
           </div>
         </div>
       </div>
@@ -121,7 +121,7 @@ function DashboardView({ customer }: { customer: Customer | null }) {
   );
 }
 
-// ── Profile View (CUS-01, CUS-04) ─────────────────────────────────────────
+// -- Profile View (CUS-01, CUS-04) -----------------------------------------
 function ProfileView({ customer, onUpdate }: { customer: Customer | null; onUpdate: (data: Customer) => void }) {
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState<Customer>(customer || {} as Customer);
@@ -186,7 +186,7 @@ function ProfileView({ customer, onUpdate }: { customer: Customer | null; onUpda
   );
 }
 
-// ── Activity View (CUS-14) ────────────────────────────────────────────────
+// -- Activity View (CUS-14) ------------------------------------------------
 function ActivityView({ customer }: { customer: Customer | null }) {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -234,7 +234,7 @@ function ActivityView({ customer }: { customer: Customer | null }) {
   );
 }
 
-// ── Addresses View (CUS-19) ───────────────────────────────────────────────
+// -- Addresses View (CUS-19) -----------------------------------------------
 function AddressesView({ customer }: { customer: Customer | null }) {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [loading, setLoading] = useState(true);
@@ -281,7 +281,7 @@ function AddressesView({ customer }: { customer: Customer | null }) {
   );
 }
 
-// ── Audit Logs View (CUS-18) ──────────────────────────────────────────────
+// -- Audit Logs View (CUS-18) ----------------------------------------------
 function AuditView({ customer }: { customer: Customer | null }) {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -327,7 +327,7 @@ function AuditView({ customer }: { customer: Customer | null }) {
   );
 }
 
-// ── Settings View (CUS-20) ─────────────────────────────────────────────
+// -- Settings View (CUS-20) ---------------------------------------------
 function SettingsView({ customer }: { customer: Customer | null }) {
   const [preferences, setPreferences] = useState<Preferences>({
     emailNotifications: true,
@@ -358,7 +358,7 @@ function SettingsView({ customer }: { customer: Customer | null }) {
 
       {saved && (
         <div className="p-3 bg-green-100 text-green-800 rounded-lg text-sm">
-          ✓ Preferences saved successfully
+          ? Preferences saved successfully
         </div>
       )}
 
@@ -388,7 +388,7 @@ function SettingsView({ customer }: { customer: Customer | null }) {
             onChange={(e: ChangeEvent<HTMLSelectElement>) => setPreferences({ ...preferences, language: e.target.value })}
             className="mt-2 w-full border border-gray-300 rounded px-3 py-2"
           >
-            <option value="vi">Tiếng Việt</option>
+            <option value="vi">Ti?ng Vi?t</option>
             <option value="en">English</option>
           </select>
         </div>
@@ -401,7 +401,7 @@ function SettingsView({ customer }: { customer: Customer | null }) {
   );
 }
 
-// ── Main Component ────────────────────────────────────────────────────────
+// -- Main Component --------------------------------------------------------
 export default function CustomerPortalPage() {
   const { user } = useAuth();
   const [activeView, setActiveView] = useState("dashboard");
@@ -426,7 +426,7 @@ export default function CustomerPortalPage() {
         console.error("Error loading customer:", error);
         setCustomer({
           id: (user as any).id,
-          name: (user as any).username || "Nguyễn Văn A",
+          name: (user as any).username || "Nguy?n Van A",
           email: (user as any).email || "customer@example.com",
           phone: "+84912345678",
           loyaltyPoints: 2430,
@@ -485,7 +485,7 @@ export default function CustomerPortalPage() {
           </div>
           <div>
             <p className="text-xs text-gray-600 font-semibold">Total Spent</p>
-            <p className="text-sm font-bold text-green-600 mt-1">{customer?.totalSpent ? (customer.totalSpent / 1000000).toFixed(1) : 0}M đ</p>
+            <p className="text-sm font-bold text-green-600 mt-1">{customer?.totalSpent ? (customer.totalSpent / 1000000).toFixed(1) : 0}M d</p>
           </div>
         </div>
       </div>
@@ -531,4 +531,5 @@ export default function CustomerPortalPage() {
     </div>
   );
 }
+
 

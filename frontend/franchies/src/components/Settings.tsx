@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Cog, User, Shield, Mail, Lock, Save, CheckCircle } from 'lucide-react';
-import { changePassword } from '../features/auth/api/authApi';
+import { changePassword } from '../services/authService';
 
 export function Settings() {
     const [saving, setSaving] = useState(false);
@@ -167,3 +167,4 @@ export function Settings() {
       </div>
     </div>);
 }
+

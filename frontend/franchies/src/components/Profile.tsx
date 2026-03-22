@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { User, Mail, Phone, MapPin, Building, Shield, Save, Edit, Camera, Award, TrendingUp, Star, Eye, EyeOff, UserRound, } from 'lucide-react';
+import { User, Mail, Phone, MapPin, Building, Shield, Save, Edit, Camera, Star, Eye, EyeOff, UserRound, } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 function useRole() {
     const { pathname } = useLocation();
     if (pathname.startsWith('/admin'))
@@ -11,17 +12,68 @@ function useRole() {
 }
 function AdminProfile() {
     const [isEditing, setIsEditing] = useState(false);
+    const { user } = useAuth();
     const [formData, setFormData] = useState({
-        name: 'John Anderson',
-        email: 'john.anderson@capitalcoffee.com',
-        phone: '+1 (555) 123-4567',
-        role: 'Admin',
-        department: 'Operations',
-        location: 'New York, NY',
-        franchiseId: 'HQ-001',
-        permissions: ['Full System Access', 'User Management', 'Financial Reports', 'Compliance Management'],
+        name: '',
+        email: '',
+        phone: '',
+        address: '',
+        role: '',
+        franchiseId: '',
+        status: '',
+        id: '',
+        isFirstLogin: '',
+        marketingOptin: '',
     });
+
     const handleSave = () => setIsEditing(false);
+    const handleChange = (field, value) => setFormData((prev) => ({ ...prev, [field]: value }));
+
+    const getInitials = (name, email) => {
+        const source = String(name || email || '').trim();
+        if (!source) return 'U';
+        const words = source.split(' ').filter(Boolean);
+        if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toUpperCase();
+        return source.slice(0, 2).toUpperCase();
+    };
+
+    useEffect(() => {
+        const sourceUser = user?.raw?.user || user || {};
+        setFormData({
+            name: sourceUser?.name || user?.username || '',
+            email: sourceUser?.email || '',
+            phone: sourceUser?.phone || '',
+            address: sourceUser?.address || '',
+            role: String(sourceUser?.role || user?.role || ''),
+            franchiseId: sourceUser?.franchiseId || '',
+            status: sourceUser?.status || '',
+            id: sourceUser?.id || user?.id || '',
+            isFirstLogin: typeof sourceUser?.isFirstLogin === 'boolean' ? (sourceUser.isFirstLogin ? 'Yes' : 'No') : '',
+            marketingOptin: typeof sourceUser?.marketingOptin === 'boolean' ? (sourceUser.marketingOptin ? 'Yes' : 'No') : '',
+        });
+    }, [user]);
+
+    const profileRows = [
+        { key: 'email', value: formData.email, icon: Mail },
+        { key: 'phone', value: formData.phone, icon: Phone },
+        { key: 'address', value: formData.address, icon: MapPin },
+        { key: 'franchiseId', value: formData.franchiseId, icon: Building },
+        { key: 'status', value: formData.status, icon: Shield },
+        { key: 'id', value: formData.id, icon: User },
+    ].filter((item) => String(item.value || '').trim().length > 0);
+
+    const infoFields = [
+        { label: 'Full Name', field: 'name' },
+        { label: 'Email Address', field: 'email', type: 'email' },
+        { label: 'Phone Number', field: 'phone', type: 'tel' },
+        { label: 'Address', field: 'address' },
+        { label: 'Franchise ID', field: 'franchiseId' },
+        { label: 'Status', field: 'status' },
+        { label: 'User ID', field: 'id' },
+        { label: 'First Login', field: 'isFirstLogin' },
+        { label: 'Marketing Opt-in', field: 'marketingOptin' },
+    ].filter(({ field }) => String(formData[field] || '').trim().length > 0);
+
     return (<div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
@@ -38,90 +90,41 @@ function AdminProfile() {
           <div className="flex flex-col items-center">
             <div className="relative">
               <div className="w-32 h-32 bg-amber-600 rounded-full flex items-center justify-center">
-                <span className="text-4xl font-bold text-white">JA</span>
+                <span className="text-4xl font-bold text-white">{getInitials(formData.name, formData.email)}</span>
               </div>
               {isEditing && (<button className="absolute bottom-0 right-0 bg-white rounded-full p-2 shadow-lg border border-gray-200 hover:bg-gray-50">
                   <Camera className="w-4 h-4 text-gray-600"/>
                 </button>)}
             </div>
-            <h2 className="text-2xl font-bold text-gray-900 mt-4">{formData.name}</h2>
-            <p className="text-gray-600">{formData.role}</p>
-            <div className="flex items-center gap-2 mt-2 text-sm text-gray-500">
-              <Building className="w-4 h-4"/>
-              {formData.department}
-            </div>
+            {formData.name && <h2 className="text-2xl font-bold text-gray-900 mt-4">{formData.name}</h2>}
+            {formData.role && <p className="text-gray-600">{formData.role}</p>}
           </div>
-          <div className="mt-6 pt-6 border-t border-gray-200 space-y-3">
-            <div className="flex items-center gap-3 text-sm">
-              <Mail className="w-4 h-4 text-gray-400"/>
-              <span className="text-gray-600">{formData.email}</span>
-            </div>
-            <div className="flex items-center gap-3 text-sm">
-              <Phone className="w-4 h-4 text-gray-400"/>
-              <span className="text-gray-600">{formData.phone}</span>
-            </div>
-            <div className="flex items-center gap-3 text-sm">
-              <MapPin className="w-4 h-4 text-gray-400"/>
-              <span className="text-gray-600">{formData.location}</span>
-            </div>
-          </div>
+
+          {profileRows.length > 0 && <div className="mt-6 pt-6 border-t border-gray-200 space-y-3">
+              {profileRows.map((row) => {
+            const Icon = row.icon;
+            return (<div key={row.key} className="flex items-center gap-3 text-sm">
+                    <Icon className="w-4 h-4 text-gray-400"/>
+                    <span className="text-gray-600 truncate">{row.value}</span>
+                  </div>);
+        })}
+            </div>}
         </div>
 
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
             <h3 className="text-lg font-semibold text-gray-900 mb-4">Personal Information</h3>
             <div className="grid md:grid-cols-2 gap-4">
-              {[
-            { label: 'Full Name', key: 'name' },
-            { label: 'Email Address', key: 'email', type: 'email' },
-            { label: 'Phone Number', key: 'phone', type: 'tel' },
-            { label: 'Location', key: 'location' },
-            { label: 'Department', key: 'department' },
-        ].map(({ label, key, type = 'text' }) => (<div key={key}>
+              {infoFields.map(({ label, field, type = 'text' }) => (<div key={field}>
                   <label className="block text-sm font-medium text-gray-700 mb-2">{label}</label>
-                  <input type={type} value={formData[key]} onChange={(e) => setFormData({ ...formData, [key]: e.target.value })} disabled={!isEditing} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-gray-50 disabled:text-gray-500"/>
+                  <input type={type} value={formData[field]} onChange={(e) => handleChange(field, e.target.value)} disabled={!isEditing} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-gray-50 disabled:text-gray-500"/>
                 </div>))}
-              <div>
-                <label htmlFor="admin-role" className="block text-sm font-medium text-gray-700 mb-2">Role</label>
-                <select id="admin-role" value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })} disabled={!isEditing} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-gray-50 disabled:text-gray-500">
-                  <option>Admin</option>
-                  <option>Franchise Owner</option>
-                  <option>Supplier</option>
-                  <option>Manager</option>
-                </select>
-              </div>
+              {formData.role && <div>
+                  <label htmlFor="admin-role" className="block text-sm font-medium text-gray-700 mb-2">Role</label>
+                  <input id="admin-role" type="text" value={formData.role} onChange={(e) => handleChange('role', e.target.value)} disabled={!isEditing} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-gray-50 disabled:text-gray-500"/>
+                </div>}
             </div>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-            <div className="flex items-center gap-2 mb-4">
-              <Shield className="w-5 h-5 text-amber-600"/>
-              <h3 className="text-lg font-semibold text-gray-900">Role Permissions</h3>
-            </div>
-            <div className="grid md:grid-cols-2 gap-3">
-              {formData.permissions.map((permission) => (<div key={permission} className="flex items-center gap-3 p-3 bg-green-50 border border-green-200 rounded-lg">
-                  <div className="w-2 h-2 bg-green-500 rounded-full"/>
-                  <span className="text-sm text-gray-700">{permission}</span>
-                </div>))}
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Activity Summary</h3>
-            <div className="grid md:grid-cols-3 gap-4">
-              <div className="p-4 bg-blue-50 rounded-lg">
-                <p className="text-sm text-blue-600 mb-1">Last Login</p>
-                <p className="text-lg font-semibold text-gray-900">Today, 9:24 AM</p>
-              </div>
-              <div className="p-4 bg-green-50 rounded-lg">
-                <p className="text-sm text-green-600 mb-1">Orders Processed</p>
-                <p className="text-lg font-semibold text-gray-900">127 this month</p>
-              </div>
-              <div className="p-4 bg-purple-50 rounded-lg">
-                <p className="text-sm text-purple-600 mb-1">Account Since</p>
-                <p className="text-lg font-semibold text-gray-900">Jan 2024</p>
-              </div>
-            </div>
+            {infoFields.length === 0 && <p className="text-sm text-gray-500">No profile information available from login response.</p>}
           </div>
         </div>
       </div>
@@ -129,31 +132,62 @@ function AdminProfile() {
 }
 function ManagerProfile() {
     const [isEditing, setIsEditing] = useState(false);
+    const { user } = useAuth();
     const [formData, setFormData] = useState({
-        name: 'Michael Chen',
-        email: 'michael.chen@capitalcoffee.com',
-        phone: '+1 (555) 301-4488',
-        role: 'Store Manager',
-        department: 'Store Operations',
-        location: 'Los Angeles, CA',
-        storeId: 'FR-008',
-        storeName: 'Riverside Brew #08',
-        hireDate: '2021-07-15',
-        permissions: ['Staff Scheduling', 'Inventory Management', 'Sales Reporting', 'Daily Operations'],
+        name: '',
+        email: '',
+        phone: '',
+        address: '',
+        role: '',
+        franchiseId: '',
+        status: '',
+        id: '',
     });
+
     const handleChange = (field, value) => setFormData((prev) => ({ ...prev, [field]: value }));
-    const achievements = [
-        { title: 'Store of the Month', date: 'February 2026', icon: Award, color: 'text-amber-500' },
-        { title: 'Top Revenue Q4 2025', date: 'December 2025', icon: TrendingUp, color: 'text-green-500' },
-        { title: '5-Star Customer Rating', date: 'Ongoing', icon: Star, color: 'text-blue-500' },
-    ];
-    const activityLog = [
-        { action: 'Submitted daily sales report', time: '5 min ago' },
-        { action: 'Updated staff schedule for next week', time: '1 hour ago' },
-        { action: 'Approved restock request — Whole Milk', time: '2 hours ago' },
-        { action: 'Resolved incident: Machine #2 alert', time: '3 hours ago' },
-        { action: 'Onboarded new staff — David Kim', time: 'Yesterday' },
-    ];
+
+    const getInitials = (name, email) => {
+        const source = String(name || email || '').trim();
+        if (!source) return 'U';
+        const words = source.split(' ').filter(Boolean);
+        if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toUpperCase();
+        return source.slice(0, 2).toUpperCase();
+    };
+
+    useEffect(() => {
+        const sourceUser = user?.raw?.user || user || {};
+        setFormData({
+            name: sourceUser?.name || user?.username || '',
+            email: sourceUser?.email || '',
+            phone: sourceUser?.phone || '',
+            address: sourceUser?.address || '',
+            role: String(sourceUser?.role || user?.role || ''),
+            franchiseId: sourceUser?.franchiseId || '',
+            status: sourceUser?.status || '',
+            id: sourceUser?.id || user?.id || '',
+        });
+    }, [user]);
+
+    const profileRows = [
+        { key: 'email', value: formData.email, icon: Mail },
+        { key: 'phone', value: formData.phone, icon: Phone },
+        { key: 'address', value: formData.address, icon: MapPin },
+        { key: 'franchiseId', value: formData.franchiseId, icon: Building },
+        { key: 'status', value: formData.status, icon: Shield },
+        { key: 'id', value: formData.id, icon: User },
+    ].filter((item) => String(item.value || '').trim().length > 0);
+
+    const infoFields = [
+        { label: 'Full Name', field: 'name', icon: User },
+        { label: 'Email', field: 'email', icon: Mail },
+        { label: 'Phone', field: 'phone', icon: Phone },
+        { label: 'Address', field: 'address', icon: MapPin },
+        { label: 'Role', field: 'role', icon: Shield },
+        { label: 'Franchise ID', field: 'franchiseId', icon: Building },
+        { label: 'Status', field: 'status', icon: Shield },
+        { label: 'User ID', field: 'id', icon: User },
+    ].filter(({ field }) => String(formData[field] || '').trim().length > 0);
+
     return (<div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
@@ -170,60 +204,32 @@ function ManagerProfile() {
           <div className="flex flex-col items-center">
             <div className="relative">
               <div className="w-32 h-32 bg-amber-600 rounded-full flex items-center justify-center">
-                <span className="text-4xl font-bold text-white">MC</span>
+                <span className="text-4xl font-bold text-white">{getInitials(formData.name, formData.email)}</span>
               </div>
               {isEditing && (<button className="absolute bottom-0 right-0 bg-white rounded-full p-2 shadow-lg border border-gray-200 hover:bg-gray-50">
                   <Camera className="w-4 h-4 text-gray-600"/>
                 </button>)}
             </div>
-            <h2 className="text-2xl font-bold text-gray-900 mt-4">{formData.name}</h2>
-            <p className="text-gray-600">{formData.role}</p>
-            <div className="flex items-center gap-2 mt-2 text-sm text-gray-500">
-              <Building className="w-4 h-4"/>
-              {formData.storeName}
-            </div>
+            {formData.name && <h2 className="text-2xl font-bold text-gray-900 mt-4">{formData.name}</h2>}
+            {formData.role && <p className="text-gray-600">{formData.role}</p>}
           </div>
-          <div className="mt-6 pt-6 border-t border-gray-200 space-y-3">
-            <div className="flex items-center gap-3 text-sm">
-              <Mail className="w-4 h-4 text-gray-400"/>
-              <span className="text-gray-600 truncate">{formData.email}</span>
-            </div>
-            <div className="flex items-center gap-3 text-sm">
-              <Phone className="w-4 h-4 text-gray-400"/>
-              <span className="text-gray-600">{formData.phone}</span>
-            </div>
-            <div className="flex items-center gap-3 text-sm">
-              <MapPin className="w-4 h-4 text-gray-400"/>
-              <span className="text-gray-600">{formData.location}</span>
-            </div>
-            <div className="flex items-center gap-3 text-sm">
-              <Shield className="w-4 h-4 text-gray-400"/>
-              <span className="text-gray-600">{formData.storeId}</span>
-            </div>
-          </div>
-          <div className="mt-6 pt-6 border-t border-gray-200">
-            <h4 className="text-sm font-semibold text-gray-900 mb-3">Permissions</h4>
-            <div className="space-y-2">
-              {formData.permissions.map((perm) => (<div key={perm} className="flex items-center gap-2 text-sm">
-                  <div className="w-2 h-2 rounded-full bg-amber-500 flex-shrink-0"/>
-                  <span className="text-gray-700">{perm}</span>
-                </div>))}
-            </div>
-          </div>
+
+          {profileRows.length > 0 && <div className="mt-6 pt-6 border-t border-gray-200 space-y-3">
+              {profileRows.map((row) => {
+            const Icon = row.icon;
+            return (<div key={row.key} className="flex items-center gap-3 text-sm">
+                    <Icon className="w-4 h-4 text-gray-400"/>
+                    <span className="text-gray-600 truncate">{row.value}</span>
+                  </div>);
+        })}
+            </div>}
         </div>
 
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
             <h3 className="text-lg font-semibold text-gray-900 mb-4">Personal Information</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {[
-            { label: 'Full Name', field: 'name', icon: User },
-            { label: 'Email', field: 'email', icon: Mail },
-            { label: 'Phone', field: 'phone', icon: Phone },
-            { label: 'Location', field: 'location', icon: MapPin },
-            { label: 'Role', field: 'role', icon: Shield },
-            { label: 'Department', field: 'department', icon: Building },
-        ].map(({ label, field, icon: Icon }) => (<div key={field}>
+              {infoFields.map(({ label, field, icon: Icon }) => (<div key={field}>
                   <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
                   <div className="relative">
                     <Icon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"/>
@@ -231,45 +237,7 @@ function ManagerProfile() {
                   </div>
                 </div>))}
             </div>
-            <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="mgr-store" className="block text-sm font-medium text-gray-700 mb-1">Store</label>
-                <input id="mgr-store" type="text" value={formData.storeName} disabled className="w-full px-4 py-2.5 rounded-lg border border-gray-200 text-sm bg-gray-50 text-gray-600"/>
-              </div>
-              <div>
-                <label htmlFor="mgr-hire" className="block text-sm font-medium text-gray-700 mb-1">Hire Date</label>
-                <input id="mgr-hire" type="text" value={formData.hireDate} disabled className="w-full px-4 py-2.5 rounded-lg border border-gray-200 text-sm bg-gray-50 text-gray-600"/>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Achievements</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {achievements.map((ach) => {
-            const Icon = ach.icon;
-            return (<div key={ach.title} className="flex items-start gap-3 p-4 bg-gray-50 rounded-lg">
-                    <Icon className={`w-6 h-6 flex-shrink-0 ${ach.color}`}/>
-                    <div>
-                      <p className="font-medium text-sm text-gray-900">{ach.title}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">{ach.date}</p>
-                    </div>
-                  </div>);
-        })}
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Recent Activity</h3>
-            <div className="space-y-3">
-              {activityLog.map((log) => (<div key={log.action} className="flex items-start gap-3">
-                  <div className="w-2 h-2 rounded-full bg-amber-500 mt-1.5 flex-shrink-0"/>
-                  <div>
-                    <p className="text-sm text-gray-900">{log.action}</p>
-                    <p className="text-xs text-gray-500 mt-0.5">{log.time}</p>
-                  </div>
-                </div>))}
-            </div>
+            {infoFields.length === 0 && <p className="text-sm text-gray-500">No profile information available from login response.</p>}
           </div>
         </div>
       </div>
@@ -394,4 +362,5 @@ export function Profile() {
         return <ManagerProfile />;
     return <CustomerProfile />;
 }
+
 

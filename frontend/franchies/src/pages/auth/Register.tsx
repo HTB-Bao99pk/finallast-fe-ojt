@@ -14,7 +14,7 @@ import {
   Phone,
   User,
 } from 'lucide-react';
-import { register, registerCustomer } from '../../features/auth/api/authApi';
+import { register, registerCustomer } from '../../services/authService';
 
 type RegisterForm = {
   name: string;
@@ -407,3 +407,4 @@ export function Register() {
     </div>
   );
 }
+

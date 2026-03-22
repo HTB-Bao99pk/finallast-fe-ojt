@@ -1,19 +1,15 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Edit, Search, Mail, Phone, MapPin, RefreshCw, UserPlus } from "lucide-react";
-import { http } from "../../../utils/axiosClient";
+import { getAllStaffs as getAllStaffsService, updateStaffStatus as updateStaffStatusService } from "../../../services/staffService";
 
 async function getAllStaffs(page = 0, size = 10) {
-    return http(`/staffs?page=${page}&size=${size}&branchId=BR-001`);
+    return getAllStaffsService(page, size);
 }
 
 async function updateStaffStatus(id, status) {
-    return http(`/staffs/${id}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status }),
-    });
+    return updateStaffStatusService(id, status);
 }
-
 const STATUS_CFG = {
     ACTIVE: {
         label:        "Working",
@@ -264,4 +260,7 @@ export default function StaffList() {
         </div>
     );
 }
+
+
+
 

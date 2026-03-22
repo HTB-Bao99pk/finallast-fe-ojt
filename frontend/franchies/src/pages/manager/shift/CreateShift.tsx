@@ -1,16 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, CalendarPlus, Clock, MapPin, Layers, PlusCircle, Trash2, CalendarDays } from "lucide-react";
-import { http } from "../../../utils/axiosClient";
+import { createShift as createShiftService } from "../../../services/shiftService";
 
 async function createShift(dataBody, user = 'admin_01') {
     const payload = { ...dataBody, branchId: 'BR-001' };
-    return http('/shifts', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-    });
+    return createShiftService(payload);
 }
-
 export default function CreateShift() {
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
@@ -232,4 +228,7 @@ export default function CreateShift() {
         </div>
     );
 }
+
+
+
 

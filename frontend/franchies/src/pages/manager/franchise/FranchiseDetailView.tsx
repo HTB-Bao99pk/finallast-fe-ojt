@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { http } from '../../../utils/axiosClient';
 import {
   getFranchiseDetail,
   getFranchiseConfiguration,
@@ -9,7 +8,9 @@ import {
   attachOwner,
   assignMenuProfile,
   approveSuppliers,
-} from '../../../features/franchise/api/franchiseApi';
+  getMenuProfiles,
+  getSuppliers,
+} from '../../../services/franchiseService';
 import { ArrowLeft, Building2, MapPin, Clock, Users } from 'lucide-react';
 import {
   Dialog,
@@ -19,7 +20,7 @@ import {
   DialogFooter,
   DialogDescription,
 } from '../../../components/ui/dialog';
-import { FranchiseStatusBadge } from '../../../features/franchise/components/FranchiseBadges';
+import { FranchiseStatusBadge } from '../../../components/franchise/FranchiseBadges';
 
 type Owner = {
   name?: string;
@@ -360,7 +361,7 @@ export function FranchiseDetailView() {
 
     async function loadAux() {
       try {
-        const mp = await http('/menu-profiles').catch(() => null);
+        const mp = await getMenuProfiles().catch(() => null);
         let normalized: MenuProfile[] = [];
         if (Array.isArray(mp)) {
           normalized = mp as MenuProfile[];
@@ -373,7 +374,7 @@ export function FranchiseDetailView() {
       }
 
       try {
-        const sp = await http('/suppliers?page=0&size=200').catch(() => null);
+        const sp = await getSuppliers(0, 200).catch(() => null);
         let normalized: Supplier[] = [];
         if (Array.isArray(sp?.content)) {
           normalized = sp.content as Supplier[];

@@ -1,14 +1,10 @@
-﻿import React, { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { BarChart3, Clock, RefreshCw, Award, TrendingDown, CalendarDays } from "lucide-react";
-import { http } from "../../../utils/axiosClient";
+import { getAttendanceReport as getAttendanceReportService } from "../../../services/attendanceService";
 
 async function getAttendanceReport(month, year) {
-    const q = new URLSearchParams();
-    if (month) q.append('month', parseInt(month, 10));
-    if (year) q.append('year', parseInt(year, 10));
-    return http(`/attendance-reports?${q.toString()}`);
+    return getAttendanceReportService({ month, year });
 }
-
 export default function AttendanceReport() {
     const [reportData, setReportData] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -122,7 +118,7 @@ export default function AttendanceReport() {
                                                 {staff.totalLateMins > 0 && <div className="flex items-center gap-1 bg-amber-50 px-2 py-0.5 rounded"><Clock size={12} /> Late {staff.totalLateMins}m</div>}
                                                 {staff.totalEarlyMins > 0 && <div className="flex items-center gap-1 bg-blue-50 text-blue-600 px-2 py-0.5 rounded"><Clock size={12} /> Early {staff.totalEarlyMins}m</div>}
                                             </div>
-                                        ) : <span className="text-xs font-bold text-gray-400">—</span>}
+                                        ) : <span className="text-xs font-bold text-gray-400">�</span>}
                                     </td>
                                     <td className="px-6 py-4">
                                         {staff.assignedShifts === 0 ? (
@@ -149,3 +145,6 @@ export default function AttendanceReport() {
         </div>
     );
 }
+
+
+

@@ -1,27 +1,24 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { http } from "../../../utils/axiosClient";
+import { CalendarDays, Clock, MapPin, CheckCircle2 } from "lucide-react";
+import { getShiftById as getShiftByIdService, fetchStaffByShift as fetchStaffByShiftService } from "../../../services/shiftService";
+import { fetchAttendanceByShift as fetchAttendanceByShiftService, bulkMarkAttendance as bulkMarkAttendanceService } from "../../../services/attendanceService";
 
 async function getShiftById(id) {
-    return http(`/shifts/${id}`);
+    return getShiftByIdService(id);
 }
 
 async function fetchStaffByShift(shiftId) {
-    return http(`/shifts/${shiftId}/staff`);
+    return fetchStaffByShiftService(shiftId);
 }
 
 async function fetchAttendanceByShift(shiftId) {
-    return http(`/shifts/${shiftId}/attendance`);
+    return fetchAttendanceByShiftService(shiftId);
 }
 
 async function bulkMarkAttendance(shiftId, attendances) {
-    return http(`/shifts/${shiftId}/attendance/bulk`, {
-        method: 'POST',
-        body: JSON.stringify({ attendances }),
-    });
+    return bulkMarkAttendanceService(shiftId, attendances);
 }
-import { CalendarDays, Clock, MapPin, CheckCircle2 } from "lucide-react";
-
 const STATUS_CFG = {
     PRESENT: { label: "Present (On Time)", bg: "#dcfce7", text: "#15803d", border: "#86efac", dot: "#22c55e", icon: "?" },
     LATE: { label: "Late", bg: "#fef9c3", text: "#a16207", border: "#fde047", dot: "#eab308", icon: "?" },
@@ -338,4 +335,7 @@ export default function ShiftAttendance() {
         </div>
     );
 }
+
+
+
 

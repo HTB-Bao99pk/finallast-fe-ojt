@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, Calendar, CheckCircle, XCircle } from "lucide-react";
-import { http } from "../../../utils/axiosClient";
+import { getAllStaffs as getAllStaffsService, getSchedulesByStaff as getSchedulesByStaffService } from "../../../services/staffService";
 
 async function getAllStaffs(page = 0, size = 10) {
-    return http(`/staffs?page=${page}&size=${size}&branchId=BR-001`);
+    return getAllStaffsService(page, size);
 }
 
 async function getSchedulesByStaff(staffId) {
-    return http(`/staff/${staffId}/schedules`);
+    return getSchedulesByStaffService(staffId);
 }
-
 function StatCard({ icon, label, value, bg }) {
     return (
         <div className="w-full p-3 sm:p-4 rounded-lg flex items-center gap-2 sm:gap-3" style={{ background: bg }}>
@@ -214,4 +213,7 @@ export default function StaffSchedules() {
         </div>
     );
 }
+
+
+
 

@@ -1,9 +1,8 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Building2, Eye, Edit2, FileText, Settings, Globe, ChevronUp, ChevronDown, X, AlertTriangle, Power, Ban, CheckCircle, Users, } from 'lucide-react';
-import { http } from '../../../utils/axiosClient';
-import { getAdminFranchises, ADMIN_FRANCHISE_URL } from '../../../features/franchise/api/franchiseApi';
-import { FranchiseStatusBadge, OnboardingStatusBadge } from '../../../features/franchise/components/FranchiseBadges';
+import { createFranchise, getAdminFranchises } from '../../../services/franchiseService';
+import { FranchiseStatusBadge, OnboardingStatusBadge } from '../../../components/franchise/FranchiseBadges';
 // ── Mock Data ─────────────────────────────────────────────────────────────────
 const MOCK = [
     { franchiseId: 'fr-001', franchiseCode: 'CC-HN-001', franchiseName: 'Capital Coffee Hoàn Kiếm', region: 'North', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', createdAt: '2025-01-10', updatedAt: '2026-02-28' },
@@ -59,7 +58,7 @@ function CreateFranchiseModal({ onClose }) {
             ownerId: form.ownerId || undefined,
             contactInfo: form.contactInfo || ''
           };
-          const resp = await http(ADMIN_FRANCHISE_URL, { method: 'POST', body: JSON.stringify(payload) });
+          const resp = await createFranchise(payload);
           if (resp && (resp.success === true || resp.data)) {
             setSuccess(true);
           } else {
@@ -432,4 +431,5 @@ export function FranchiseList() {
       {suspendTarget && <SuspendDialog franchise={suspendTarget} onClose={() => setSuspendTarget(null)}/>}
     </div>);
 }
+
 
