@@ -45,6 +45,12 @@ export function Login() {
         
         // Set flag for dashboard notification
         sessionStorage.setItem('login_success', 'true');
+        // Save user session
+        localStorage.setItem('user_session', JSON.stringify({
+          userId: user?.id,
+          userName: user?.username || user?.name || 'Unknown',
+          loginTime: new Date().toISOString(),
+        }));
         
         navigate(redirectMap[role] || '/');
       } catch (err) {

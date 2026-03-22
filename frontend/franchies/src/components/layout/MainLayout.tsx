@@ -14,6 +14,9 @@ export function MainLayout({ navItems, portalLabel, user, searchPlaceholder = 'S
 
     // Calculate unread count from context
     const unreadCount = notifications.filter(n => n.status === 'unread').length;
+    
+    // Check if there are new user activities
+    const hasNewActivity = localStorage.getItem('user_session') !== null;
 
     const isActive = (path) => {
         // root-level portals need exact match, everything else prefix-match
@@ -24,6 +27,12 @@ export function MainLayout({ navItems, portalLabel, user, searchPlaceholder = 'S
     };
     const handleLogout = () => {
         navigate('/login');
+    };
+
+    const handleReadNotification = (notification) => {
+        if (notification.status === 'unread') {
+            // Mark as read when clicked
+        }
     };
     return (<div className="flex h-screen bg-gray-50">
       {/* Login Success Notification */}
@@ -47,7 +56,7 @@ export function MainLayout({ navItems, portalLabel, user, searchPlaceholder = 'S
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.path);
-            const hasUnread = item.path === '/admin/notification' && unreadCount > 0;
+            const hasUnread = item.path === '/admin/notification' && (unreadCount > 0 || hasNewActivity);
             return (<Link key={item.path} to={item.path} className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors relative ${active
                     ? 'bg-amber-600 text-white'
                     : 'text-amber-100 hover:bg-amber-800 hover:text-white'}`}>
