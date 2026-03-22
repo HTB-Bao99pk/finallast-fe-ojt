@@ -145,6 +145,19 @@ const AdminLayout = () => {
             <span>Quản Lý Nhà Cung Cấp</span>
           </Link>
 
+          {/* PRODUCT MANAGEMENT */}
+          <Link
+            to="/admin/products"
+            className={`nav-item ${isActive("/admin/products") ? "active" : ""}`}
+          >
+            <span className="nav-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zm-5.04-6.71l-2.75 3.54-1.41-1.41L10 17l7-8.46z"/>
+              </svg>
+            </span>
+            <span>Quản Lý Sản Phẩm</span>
+          </Link>
+
           {/* SETTINGS */}
           <Link
             to="/admin/settings"

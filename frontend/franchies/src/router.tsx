@@ -81,6 +81,9 @@ import SupplierProductManagement from "./pages/supplier/ProductManagement";
 import SupplierProductDetail from "./pages/supplier/ProductDetail";
 import SupplierUpdateProduct from "./pages/supplier/UpdateProduct";
 import SupplierCompareSuppliers from "./pages/supplier/CompareSuppliers";
+// Admin — Product Management
+import ProductManagementPage from "./features/product/pages/ProductManagementPage";
+import CreateProductPage from "./features/product/pages/CreateProductPage";
 // Shared components
 import { Profile } from "./components/Profile";
 import { Settings } from "./components/Settings";
@@ -150,6 +153,8 @@ export const router = createBrowserRouter([
             { path: "op-config", Component: OperationalConfig },
             { path: "warehouse-mapping", Component: WarehouseMapping },
             { path: "supplier-approval", Component: SupplierMappingApproval },
+            { path: "products", Component: ProductManagementPage },
+            { path: "products/create", Component: CreateProductPage },
             // Supplier Management routes (disabled - imports not found)
             // { path: "suppliers", Component: SupplierList },
             // { path: "suppliers/dashboard", Component: SupplierDashboard },
@@ -159,10 +164,6 @@ export const router = createBrowserRouter([
             // { path: "suppliers/update/:id", Component: UpdateSupplier },
             // { path: "suppliers/:id/audit", Component: SupplierAuditLogs },
             // { path: "suppliers/compare/:productId", Component: CompareSuppliers },
-            // Product Management routes (disabled - imports not found)
-            // { path: "products", Component: ProductManagement },
-            // { path: "products/:id", Component: ProductDetail },
-            // { path: "products/update/:id", Component: UpdateProduct },
             { path: "*", Component: NotFound },
         ],
     },
