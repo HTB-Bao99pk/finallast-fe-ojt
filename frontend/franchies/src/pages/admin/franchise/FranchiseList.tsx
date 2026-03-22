@@ -1,9 +1,11 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Building2, Eye, Edit2, FileText, Settings, Globe, ChevronUp, ChevronDown, X, AlertTriangle, Power, Ban, CheckCircle, Users, } from 'lucide-react';
+import { toast } from 'react-toastify';
 import { http } from '../../../utils/axiosClient';
 import { getAdminFranchises, ADMIN_FRANCHISE_URL } from '../../../features/franchise/api/franchiseApi';
 import { FranchiseStatusBadge, OnboardingStatusBadge } from '../../../features/franchise/components/FranchiseBadges';
+import { useNotification } from '../../../context/NotificationContext';
 // ── Mock Data ─────────────────────────────────────────────────────────────────
 const MOCK = [
     { franchiseId: 'fr-001', franchiseCode: 'CC-HN-001', franchiseName: 'Capital Coffee Hoàn Kiếm', region: 'North', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', createdAt: '2025-01-10', updatedAt: '2026-02-28' },
@@ -39,6 +41,8 @@ function CreateFranchiseModal({ onClose }) {
     const [success, setSuccess] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [formError, setFormError] = useState('');
+    const { addNotification } = useNotification();
+    
     const errors = {
         name: submitted && !form.name ? 'Franchise name is required' : '',
         code: submitted && !form.code ? 'Franchise code is required' : submitted && MOCK.some(f => f.franchiseCode === form.code) ? 'Code already exists' : '',
@@ -62,11 +66,58 @@ function CreateFranchiseModal({ onClose }) {
           const resp = await http(ADMIN_FRANCHISE_URL, { method: 'POST', body: JSON.stringify(payload) });
           if (resp && (resp.success === true || resp.data)) {
             setSuccess(true);
+            toast.success(`Franchise "${form.name}" created successfully!`, {
+              position: 'top-right',
+              autoClose: 3000,
+            });
+            // Add success notification to system
+            addNotification({
+              type: 'SUCCESS',
+              title: 'Franchise Created',
+              message: `Franchise "${form.name}" (${form.code}) has been created successfully.`,
+              source: 'Franchise Management',
+            });
           } else {
-            setFormError(resp?.message || 'Failed to create franchise');
+            const errorMsg = resp?.message || 'Failed to create franchise';
+            setFormError(errorMsg);
+            toast.error(errorMsg, {
+              position: 'top-right',
+              autoClose: 3000,
+            });
+            // Add error notification to system
+            addNotification({
+              type: 'ERROR',
+              title: 'Franchise Creation Failed',
+              message: errorMsg,
+              source: 'Franchise Management',
+            });
           }
-        } catch (err) {
-          setFormError(err.message || 'Failed to create franchise');
+        } catch (err: any) {
+          let errorMsg = 'Failed to create franchise';
+          
+          // Parse different error types
+          if (err.message === 'Failed to fetch') {
+            errorMsg = 'Backend server is not responding. Please check if the server is running.';
+          } else if (err.message?.includes('CORS')) {
+            errorMsg = 'CORS error: Backend server is blocking this request. Please contact administrator.';
+          } else if (err.response?.data?.message) {
+            errorMsg = err.response.data.message;
+          } else if (err.message) {
+            errorMsg = err.message;
+          }
+          
+          setFormError(errorMsg);
+          toast.error(errorMsg, {
+            position: 'top-right',
+            autoClose: 4000,
+          });
+          // Add error notification to system
+          addNotification({
+            type: 'ERROR',
+            title: 'Franchise Creation Failed',
+            message: errorMsg,
+            source: 'Franchise Management',
+          });
         } finally {
           setSubmitting(false);
         }
