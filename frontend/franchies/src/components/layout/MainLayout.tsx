@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Bell, Search, LogOut, Menu, X, Coffee, Settings, User, } from 'lucide-react';
 import { LoginSuccessNotification } from '../LoginSuccessNotification';
+import { useNotification } from '../../context/NotificationContext';
 // ── Component ─────────────────────────────────────────────────────────────────
 export function MainLayout({ navItems, portalLabel, user, searchPlaceholder = 'Search...', profilePath, settingsPath, }) {
     const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -9,56 +10,10 @@ export function MainLayout({ navItems, portalLabel, user, searchPlaceholder = 'S
     const [notificationsOpen, setNotificationsOpen] = useState(false);
     const navigate = useNavigate();
     const location = useLocation();
+    const { notifications } = useNotification();
 
-    // -- State quản lý Notifications --
-    const [notifications, setNotifications] = useState<any[]>([]);
-    const [unreadCount, setUnreadCount] = useState(0);
-
-    // Mock notifications data
-    const mockNotifications = [
-        { id: 1, title: 'Order Shipped', message: 'Your order #ORD-001 has been shipped.', time: '2 hours ago', unread: true },
-        { id: 2, title: 'New Promotion', message: 'Get 20% off on all espresso drinks today!', time: '5 hours ago', unread: true },
-        { id: 3, title: 'Points Claimed', message: 'You have successfully claimed 50 points.', time: '1 day ago', unread: false },
-        { id: 4, title: 'Store Alert', message: 'The nearby store is closing early today.', time: '2 days ago', unread: false },
-        { id: 5, title: 'Welcome!', message: 'Welcome to Capital Coffee!', time: '1 week ago', unread: false },
-    ];
-
-    // Hàm gọi API thực tế
-    const fetchNotifications = async () => {
-        try {
-            // Mẫu để dùng API từ class userNotificationService khi backend sẵn sàng:
-            // const data = await userNotificationService.getRecent(5);
-            // setNotifications(data.items || []);
-            // setUnreadCount(data.unreadCount || 0); // Phụ thuộc vào response BE
-
-            // Tạm thời mình map mảng mock vào state
-            setNotifications(mockNotifications);
-            setUnreadCount(mockNotifications.filter(n => n.unread).length);
-        } catch (error) {
-            console.error('Lỗi khi tải thông báo:', error);
-        }
-    };
-
-    // Hàm đánh dấu đã đọc một Notification
-    const handleReadNotification = async (notif: any) => {
-        try {
-            // Uncomment dòng dưới khi nối API thực
-            // await userNotificationService.markAsRead(notif.id);
-            setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, unread: false } : n));
-            setUnreadCount(prev => Math.max(0, prev - 1));
-        } catch (error) {
-            console.error('Không thể đổi trạng thái thông báo', error);
-        }
-    };
-
-    // Tự động tải Noti khi component mount
-    useEffect(() => {
-        fetchNotifications();
-
-        // Bạn có thể dùng setInterval để lấy thông báo mới theo định kỳ
-        // const intervalId = setInterval(fetchNotifications, 30000); // 30s
-        // return () => clearInterval(intervalId);
-    }, []);
+    // Calculate unread count from context
+    const unreadCount = notifications.filter(n => n.status === 'unread').length;
 
     const isActive = (path) => {
         // root-level portals need exact match, everything else prefix-match
@@ -92,11 +47,15 @@ export function MainLayout({ navItems, portalLabel, user, searchPlaceholder = 'S
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.path);
-            return (<Link key={item.path} to={item.path} className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${active
+            const hasUnread = item.path === '/admin/notification' && unreadCount > 0;
+            return (<Link key={item.path} to={item.path} className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors relative ${active
                     ? 'bg-amber-600 text-white'
                     : 'text-amber-100 hover:bg-amber-800 hover:text-white'}`}>
                 <Icon className="w-5 h-5 flex-shrink-0"/>
                 {sidebarOpen && <span className="text-sm">{item.label}</span>}
+                {hasUnread && (
+                  <span className="absolute right-2 w-2 h-2 bg-red-500 rounded-full"></span>
+                )}
               </Link>);
         })}
         </nav>

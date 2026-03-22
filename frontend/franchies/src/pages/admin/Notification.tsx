@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
+import { useNotification } from '../../context/NotificationContext';
 
 
 // ─── Mock data — xoá đi sau khi gắn API thật ──────────────────────────────
@@ -53,43 +54,26 @@ function TypeBadge({ type }: any) {
 }
 
 export function Notification() {
-  const [logs, setLogs] = useState([]);
-  const [summary, setSummary] = useState({ total: 0, unread: 0, errors: 0, warnings: 0 });
+  const { notifications, markAsRead, markAllAsRead, deleteNotification } = useNotification();
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [page, setPage] = useState(0);
-  const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<any>(null);
 
   const PAGE_SIZE = 10;
 
-  // ── Fetch from API (gắn vào đây khi có backend) ──────────────────────────
-  const fetchLogs = useCallback(async () => {
-    setLoading(true);
-    try {
-      // TODO: bỏ comment dòng dưới khi backend sẵn sàng, xoá MOCK_LOGS
-      // const data = await notificationService.getLogs({
-      //   page,
-      //   size: PAGE_SIZE,
-      //   type: typeFilter !== 'ALL' ? typeFilter : undefined,
-      //   status: statusFilter !== 'ALL' ? statusFilter.toLowerCase() : undefined,
-      //   search: search || undefined,
-      // });
-      // setLogs(data.content ?? data);
-      // setSummary(await notificationService.getSummary());
-    } catch (err) {
-      console.error('Failed to fetch notifications:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, typeFilter, statusFilter, search]);
+  // Calculate summary from notifications
+  const summary = {
+    total: notifications.length,
+    unread: notifications.filter(n => n.status === 'unread').length,
+    errors: notifications.filter(n => n.type === 'ERROR').length,
+    warnings: notifications.filter(n => n.type === 'WARNING').length,
+  };
 
-  useEffect(() => { fetchLogs(); }, [fetchLogs]);
-
-  // ── Local filtering on mock data ──────────────────────────────────────────
-  const filtered = logs.filter((n) => {
-    const matchType   = typeFilter === 'ALL' || n.type === typeFilter;
+  // Filter notifications
+  const filtered = notifications.filter((n) => {
+    const matchType = typeFilter === 'ALL' || n.type === typeFilter;
     const matchStatus = statusFilter === 'ALL' || n.status === statusFilter.toLowerCase();
     const matchSearch = !search
       || n.title.toLowerCase().includes(search.toLowerCase())
@@ -101,21 +85,13 @@ export function Notification() {
   const paginated = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
 
-  // ── Actions (mock — thay bằng API call khi cần) ───────────────────────────
-  const handleMarkRead = async (id: string) => {
-    // await notificationService.markAsRead(id);
-    setLogs((prev) => prev.map((n) => n.id === id ? { ...n, status: 'read' } : n));
+  // Actions
+  const handleMarkRead = (id: string) => {
+    markAsRead(id);
   };
 
-  const handleMarkAllRead = async () => {
-    // await notificationService.markAllAsRead();
-    setLogs((prev) => prev.map((n) => ({ ...n, status: 'read' })));
-    setSummary((prev) => ({ ...prev, unread: 0 }));
-  };
-
-  const handleDelete = async (id: string) => {
-    // await notificationService.deleteById(id);
-    setLogs((prev) => prev.filter((n) => n.id !== id));
+  const handleDelete = (id: string) => {
+    deleteNotification(id);
     if (selected?.id === id) setSelected(null);
   };
 
@@ -134,19 +110,20 @@ export function Notification() {
         </div>
         <div className="flex gap-2">
           <button
-            onClick={fetchLogs}
+            onClick={() => window.location.reload()}
             className="flex items-center gap-2 px-3 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className="w-4 h-4" />
             Refresh
           </button>
-          <button
-            onClick={handleMarkAllRead}
-            className="flex items-center gap-2 px-3 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
-          >
-            <CheckCheck className="w-4 h-4" />
-            Mark all read
-          </button>
+        <button
+          onClick={markAllAsRead}
+          disabled={summary.unread === 0}
+          className="flex items-center gap-2 px-3 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50"
+        >
+          <CheckCheck className="w-4 h-4" />
+          Mark all read
+        </button>
         </div>
       </div>
 
@@ -229,14 +206,14 @@ export function Notification() {
                       onClick={() => setSelected(n)}
                       className={`cursor-pointer hover:bg-gray-50 transition-colors ${isUnread ? 'bg-indigo-50/30' : ''} ${selected?.id === n.id ? 'bg-indigo-50' : ''}`}
                     >
-                      <td className="px-4 py-3 font-mono text-gray-500">{n.id}</td>
+                      <td className="px-4 py-3 font-mono text-gray-500 text-sm">{n.id.substring(0, 8)}</td>
                       <td className="px-4 py-3"><TypeBadge type={n.type} /></td>
                       <td className="px-4 py-3 font-medium text-gray-900 flex items-center gap-2">
                         {isUnread && <span className="w-2 h-2 rounded-full bg-indigo-500 flex-shrink-0" />}
                         <span className="line-clamp-1">{n.title}</span>
                       </td>
                       <td className="px-4 py-3 text-gray-500 hidden lg:table-cell">{n.source}</td>
-                      <td className="px-4 py-3 text-gray-500 hidden md:table-cell whitespace-nowrap">{n.timestamp}</td>
+                      <td className="px-4 py-3 text-gray-500 hidden md:table-cell whitespace-nowrap text-sm">{new Date(n.timestamp).toLocaleString()}</td>
                       <td className="px-4 py-3">
                         <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${isUnread ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-500'}`}>
                           {isUnread ? 'Unread' : 'Read'}
@@ -320,7 +297,7 @@ export function Notification() {
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-gray-500">ID</span>
-                <span className="font-mono text-gray-700">{selected.id}</span>
+                <span className="font-mono text-gray-700 text-xs">{selected.id.substring(0, 12)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Source</span>
@@ -328,7 +305,7 @@ export function Notification() {
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Timestamp</span>
-                <span className="text-gray-700 text-xs">{selected.timestamp}</span>
+                <span className="text-gray-700 text-xs">{new Date(selected.timestamp).toLocaleString()}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Status</span>
