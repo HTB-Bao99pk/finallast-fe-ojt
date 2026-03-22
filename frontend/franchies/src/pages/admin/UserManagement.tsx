@@ -7,6 +7,7 @@ import {
   getCurrentUser,
 } from "@/services/userManagementService";
 import type { CurrentUserProfile, CreateAccountRequest } from "@/types/user.types";
+import api from "@/api/axios";
 
 const DEFAULT_CREATE_PAYLOAD: CreateAccountRequest = {
   email: "",
@@ -24,6 +25,7 @@ export default function UserManagement() {
   const [userId, setUserId] = useState("");
   const [roleName, setRoleName] = useState("STAFF");
   const [currentUser, setCurrentUser] = useState<CurrentUserProfile | null>(null);
+  const [allUsers, setAllUsers] = useState<any[]>([]);
   const [resultMessage, setResultMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -107,6 +109,24 @@ export default function UserManagement() {
       setMessage(response.message || "Fetch current user success.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Fetch current user failed.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGetAllUsers = async () => {
+    setSubmitting(true);
+    setMessage("");
+    try {
+      const response = await api.get("/auth-service/admin/customers/all-profile");
+      if (response.data?.success && Array.isArray(response.data?.data)) {
+        setAllUsers(response.data.data);
+        setMessage(`Fetched ${response.data.data.length} users successfully.`);
+      } else {
+        setMessage("Failed to fetch users");
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Fetch all users failed.");
     } finally {
       setSubmitting(false);
     }
@@ -266,6 +286,52 @@ export default function UserManagement() {
         <pre className="overflow-x-auto rounded-lg bg-gray-100 p-4 text-xs text-gray-700">
           {JSON.stringify(currentUser, null, 2)}
         </pre>
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+        <h2 className="text-lg font-semibold text-gray-900">All Users</h2>
+        <button
+          type="button"
+          onClick={handleGetAllUsers}
+          disabled={submitting}
+          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {submitting ? "Loading..." : "Get All Users"}
+        </button>
+        {allUsers.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 border-b border-gray-200">
+                <tr>
+                  <th className="text-left px-4 py-2 font-medium text-gray-600">ID</th>
+                  <th className="text-left px-4 py-2 font-medium text-gray-600">Name</th>
+                  <th className="text-left px-4 py-2 font-medium text-gray-600">Email</th>
+                  <th className="text-left px-4 py-2 font-medium text-gray-600">Phone</th>
+                  <th className="text-left px-4 py-2 font-medium text-gray-600">Status</th>
+                  <th className="text-left px-4 py-2 font-medium text-gray-600">Role</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {allUsers.map((user) => (
+                  <tr key={user.id} className="hover:bg-gray-50">
+                    <td className="px-4 py-2 text-gray-700 font-mono text-xs">{user.id.substring(0, 8)}...</td>
+                    <td className="px-4 py-2 text-gray-700">{user.name || "-"}</td>
+                    <td className="px-4 py-2 text-gray-700">{user.email || "-"}</td>
+                    <td className="px-4 py-2 text-gray-700">{user.phone || "-"}</td>
+                    <td className="px-4 py-2">
+                      <span className={`inline-block px-2 py-1 rounded text-xs font-medium ${
+                        user.status === "ACTIVE" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-700"
+                      }`}>
+                        {user.status || "-"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2 text-gray-700">{user.role || "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
