@@ -108,3 +108,25 @@ export const SUPPLIER_SERVICE_URL =
 
 export const SUPPLIER_SERVICE_PRODUCT_URL =
   "/api/supplier-service/suppliers/products";
+
+  
+// ============================================================
+// Contract Service APIs
+// ============================================================
+
+export const CONTRACT_BASE_URL = "/api/contracts";
+
+export const CONTRACT_BY_ID_URL = (id: string) =>
+  `/api/contracts/${id}`;
+
+export const CONTRACT_SEARCH_URL =
+  "/api/contracts/search";
+
+export const CONTRACT_ACTIVATE_URL = (id: string) =>
+  `/api/contracts/${id}/activate`;
+
+export const CONTRACT_RENEW_URL = (id: string) =>
+  `/api/contracts/${id}/renew`;
+
+export const CONTRACT_TERMINATE_URL = (id: string) =>
+  `/api/contracts/${id}/terminate`;
