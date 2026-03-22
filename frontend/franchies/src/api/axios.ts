@@ -68,17 +68,16 @@ api.interceptors.request.use(
       config.skipAuth ||
       config.headers?.['X-Skip-Auth'] === 'true';
 
-    // 👉 DEBUG: Log for PATCH requests to change role endpoint
-    if (config.method?.toUpperCase() === 'PATCH' && fullUrl?.includes('role')) {
-      console.log("[axios] ========== PATCH ROLE REQUEST DEBUG ==========");
+    // 👉 DEBUG: Log for PATCH requests to deactivate or lock endpoint
+    if (config.method?.toUpperCase() === 'PATCH' && (fullUrl?.includes('deactivate') || fullUrl?.includes('lock'))) {
+      console.log("[axios] ========== PATCH REQUEST DEBUG ==========");
       console.log("[axios] URL:", fullUrl);
       console.log("[axios] Method:", config.method?.toUpperCase());
       console.log("[axios] isPublicAuthEndpoint:", isPublicAuthEndpoint);
       console.log("[axios] skipAuth:", skipAuth);
       console.log("[axios] Token available:", !!token);
-      console.log("[axios] Token prefix:", token ? token.substring(0, 20) + '...' : 'N/A');
       console.log("[axios] Request body:", config.data);
-      console.log("[axios] Headers before attachment:", config.headers);
+      console.log("[axios] Headers:", config.headers);
     }
 
     // 👉 attach token nếu cần
@@ -90,10 +89,9 @@ api.interceptors.request.use(
         authHeader: config.headers.Authorization.substring(0, 20) + '...'
       });
       
-      // 👉 DEBUG: Log for PATCH role
-      if (config.method?.toUpperCase() === 'PATCH' && fullUrl?.includes('role')) {
+      // 👉 DEBUG: Log for PATCH requests
+      if (config.method?.toUpperCase() === 'PATCH' && (fullUrl?.includes('deactivate') || fullUrl?.includes('lock'))) {
         console.log("[axios] Token ATTACHED to Authorization header");
-        console.log("[axios] Authorization header:", config.headers.Authorization?.substring(0, 30) + '...');
         console.log("[axios] ================================================");
       }
     } else if (!token) {

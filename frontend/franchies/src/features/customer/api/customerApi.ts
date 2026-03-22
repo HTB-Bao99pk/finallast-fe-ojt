@@ -69,6 +69,23 @@ export const searchCustomers = async (
       totalElements: response.data?.data?.totalElements,
       message: response.data?.message
     });
+    
+    // LOG RAW CUSTOMER DATA when filtering by status
+    if (payload.status && response.data?.data?.content?.length > 0) {
+      console.log('[customerApi] 🔍 RAW CUSTOMERS FOR STATUS FILTER:', {
+        filterStatus: payload.status,
+        customers: response.data.data.content.slice(0, 3).map(c => ({
+          id: c.id,
+          name: c.name,
+          status: c.status,
+          // Log all fields to see if status is named differently
+          allFields: Object.keys(c)
+        }))
+      });
+    } else if (payload.status) {
+      console.log('[customerApi] ⚠️ NO CUSTOMERS RETURNED for status:', payload.status);
+    }
+    
     return response.data;
   } catch (error) {
     console.error('[customerApi] Error searching customers:', {
@@ -101,6 +118,20 @@ export const getAllCustomerProfiles = async (): Promise<{
       dataLength: response.data?.data?.length || 0,
       message: response.data?.message
     });
+    
+    // LOG RAW DATA to see what status values we have
+    if (response.data?.data?.length > 0) {
+      console.log('[customerApi] 🔍 RAW ALL CUSTOMERS DATA:', {
+        totalCount: response.data.data.length,
+        customers: response.data.data.map(c => ({
+          id: c.id,
+          name: c.name,
+          status: c.status,
+          allFields: Object.keys(c)
+        }))
+      });
+    }
+    
     return response.data;
   } catch (error) {
     console.error('[customerApi] Error fetching all customer profiles:', {

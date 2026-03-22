@@ -128,13 +128,29 @@ export const deactivateUser = async (
   userId: string
 ): Promise<ApiResponse> => {
   try {
-    console.log(`[userManagementApi] Deactivating user ${userId}`);
+    const endpoint = DEACTIVATE_USER_URL(userId);
+    console.log(`[userManagementApi] ===== DEACTIVATE START =====`);
+    console.log(`[userManagementApi] Endpoint: ${endpoint}`);
+    console.log(`[userManagementApi] Method: PATCH`);
+    console.log(`[userManagementApi] User ID: ${userId}`);
 
     // Call real API
-    const response = await api.patch<ApiResponse>(
-      DEACTIVATE_USER_URL(userId)
-    );
-    console.log("[userManagementApi] Deactivate response:", response.data);
+    const response = await api.patch<ApiResponse>(endpoint);
+    console.log("[userManagementApi] Deactivate API response:", {
+      statusCode: response.data?.statusCode,
+      success: response.data?.success,
+      message: response.data?.message,
+      dataKeys: response.data?.data ? Object.keys(response.data.data) : 'no data',
+      data: response.data?.data,
+    });
+    
+    // Check if data contains a status field
+    if (response.data?.data && typeof response.data.data === 'object' && 'status' in response.data.data) {
+      console.warn("[userManagementApi] ⚠️  API returned customer data with status:", (response.data.data as any).status);
+      console.warn("[userManagementApi] Frontend will IGNORE this and use INACTIVE instead");
+    }
+    
+    console.log(`[userManagementApi] ===== DEACTIVATE END =====`);
     return response.data;
   } catch (error) {
     console.error("[userManagementApi] Error deactivating user:", error);
