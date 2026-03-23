@@ -158,8 +158,7 @@ function buildCandidates(path: string): string[] {
 function toUrl(path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
 
-  const apiBase =
-    import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '' : API_GATE_WAY);
+  const apiBase = import.meta.env.VITE_API_URL || API_GATE_WAY;
 
   if (!apiBase) return path;
 
@@ -210,7 +209,10 @@ export async function http(path: string, options: HttpOptions = {}) {
       ...callerHeaders,
     };
 
-    headers['ngrok-skip-browser-warning'] = '1';
+    // Only attach this header for ngrok domains to avoid unnecessary CORS preflight constraints.
+    if (/ngrok(?:-free)?\.(app|io)/i.test(url)) {
+      headers['ngrok-skip-browser-warning'] = '1';
+    }
 
     if (options.body instanceof FormData) {
       delete headers['Content-Type'];
