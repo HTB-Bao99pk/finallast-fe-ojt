@@ -109,6 +109,8 @@ import NotificationPage from "../../pages/customer/NotificationPage";
 import CustomerPortalPage from "../../pages/customer/CustomerPortalPage";
 import CreateSupplierProduct from "@/pages/supplier/CreateSupplierProduct";
 
+import NotificationDashboardPage from "@/features/notification/pages/NotificationDashboardPage";
+
 export const router = createBrowserRouter([
   // ── Public guest routes ────────────────────────────────────────────────────
   {
@@ -168,6 +170,7 @@ export const router = createBrowserRouter([
       { path: "warehouse-mapping", Component: WarehouseMapping },
       { path: "supplier-approval", Component: SupplierMappingApproval },
       { path: "notification", Component: Notification },
+      { path: "notifications", Component: NotificationDashboardPage },
 
       // Warehouse Management
       { path: "warehouse", Component: WarehouseDashboard },
