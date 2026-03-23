@@ -145,10 +145,10 @@ export async function verifyToken(token: string) {
   }
 }
 
-// ===== 7. FORGOT PASSWORD =====
+// ===== 7. FORGOT PASSWORD - SEND OTP =====
 export async function forgotPassword(email: string) {
   const payload = { email };
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/forgot-password`;
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/password/forgot`;
   
   try {
     console.log('[authApi.forgotPassword] Calling:', url);
@@ -167,19 +167,48 @@ export async function forgotPassword(email: string) {
   }
 }
 
-// ===== 8. RESET PASSWORD =====
-export async function resetPassword(token: string, newPassword: string) {
-  const payload = { token, newPassword };
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/reset-password`;
+// ===== 7.5 VERIFY OTP =====
+export async function verifyOTP(email: string, otp: string) {
+  const payload = { email, otp };
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/password/verify-otp`;
   
   try {
+    console.log('[authApi.verifyOTP] Calling:', url);
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
 
-    if (!response.ok) throw new Error('Reset password failed');
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || 'OTP verification failed');
+    }
+    const data = await response.json();
+    return data?.data ?? data;
+  } catch (error) {
+    console.error('[authApi.verifyOTP] Error:', error);
+    throw error;
+  }
+}
+
+// ===== 8. RESET PASSWORD =====
+export async function resetPassword(resetToken: string, newPassword: string) {
+  const payload = { resetToken, newPassword };
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/password/reset`;
+  
+  try {
+    console.log('[authApi.resetPassword] Calling:', url);
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || 'Reset password failed');
+    }
     const data = await response.json();
     return data?.data ?? data;
   } catch (error) {
@@ -191,7 +220,7 @@ export async function resetPassword(token: string, newPassword: string) {
 // ===== 9. CHANGE PASSWORD =====
 export async function changePassword(token: string, oldPassword: string, newPassword: string) {
   const payload = { token, oldPassword, newPassword };
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/reset-password`;
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/password/reset`;
   
   try {
     console.log('[authApi.changePassword] Calling:', url);

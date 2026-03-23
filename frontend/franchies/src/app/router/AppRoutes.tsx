@@ -14,6 +14,7 @@ import { Settings } from "../../components/Settings";
 import { Login } from "../../pages/auth/Login";
 import { Register } from "../../pages/auth/Register";
 import { ForgotPassword } from "../../pages/auth/ForgotPassword";
+import { VerifyOTP } from "../../pages/auth/VerifyOTP";
 import { ResetPassword } from "../../pages/auth/ResetPassword";
 // Guest pages
 import GuestPage from "../../pages/guest/GuestPage";
@@ -126,6 +127,11 @@ export const router = createBrowserRouter([
   {
     path: "/forgot-password",
     Component: ForgotPassword,
+    ErrorBoundary,
+  },
+  {
+    path: "/verify-otp",
+    Component: VerifyOTP,
     ErrorBoundary,
   },
   {
