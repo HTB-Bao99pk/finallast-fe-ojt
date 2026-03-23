@@ -126,6 +126,12 @@ export function Register() {
         });
       }
 
+      // Track registration event (only flag, no PII)
+      localStorage.setItem('user_registered', JSON.stringify({
+        timestamp: new Date().toISOString(),
+        activity: 'Registration',
+      }));
+
       setSuccess(true);
     } catch (err) {
       setError((err as any)?.message || 'Không thể hoàn tất đăng ký lúc này. Vui lòng thử lại.');
