@@ -38,6 +38,13 @@ import ActionDropdown from "../../../components/ActionDropdown";
 import type { Customer } from "../../../types/customer.types";
 
 // ============================================================
+// TEMPORARY FEATURE FLAG: Hide INACTIVE status from UI
+// TODO: Remove this flag once backend status flow is fixed
+// Reason: Current backend logic converts INACTIVE to LOCKED unexpectedly
+// ============================================================
+const SHOW_INACTIVE_STATUS = false;
+
+// ============================================================
 // Helper function to compute status counts
 // ============================================================
 const computeCustomerSummaryStats = (customers: Customer[]) => {
@@ -46,13 +53,11 @@ const computeCustomerSummaryStats = (customers: Customer[]) => {
     active: 0,
     inactive: 0,
     locked: 0,
-    suspended: 0,
   };
   customers.forEach((c) => {
     if (c.status === "ACTIVE") counts.active++;
     else if (c.status === "INACTIVE") counts.inactive++;
     else if (c.status === "LOCKED") counts.locked++;
-    else if (c.status === "SUSPENDED") counts.suspended++;
   });
   return counts;
 };
@@ -126,7 +131,7 @@ export default function AdminCustomerListPage() {
               inactive: res.data.filter(c => c.status === "INACTIVE").length,
               locked: res.data.filter(c => c.status === "LOCKED").length,
               suspended: res.data.filter(c => c.status === "SUSPENDED").length,
-              deleted: res.data.filter(c => c.status === "DELETED").length,
+
             },
             sampleAccounts: res.data.slice(0, 3).map(c => ({
               id: c.id,
@@ -437,9 +442,7 @@ export default function AdminCustomerListPage() {
     const variants: Record<string, string> = {
       ACTIVE: "bg-green-100 text-green-800",
       INACTIVE: "bg-gray-100 text-gray-800",
-      SUSPENDED: "bg-yellow-100 text-yellow-800",
       LOCKED: "bg-red-100 text-red-800",
-      DELETED: "bg-red-100 text-red-800",
     };
     return variants[status] || "bg-gray-100 text-gray-800";
   };
@@ -448,10 +451,9 @@ export default function AdminCustomerListPage() {
   const getStatusLabel = (status: string) => {
     const labels: Record<string, string> = {
       ACTIVE: "Active",
-      INACTIVE: "Inactive",
-      SUSPENDED: "Suspended",
+      // TEMPORARILY HIDDEN: Inactive label - see SHOW_INACTIVE_STATUS flag
+      // INACTIVE: "Inactive",
       LOCKED: "Locked",
-      DELETED: "Deleted",
     };
     const result = labels[status] || status;
     if (process.env.NODE_ENV === 'development' && (status === "INACTIVE" || status === "LOCKED")) {
@@ -489,12 +491,12 @@ export default function AdminCustomerListPage() {
           className="flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white"
         >
           <Plus className="w-4 h-4" />
-          Add Customer
+          Add Role
         </Button>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white rounded-lg border border-gray-200 p-4">
           <p className="text-sm text-gray-600">Total Customers</p>
           <p className="text-2xl font-bold text-gray-900 mt-2">
@@ -507,12 +509,13 @@ export default function AdminCustomerListPage() {
             {counts.active}
           </p>
         </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-4">
+        {/* TEMPORARILY HIDDEN: Inactive card - see SHOW_INACTIVE_STATUS flag */}
+        {/* <div className="bg-white rounded-lg border border-gray-200 p-4">
           <p className="text-sm text-gray-600">Inactive</p>
           <p className="text-2xl font-bold text-gray-600 mt-2">
             {counts.inactive}
           </p>
-        </div>
+        </div> */}
         <div className="bg-white rounded-lg border border-gray-200 p-4">
           <p className="text-sm text-gray-600">Locked</p>
           <p className="text-2xl font-bold text-red-600 mt-2">
@@ -559,7 +562,8 @@ export default function AdminCustomerListPage() {
                   allCustomersCount: allCustomers.length,
                   allCustomersByStatus: {
                     active: allCustomers.filter(c => c.status === "ACTIVE").length,
-                    inactive: allCustomers.filter(c => c.status === "INACTIVE").length,
+                    // TEMPORARILY HIDDEN: inactive count - see SHOW_INACTIVE_STATUS flag
+                    // inactive: allCustomers.filter(c => c.status === "INACTIVE").length,
                     locked: allCustomers.filter(c => c.status === "LOCKED").length,
                   }
                 });
@@ -570,10 +574,9 @@ export default function AdminCustomerListPage() {
             >
               <option value="ALL">All</option>
               <option value="ACTIVE">Active</option>
-              <option value="INACTIVE">Inactive</option>
+              {/* TEMPORARILY HIDDEN: Inactive filter option - see SHOW_INACTIVE_STATUS flag */}
+              {SHOW_INACTIVE_STATUS && <option value="INACTIVE">Inactive</option>}
               <option value="LOCKED">Locked</option>
-              <option value="SUSPENDED">Suspended</option>
-              <option value="DELETED">Deleted</option>
             </select>
           </div>
         </div>
@@ -717,8 +720,9 @@ export default function AdminCustomerListPage() {
                                 disabled: isActionLoading,
                               },
                             ] : []),
-                            // ✅ REACTIVATE ACTION - Available only for inactive accounts
-                            ...(customer.status === "INACTIVE" ? [
+                            // TEMPORARILY HIDDEN: Reactivate action - see SHOW_INACTIVE_STATUS flag
+                            // Note: INACTIVE status support is kept in code for future backend changes
+                            ...(SHOW_INACTIVE_STATUS && customer.status === "INACTIVE" ? [
                               {
                                 label: "Reactivate",
                                 onClick: () => handleReactivateClick(customer.id),

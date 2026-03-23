@@ -29,8 +29,8 @@ export interface CustomerDetails {
   email: string;
   address: string;
   phone: string;
-  // ✅ INCLUDES: ACTIVE, INACTIVE, SUSPENDED, LOCKED, DELETED
-  status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "LOCKED" | "DELETED";
+  // ✅ INCLUDES: ACTIVE, INACTIVE, LOCKED, DELETED
+  status: "ACTIVE" | "INACTIVE" | "LOCKED" | "DELETED";
   marketingOptin: boolean;
   isFirstLogin: boolean;
   role: string;
@@ -46,8 +46,8 @@ export interface UpdateCustomerDetailsRequest {
   address: string;
   marketingOptin: boolean;
   franchiseId: string; // UUID
-  // ✅ INCLUDES: ACTIVE, INACTIVE, SUSPENDED, LOCKED, DELETED
-  status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "LOCKED" | "DELETED";
+  // ✅ INCLUDES: ACTIVE, INACTIVE, LOCKED, DELETED
+  status: "ACTIVE" | "INACTIVE" | "LOCKED" | "DELETED";
 }
 
 /**
