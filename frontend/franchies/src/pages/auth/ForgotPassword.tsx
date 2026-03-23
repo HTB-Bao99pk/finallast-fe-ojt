@@ -32,18 +32,18 @@ export function ForgotPassword() {
     setLoading(true);
 
     try {
-      console.log('[ForgotPassword] Sending reset email...');
+      console.log('[ForgotPassword] Sending OTP to email...');
       await forgotPasswordService.forgotPassword({ email });
 
-      console.log('[ForgotPassword] Email sent successfully');
+      console.log('[ForgotPassword] OTP sent successfully');
       setSuccess(true);
 
-      // Redirect to login after 3 seconds
+      // Redirect to OTP verification after 2 seconds
       setTimeout(() => {
-        navigate('/login');
-      }, 3000);
+        navigate('/verify-otp', { state: { email } });
+      }, 2000);
     } catch (err: any) {
-      const message = err?.message || 'Failed to send reset email. Please try again.';
+      const message = err?.message || 'Failed to send OTP. Please try again.';
       console.error('[ForgotPassword] Error:', message);
       setError(message);
     } finally {
@@ -71,13 +71,13 @@ export function ForgotPassword() {
               <div>
                 <h3 className="text-xl font-semibold mb-4 text-white">Quên mật khẩu?</h3>
                 <p className="text-amber-100 leading-relaxed">
-                  Nhập địa chỉ email đã đăng kí. Chúng tôi sẽ gửi cho bạn một liên kết để đặt lại mật khẩu.
+                  Nhập địa chỉ email đã đăng kí. Chúng tôi sẽ gửi cho bạn một mã OTP để xác nhận danh tính.
                 </p>
               </div>
 
               <div className="bg-amber-800/50 rounded-lg p-4 border border-amber-700">
                 <p className="text-sm text-amber-100">
-                  ⚠️ Liên kết đặt lại mật khẩu sẽ hết hạn sau 30 phút vì lý do bảo mật.
+                  ⏰ Mã OTP sẽ hết hạn sau 10 phút vì lý do bảo mật.
                 </p>
               </div>
             </div>
@@ -100,7 +100,7 @@ export function ForgotPassword() {
               <div className="mb-8">
                 <h2 className="text-3xl font-bold text-gray-900 mb-2">Quên mật khẩu</h2>
                 <p className="text-gray-600">
-                  Nhập email để nhận liên kết đặt lại mật khẩu
+                  Nhập email để nhận mã OTP xác nhận
                 </p>
               </div>
 
@@ -139,10 +139,10 @@ export function ForgotPassword() {
                   {loading ? (
                     <>
                       <Loader className="w-4 h-4 animate-spin" />
-                      Đang gửi...
+                      Đang gửi OTP...
                     </>
                   ) : (
-                    'Gửi liên kết đặt lại mật khẩu'
+                    'Gửi mã OTP'
                   )}
                 </button>
 
@@ -162,26 +162,26 @@ export function ForgotPassword() {
 
               <div>
                 <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                  Email đã được gửi!
+                  OTP đã được gửi!
                 </h2>
                 <p className="text-gray-600 mb-4">
-                  Vui lòng kiểm tra email của bạn để nhận liên kết đặt lại mật khẩu.
+                  Vui lòng kiểm tra email của bạn để nhận mã OTP 6 chữ số.
                 </p>
                 <p className="text-sm text-gray-500">
-                  Liên kết sẽ hết hạn sau 30 phút.
+                  OTP sẽ hết hạn sau 10 phút.
                 </p>
               </div>
 
               <div className="pt-4 border-t border-gray-200">
                 <p className="text-sm text-gray-600 mb-4">
-                  Quay trở lại trang đăng nhập trong{' '}
-                  <span className="font-semibold text-amber-600">3 giây</span>...
+                  Chuyển hướng đến xác nhận OTP trong{' '}
+                  <span className="font-semibold text-amber-600">2 giây</span>...
                 </p>
                 <button
-                  onClick={() => navigate('/login')}
+                  onClick={() => navigate('/verify-otp', { state: { email } })}
                   className="text-amber-600 hover:text-amber-700 font-medium"
                 >
-                  Quay l?i ngay
+                  Tiếp tục ngay
                 </button>
               </div>
             </div>

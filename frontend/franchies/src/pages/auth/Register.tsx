@@ -23,32 +23,8 @@ type RegisterForm = {
   confirmPassword: string;
   address: string;
   phone: string;
-  role: string;
   franchiseId: string;
 };
-
-const REGISTRATION_ROLES = [
-  {
-    value: 'CUSTOMER',
-    label: 'Customer',
-    description: 'Loyalty program & personalized offers',
-  },
-  {
-    value: 'STAFF',
-    label: 'Staff',
-    description: 'Serve guests and manage shift tasks',
-  },
-  {
-    value: 'MANAGER',
-    label: 'Manager',
-    description: 'Oversee store operations and teams',
-  },
-  {
-    value: 'ADMIN',
-    label: 'Admin',
-    description: 'System configuration and franchise oversight',
-  },
-];
 
 const FRANCHISE_OPTIONS = [
   { id: '3fa85f64-5717-4562-b3fc-2c963f66afa6', label: 'Capital Coffee Saigon' },
@@ -64,7 +40,6 @@ export function Register() {
     confirmPassword: '',
     address: '',
     phone: '',
-    role: REGISTRATION_ROLES[0].value,
     franchiseId: FRANCHISE_OPTIONS[0].id,
   });
   const [showPassword, setShowPassword] = useState(false);
@@ -77,10 +52,6 @@ export function Register() {
     (field: keyof RegisterForm) => (event: ChangeEvent<HTMLInputElement>) => {
       setForm((prev) => ({ ...prev, [field]: event.target.value }));
     };
-
-  const handleRoleSelect = (role: string) => {
-    setForm((prev) => ({ ...prev, role }));
-  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -105,26 +76,16 @@ export function Register() {
 
     setLoading(true);
     try {
-      if (form.role === 'CUSTOMER') {
-        // Customer registration needs all fields
-        await registerCustomer({
-          name: form.name.trim(),
-          email: form.email.trim(),
-          password: form.password,
-          address: form.address.trim(),
-          phone: form.phone.trim(),
-          role: form.role,
-          franchiseId: form.franchiseId,
-        });
-      } else {
-        // Staff/Manager/Admin registration
-        await register({
-          email: form.email.trim(),
-          password: form.password,
-          fullName: form.name.trim(),
-          role: form.role,
-        });
-      }
+      // Customer registration
+      await registerCustomer({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        address: form.address.trim(),
+        phone: form.phone.trim(),
+        role: 'CUSTOMER',
+        franchiseId: form.franchiseId,
+      });
 
       // Track registration event (only flag, no PII)
       localStorage.setItem('user_registered', JSON.stringify({
@@ -190,7 +151,7 @@ export function Register() {
             <>
               <div className="mb-6">
                 <h2 className="text-3xl font-bold text-gray-900 mb-1">Tạo tài khoản mới</h2>
-                <p className="text-gray-600 text-sm">Chọn vai trò phù hợp để bắt đầu.</p>
+                <p className="text-gray-600 text-sm">Điền thông tin của bạn để bắt đầu.</p>
               </div>
 
               <form className="space-y-6" onSubmit={handleSubmit}>
@@ -233,27 +194,6 @@ export function Register() {
                       className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
                       required
                     />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Vai trò</label>
-                  <div className="grid grid-cols-2 gap-3">
-                    {REGISTRATION_ROLES.map((roleOption) => (
-                      <button
-                        key={roleOption.value}
-                        type="button"
-                        onClick={() => handleRoleSelect(roleOption.value)}
-                        className={`p-4 border rounded-xl text-left transition-all ${
-                          form.role === roleOption.value
-                            ? 'border-amber-500 bg-amber-50 shadow-inner'
-                            : 'border-gray-200 hover:border-gray-300'
-                        }`}
-                      >
-                        <p className="text-sm font-medium text-gray-900">{roleOption.label}</p>
-                        <p className="text-xs text-gray-500 mt-1">{roleOption.description}</p>
-                      </button>
-                    ))}
                   </div>
                 </div>
 
