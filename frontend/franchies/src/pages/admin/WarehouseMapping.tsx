@@ -1,26 +1,9 @@
 import { useState, useMemo } from 'react';
 import { Warehouse, Plus, Save, Search, ChevronDown, CheckCircle, X, AlertTriangle } from 'lucide-react';
-// ── Mock Data ─────────────────────────────────────────────────────────────────
-const FRANCHISES = [
-    { id: 'fr-001', code: 'CC-HN-001', name: 'Capital Coffee Hoàn Kiếm', region: 'North' },
-    { id: 'fr-002', code: 'CC-HN-002', name: 'Capital Coffee Đống Đa', region: 'North' },
-    { id: 'fr-003', code: 'CC-HCM-001', name: 'Capital Coffee District 1', region: 'South' },
-    { id: 'fr-004', code: 'CC-HCM-002', name: 'Capital Coffee District 7', region: 'South' },
-    { id: 'fr-007', code: 'CC-HP-001', name: 'Capital Coffee Hải Phòng', region: 'North' },
-    { id: 'fr-008', code: 'CC-BD-001', name: 'Capital Coffee Bình Dương', region: 'South' },
-    { id: 'fr-009', code: 'CC-HUE-001', name: 'Capital Coffee Huế', region: 'Central' },
-];
-const WAREHOUSES = [
-    { id: 'wh-001', code: 'WH-HN-01', name: 'Hanoi Central Warehouse', address: '45 Cầu Giấy, Hà Nội', region: 'North', capacity: 1000, currentUsage: 720 },
-    { id: 'wh-002', code: 'WH-HCM-01', name: 'HCMC South Warehouse', address: '120 Nguyễn Văn Linh, Q7, TP.HCM', region: 'South', capacity: 1500, currentUsage: 980 },
-    { id: 'wh-003', code: 'WH-DN-01', name: 'Da Nang Central Depot', address: '88 Điện Biên Phủ, Đà Nẵng', region: 'Central', capacity: 600, currentUsage: 310 },
-];
-const INITIAL_MAPPINGS = [
-    { franchiseId: 'fr-001', warehouseId: 'wh-001', assignedAt: '2025-01-10', assignedBy: 'logistics@capitalcoffee.com' },
-    { franchiseId: 'fr-002', warehouseId: 'wh-001', assignedAt: '2025-02-15', assignedBy: 'logistics@capitalcoffee.com' },
-    { franchiseId: 'fr-004', warehouseId: 'wh-002', assignedAt: '2025-05-10', assignedBy: 'logistics@capitalcoffee.com' },
-    { franchiseId: 'fr-007', warehouseId: 'wh-001', assignedAt: '2025-03-22', assignedBy: 'logistics@capitalcoffee.com' },
-];
+// Data should come from API or runtime sources
+const FRANCHISES: any[] = [];
+const WAREHOUSES: any[] = [];
+const INITIAL_MAPPINGS: any[] = [];
 // ── Toast ─────────────────────────────────────────────────────────────────────
 function Toast({ msg, onClose }) {
     return (<div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-gray-900 text-white px-5 py-3 rounded-xl shadow-xl">

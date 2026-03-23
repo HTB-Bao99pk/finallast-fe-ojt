@@ -1,19 +1,18 @@
-import axios from "axios";
-
-const API_URL = "http://localhost:8083/api/v1/engagement/admin/rewards";
+import api from "../api/axios";
+import { REWARD_BASE_URL } from "../constants/apiEndPoint";
 
 export const getActiveRewards = async () => {
-  const response = await axios.get(`${API_URL}/active`);
+  const response = await api.get(`${REWARD_BASE_URL}/active`);
   return response.data;
 };
 
 export const getRewards = async () => {
-  const res = await axios.get(API_URL);
+  const res = await api.get(REWARD_BASE_URL);
   return res.data;
 };
 
 export const getRewardById = async (id: number) => {
-  const res = await axios.get(`${API_URL}/${id}`);
+  const res = await api.get(`${REWARD_BASE_URL}/${id}`);
   return res.data;
 };
 
@@ -40,7 +39,7 @@ export const createReward = async (data: any) => {
     formData.append("imageFile", data.imageUrl);
   }
 
-  const res = await axios.post(API_URL, formData);
+  const res = await api.post(REWARD_BASE_URL, formData);
 
   return res.data;
 };
@@ -66,12 +65,12 @@ export const updateReward = async (id: number, data: any) => {
     formData.append("imageFile", data.imageUrl);
   }
 
-  const res = await axios.put(`${API_URL}/${id}`, formData);
+  const res = await api.put(`${REWARD_BASE_URL}/${id}`, formData);
 
   return res.data;
 };
 
 export const deleteReward = async (id: number) => {
-  const res = await axios.delete(`${API_URL}/${id}`);
+  const res = await api.delete(`${REWARD_BASE_URL}/${id}`);
   return res.data;
 };

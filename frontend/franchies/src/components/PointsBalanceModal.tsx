@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { X, Star, TrendingUp, Award, CheckCircle } from 'lucide-react';
 import type { PointsBalanceResponse } from '../types/reward';
+import pointsBalanceService from '../services/PointsBalanceService';
 import './PointsBalanceModal.css';
 
 interface PointsBalanceModalProps {
@@ -8,28 +9,6 @@ interface PointsBalanceModalProps {
   defaultCustomerId?: number;
   defaultFranchiseId?: number;
 }
-
-// Mock data - 3 customers khớp với DB đã insert
-const MOCK_DATA: Record<string, PointsBalanceResponse> = {
-  '1-1': {
-    customerId: 1, franchiseId: 1,
-    currentPoints: 120, totalEarnedPoints: 120,
-    status: 'ACTIVE',
-    tier: { tierId: 1, tierName: 'BRONZE', minPoints: 0, benefits: 'Basic loyalty member' },
-  },
-  '2-1': {
-    customerId: 2, franchiseId: 1,
-    currentPoints: 720, totalEarnedPoints: 720,
-    status: 'ACTIVE',
-    tier: { tierId: 2, tierName: 'SILVER', minPoints: 500, benefits: '5% extra points on orders' },
-  },
-  '3-1': {
-    customerId: 3, franchiseId: 1,
-    currentPoints: 2100, totalEarnedPoints: 2100,
-    status: 'ACTIVE',
-    tier: { tierId: 3, tierName: 'GOLD', minPoints: 1500, benefits: '10% extra points and special promotions' },
-  },
-};
 
 const PointsBalanceModal = ({
   onClose,
@@ -44,20 +23,34 @@ const PointsBalanceModal = ({
   );
   const [balance, setBalance] = useState<PointsBalanceResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const handleCheck = () => {
+  const handleCheck = async () => {
     if (!customerId || !franchiseId) {
       setError('Vui lòng nhập Customer ID và Franchise ID.');
       return;
     }
+    const customerIdNum = Number(customerId);
+    const franchiseIdNum = Number(franchiseId);
+    if (!Number.isFinite(customerIdNum) || !Number.isFinite(franchiseIdNum) || customerIdNum <= 0 || franchiseIdNum <= 0) {
+      setError('Customer ID và Franchise ID phải là số hợp lệ.');
+      return;
+    }
+
     setError(null);
     setBalance(null);
-    const key = `${customerId}-${franchiseId}`;
-    const found = MOCK_DATA[key];
-    if (found) {
-      setBalance(found);
-    } else {
-      setError(`Không tìm thấy khách hàng ID ${customerId} tại franchise ${franchiseId}.`);
+    setLoading(true);
+    try {
+      const result = await pointsBalanceService.getPointsBalance(customerIdNum, franchiseIdNum);
+      setBalance(result);
+    } catch (err: any) {
+      const message =
+        err?.response?.data?.message ||
+        err?.message ||
+        `Không tìm thấy khách hàng ID ${customerId} tại franchise ${franchiseId}.`;
+      setError(message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -122,9 +115,10 @@ const PointsBalanceModal = ({
           <button
             className="pb-check-btn"
             onClick={handleCheck}
+            disabled={loading}
           >
             <TrendingUp size={16} />
-            Kiểm tra điểm
+            {loading ? 'Đang kiểm tra...' : 'Kiểm tra điểm'}
           </button>
         </div>
 

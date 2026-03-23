@@ -1,40 +1,14 @@
 import { useState } from 'react';
 import { CheckCircle, XCircle, Save, X, ChevronDown } from 'lucide-react';
-// ── Shared Mock Data ──────────────────────────────────────────────────────────
-const FRANCHISES = [
-    { id: 'fr-001', code: 'CC-HN-001', name: 'Capital Coffee Hoàn Kiếm' },
-    { id: 'fr-002', code: 'CC-HN-002', name: 'Capital Coffee Đống Đa' },
-    { id: 'fr-003', code: 'CC-HCM-001', name: 'Capital Coffee District 1' },
-    { id: 'fr-004', code: 'CC-HCM-002', name: 'Capital Coffee District 7' },
-    { id: 'fr-007', code: 'CC-HP-001', name: 'Capital Coffee Hải Phòng' },
-    { id: 'fr-008', code: 'CC-BD-001', name: 'Capital Coffee Bình Dương' },
-];
-const MENU_PROFILES = [
-    { id: 'mp-001', label: 'Standard Menu v3.2 (2026)' },
-    { id: 'mp-002', label: 'Premium Menu v2.0' },
-    { id: 'mp-003', label: 'Seasonal Menu — Spring 2026' },
-    { id: 'mp-004', label: 'Compact Menu (Low-volume stores)' },
-];
-const WAREHOUSES = [
-    { id: 'wh-001', label: 'HN Central Warehouse' },
-    { id: 'wh-002', label: 'HCM South Warehouse' },
-    { id: 'wh-003', label: 'Da Nang Central Depot' },
-];
-const SUPPLIERS = [
-    { id: 'sp-001', name: 'FreshBean Co. Ltd.', category: 'Coffee Beans', status: 'APPROVED' },
-    { id: 'sp-002', name: 'Dairy Fresh Vietnam', category: 'Dairy', status: 'APPROVED' },
-    { id: 'sp-003', name: 'Sweet Syrups JSC', category: 'Syrups & Flavours', status: 'PENDING' },
-    { id: 'sp-004', name: 'CupPack Industries', category: 'Packaging', status: 'APPROVED' },
-    { id: 'sp-005', name: 'CleanBrew Equipment', category: 'Equipment', status: 'PENDING' },
-    { id: 'sp-006', name: 'IceBlock Vietnam', category: 'Ice & Disposables', status: 'REJECTED' },
-];
-// Current assignments mock (franchiseId → values)
-const CURRENT_MENU = { 'fr-001': 'mp-001', 'fr-002': 'mp-001', 'fr-004': 'mp-002' };
-const CURRENT_WH = { 'fr-001': 'wh-001', 'fr-002': 'wh-001', 'fr-004': 'wh-002' };
-const APPROVED_SUPPLIERS = {
-    'fr-001': ['sp-001', 'sp-002', 'sp-004'],
-    'fr-004': ['sp-001', 'sp-002'],
-};
+// ── Shared Data (to be populated from APIs) ───────────────────────────────────
+const FRANCHISES: any[] = [];
+const MENU_PROFILES: any[] = [];
+const WAREHOUSES: any[] = [];
+const SUPPLIERS: any[] = [];
+// Current assignments (empty by default — populate from API)
+const CURRENT_MENU: Record<string, string> = {};
+const CURRENT_WH: Record<string, string> = {};
+const APPROVED_SUPPLIERS: Record<string, string[]> = {};
 // ── Toast helper ──────────────────────────────────────────────────────────────
 function Toast({ msg, onClose }) {
     return (<div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-gray-900 text-white px-5 py-3 rounded-xl shadow-xl animate-in slide-in-from-bottom-4">

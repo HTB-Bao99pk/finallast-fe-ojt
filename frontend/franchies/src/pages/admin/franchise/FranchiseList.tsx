@@ -3,19 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Building2, Eye, Edit2, FileText, Settings, Globe, ChevronUp, ChevronDown, X, AlertTriangle, Power, Ban, CheckCircle, Users, } from 'lucide-react';
 import { createFranchise, getAdminFranchises } from '../../../services/franchiseService';
 import { FranchiseStatusBadge, OnboardingStatusBadge } from '../../../components/franchise/FranchiseBadges';
-// ── Mock Data ─────────────────────────────────────────────────────────────────
-const MOCK = [
-    { franchiseId: 'fr-001', franchiseCode: 'CC-HN-001', franchiseName: 'Capital Coffee Hoàn Kiếm', region: 'North', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', createdAt: '2025-01-10', updatedAt: '2026-02-28' },
-    { franchiseId: 'fr-002', franchiseCode: 'CC-HN-002', franchiseName: 'Capital Coffee Đống Đa', region: 'North', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', createdAt: '2025-02-15', updatedAt: '2026-03-01' },
-    { franchiseId: 'fr-003', franchiseCode: 'CC-HCM-001', franchiseName: 'Capital Coffee District 1', region: 'South', timezone: 'Asia/Ho_Chi_Minh', status: 'PENDING', onboardingStatus: 'IN_PROGRESS', createdAt: '2026-01-20', updatedAt: '2026-03-05' },
-    { franchiseId: 'fr-004', franchiseCode: 'CC-HCM-002', franchiseName: 'Capital Coffee District 7', region: 'South', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', createdAt: '2025-05-10', updatedAt: '2026-02-20' },
-    { franchiseId: 'fr-005', franchiseCode: 'CC-DN-001', franchiseName: 'Capital Coffee Đà Nẵng', region: 'Central', timezone: 'Asia/Ho_Chi_Minh', status: 'SUSPENDED', onboardingStatus: 'COMPLETE', createdAt: '2024-11-01', updatedAt: '2026-01-15' },
-    { franchiseId: 'fr-006', franchiseCode: 'CC-CT-001', franchiseName: 'Capital Coffee Cần Thơ', region: 'South', timezone: 'Asia/Ho_Chi_Minh', status: 'INACTIVE', onboardingStatus: 'NOT_STARTED', createdAt: '2026-02-01', updatedAt: '2026-02-01' },
-    { franchiseId: 'fr-007', franchiseCode: 'CC-HP-001', franchiseName: 'Capital Coffee Hải Phòng', region: 'North', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', createdAt: '2025-03-22', updatedAt: '2026-03-07' },
-    { franchiseId: 'fr-008', franchiseCode: 'CC-BD-001', franchiseName: 'Capital Coffee Bình Dương', region: 'South', timezone: 'Asia/Ho_Chi_Minh', status: 'PENDING', onboardingStatus: 'IN_PROGRESS', createdAt: '2026-02-10', updatedAt: '2026-03-09' },
-    { franchiseId: 'fr-009', franchiseCode: 'CC-HUE-001', franchiseName: 'Capital Coffee Huế', region: 'Central', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', createdAt: '2025-07-01', updatedAt: '2026-02-10' },
-    { franchiseId: 'fr-010', franchiseCode: 'CC-QNH-001', franchiseName: 'Capital Coffee Quy Nhơn', region: 'Central', timezone: 'Asia/Ho_Chi_Minh', status: 'INACTIVE', onboardingStatus: 'NOT_STARTED', createdAt: '2026-03-01', updatedAt: '2026-03-01' },
-];
 const TIMEZONES = ['Asia/Ho_Chi_Minh', 'Asia/Bangkok', 'Asia/Singapore', 'Asia/Tokyo', 'Europe/London', 'America/New_York'];
 const REGIONS = ['North', 'Central', 'South'];
 // ── Pre-activation checklist ───────────────────────────────────────────────────
@@ -32,7 +19,7 @@ function SortIcon({ col, sortKey, sortDir }) {
     return sortDir === 'asc' ? <ChevronUp className="w-3 h-3 ml-1 text-amber-600"/> : <ChevronDown className="w-3 h-3 ml-1 text-amber-600"/>;
 }
 // ── Create Franchise Modal ─────────────────────────────────────────────────────
-function CreateFranchiseModal({ onClose }) {
+function CreateFranchiseModal({ onClose, existingCodes }: { onClose: () => void; existingCodes: string[]; }) {
     const [form, setForm] = useState({ name: '', code: '', address: '', region: 'North', timezone: 'Asia/Ho_Chi_Minh', ownerId: '', contactInfo: '' });
     const [submitted, setSubmitted] = useState(false);
     const [success, setSuccess] = useState(false);
@@ -40,7 +27,7 @@ function CreateFranchiseModal({ onClose }) {
     const [formError, setFormError] = useState('');
     const errors = {
         name: submitted && !form.name ? 'Franchise name is required' : '',
-        code: submitted && !form.code ? 'Franchise code is required' : submitted && MOCK.some(f => f.franchiseCode === form.code) ? 'Code already exists' : '',
+        code: submitted && !form.code ? 'Franchise code is required' : submitted && existingCodes.includes(form.code) ? 'Code already exists' : '',
         address: submitted && !form.address ? 'Address is required' : '',
     };
     const handleSubmit = async () => {
@@ -246,8 +233,8 @@ export function FranchiseList() {
     const navigate = useNavigate();
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('ALL');
-    const [sortKey, setSortKey] = useState('updatedAt');
-    const [sortDir, setSortDir] = useState('desc');
+    const [sortKey, setSortKey] = useState('franchiseCode');
+    const [sortDir, setSortDir] = useState('asc');
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 7;
     const [franchises, setFranchises] = useState([]);
@@ -284,8 +271,7 @@ export function FranchiseList() {
       return () => { mounted = false; };
     }, []);
     const filtered = useMemo(() => {
-      const source = franchises.length ? franchises : MOCK;
-      let list = [...source];
+      let list = [...franchises];
       if (search)
         list = list.filter(f => f.franchiseName.toLowerCase().includes(search.toLowerCase()) || f.franchiseCode.toLowerCase().includes(search.toLowerCase()));
       if (statusFilter !== 'ALL')
@@ -300,15 +286,18 @@ export function FranchiseList() {
     const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
     const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     const statusCounts = useMemo(() => {
-      const source = franchises.length ? franchises : MOCK;
       return {
-        ALL: source.length,
-        ACTIVE: source.filter(f => f.status === 'ACTIVE').length,
-        PENDING: source.filter(f => f.status === 'PENDING').length,
-        SUSPENDED: source.filter(f => f.status === 'SUSPENDED').length,
-        INACTIVE: source.filter(f => f.status === 'INACTIVE').length,
+        ALL: franchises.length,
+        ACTIVE: franchises.filter(f => f.status === 'ACTIVE').length,
+        PENDING: franchises.filter(f => f.status === 'PENDING').length,
+        SUSPENDED: franchises.filter(f => f.status === 'SUSPENDED').length,
+        INACTIVE: franchises.filter(f => f.status === 'INACTIVE').length,
       };
     }, [franchises]);
+    const existingCodes = useMemo(
+      () => franchises.map((f: any) => String(f.franchiseCode || '').toUpperCase()).filter(Boolean),
+      [franchises]
+    );
     return (<div className="space-y-6">
       {loading && (<div className="p-3 text-sm text-gray-600">Loading franchises…</div>)}
       {error && (<div className="p-3 text-sm text-red-600">{error}</div>)}
@@ -350,7 +339,6 @@ export function FranchiseList() {
             { key: 'franchiseName', label: 'Franchise Name' },
             { key: 'region', label: 'Region' },
             { key: 'status', label: 'Status' },
-            { key: 'updatedAt', label: 'Updated At' },
         ]).map(col => (<th key={col.key} onClick={() => handleSort(col.key)} className="text-left py-3 px-4 text-gray-600 font-medium cursor-pointer hover:text-amber-700 select-none">
                     <span className="flex items-center gap-1">{col.label}<SortIcon col={col.key} sortKey={sortKey} sortDir={sortDir}/></span>
                   </th>))}
@@ -376,7 +364,6 @@ export function FranchiseList() {
                     <td className="py-3 px-4">
                       <FranchiseStatusBadge status={fr.status} />
                     </td>
-                    <td className="py-3 px-4 text-gray-500 text-xs">{fr.updatedAt}</td>
                     <td className="py-3 px-4">
                       <OnboardingStatusBadge status={fr.onboardingStatus} />
                     </td>
@@ -407,7 +394,7 @@ export function FranchiseList() {
                     </td>
                   </tr>);
         })}
-              {paged.length === 0 && (<tr><td colSpan={7} className="py-12 text-center text-gray-500">
+              {paged.length === 0 && (<tr><td colSpan={6} className="py-12 text-center text-gray-500">
                   <Building2 className="w-10 h-10 mx-auto mb-2 text-gray-300"/><p>No franchises found.</p>
                 </td></tr>)}
             </tbody>
@@ -426,7 +413,7 @@ export function FranchiseList() {
       </div>
 
       {/* Modals */}
-      {showCreate && <CreateFranchiseModal onClose={() => setShowCreate(false)}/>}
+      {showCreate && <CreateFranchiseModal onClose={() => setShowCreate(false)} existingCodes={existingCodes} />}
       {activateTarget && <ActivateDialog franchise={activateTarget} onClose={() => setActivateTarget(null)}/>}
       {suspendTarget && <SuspendDialog franchise={suspendTarget} onClose={() => setSuspendTarget(null)}/>}
     </div>);

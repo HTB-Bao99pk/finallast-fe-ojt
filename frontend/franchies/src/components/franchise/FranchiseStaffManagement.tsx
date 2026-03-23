@@ -34,21 +34,7 @@ export const FranchiseStaffManagement: React.FC<StaffManagementProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Load staff mappings for the franchise
-  const memoizedLoad = useCallback(() => {
-    loadStaffMappings();
-  }, []);
-
-  useEffect(() => {
-    memoizedLoad();
-  }, [franchiseId, memoizedLoad]);
-
-  // Load available staff
-  useEffect(() => {
-    loadAvailableStaffs();
-  }, []);
-
-  const loadStaffMappings = async () => {
+  const loadStaffMappings = useCallback(async () => {
     try {
       setLoadingState('loading');
       setError(null);
@@ -60,9 +46,9 @@ export const FranchiseStaffManagement: React.FC<StaffManagementProps> = ({
       setError(message);
       setLoadingState('error');
     }
-  };
+  }, [franchiseId]);
 
-  const loadAvailableStaffs = async () => {
+  const loadAvailableStaffs = useCallback(async () => {
     try {
       const response = await getAllStaffs(0, 1000);
       const staffList = (response.content ?? []) as ApiStaff[];
@@ -70,7 +56,17 @@ export const FranchiseStaffManagement: React.FC<StaffManagementProps> = ({
     } catch (err) {
       console.error('Failed to load available staffs:', err);
     }
-  };
+  }, []);
+
+  // Load staff mappings for the franchise
+  useEffect(() => {
+    void loadStaffMappings();
+  }, [loadStaffMappings]);
+
+  // Load available staff
+  useEffect(() => {
+    void loadAvailableStaffs();
+  }, [loadAvailableStaffs]);
 
   const handleAssignStaff = async () => {
     if (!selectedStaffId) {

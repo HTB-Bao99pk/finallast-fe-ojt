@@ -4,10 +4,25 @@ import invoiceService from '../../services/InvoiceService';
 import PaymentService from '../../services/PaymentService';
 import type { InvoiceDetail } from '../../types/Invoice';
 
+type ManagerCheckoutLocationState = {
+  invoiceId?: number;
+};
+
 const ManagerCheckout = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const invoiceId: number = location.state?.invoiceId ?? 1;
+  const locationState = location.state as ManagerCheckoutLocationState | null;
+  const invoiceIdFromState = locationState?.invoiceId;
+  const invoiceIdQueryValue = new URLSearchParams(location.search).get('invoiceId');
+  const invoiceIdFromQuery = invoiceIdQueryValue ? Number(invoiceIdQueryValue) : NaN;
+  const invoiceId =
+    typeof invoiceIdFromState === 'number' &&
+    Number.isFinite(invoiceIdFromState) &&
+    invoiceIdFromState > 0
+      ? invoiceIdFromState
+      : Number.isFinite(invoiceIdFromQuery) && invoiceIdFromQuery > 0
+        ? invoiceIdFromQuery
+        : null;
 
   const [couponCode, setCouponCode] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState('');
@@ -24,6 +39,7 @@ const ManagerCheckout = () => {
 
   const [invoice, setInvoice] = useState<InvoiceDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [invoiceError, setInvoiceError] = useState('');
 
   const availableCoupons = [
     { id: 1, code: 'SUMMER24', discount: 10, discountLabel: '10%', description: 'Khuyến Mãi Hè 2024' },
@@ -48,12 +64,30 @@ const ManagerCheckout = () => {
   const appliedCouponData = availableCoupons.find((c) => c.code === appliedCoupon);
 
   const fetchInvoice = async () => {
+    if (!invoiceId) {
+      setInvoice(null);
+      setInvoiceError(
+        'Chua co invoiceId. Hay mo checkout tu don hang hoac dung duong dan /manager/checkout?invoiceId=<id>.'
+      );
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
+    setInvoiceError('');
+
     try {
       const data = await invoiceService.getInvoice(invoiceId);
       setInvoice(data);
       if (data.appliedCouponCode) setAppliedCoupon(data.appliedCouponCode);
     } catch (error) {
-      console.error('Lỗi tải hóa đơn:', error);
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (status === 404) {
+        setInvoiceError(`Khong tim thay hoa don #${invoiceId}. Vui long kiem tra lai invoiceId.`);
+      } else {
+        setInvoiceError('Khong the tai du lieu checkout. Vui long thu lai.');
+      }
+      console.error('Loi tai hoa don:', error);
     } finally {
       setIsLoading(false);
     }
@@ -61,7 +95,7 @@ const ManagerCheckout = () => {
 
   useEffect(() => {
     fetchInvoice();
-  }, []);
+  }, [invoiceId]);
 
   const startCamera = async () => {
     setQrError('');
@@ -112,6 +146,11 @@ const ManagerCheckout = () => {
   }, []);
 
   const handleApplyQrCode = async (code: string) => {
+    if (!invoiceId) {
+      setQrError('Thieu invoiceId nen khong the ap dung coupon.');
+      return;
+    }
+
     const upperCode = code.trim().toUpperCase();
     if (!upperCode) return;
     const matched = availableCoupons.find((c) => c.code === upperCode);
@@ -131,6 +170,11 @@ const ManagerCheckout = () => {
   };
 
   const handlePlaceOrder = async () => {
+    if (!invoiceId) {
+      setInvoiceError('Thieu invoiceId nen khong the thanh toan.');
+      return;
+    }
+
     setIsOrdering(true);
     try {
       await invoiceService.postCheckout({ invoiceId });
@@ -147,6 +191,11 @@ const ManagerCheckout = () => {
   };
 
   const handleCashPayment = async () => {
+    if (!invoiceId) {
+      setInvoiceError('Thieu invoiceId nen khong the thanh toan.');
+      return;
+    }
+
     setIsCashOrdering(true);
     try {
       await invoiceService.postCheckout({ invoiceId });
@@ -158,6 +207,11 @@ const ManagerCheckout = () => {
   };
 
   const handleApplyCoupon = async () => {
+    if (!invoiceId) {
+      setInvoiceError('Thieu invoiceId nen khong the ap dung coupon.');
+      return;
+    }
+
     if (!couponCode.trim()) return;
     const upperCode = couponCode.toUpperCase();
     const matched = availableCoupons.find((c) => c.code === upperCode);
@@ -173,6 +227,11 @@ const ManagerCheckout = () => {
   };
 
   const handleTogglePoints = async (checked: boolean) => {
+    if (!invoiceId) {
+      setInvoiceError('Thieu invoiceId nen khong the doi diem.');
+      return;
+    }
+
     if (checked) {
       try {
         await invoiceService.postPoint({ invoiceId, points: loyaltyPointsToUse });
@@ -344,6 +403,12 @@ const ManagerCheckout = () => {
           <span className="material-symbols-outlined text-sm text-slate-400">chevron_right</span>
           <span className="text-slate-900 dark:text-white text-sm font-semibold">Admin Thanh toán</span>
         </div>
+
+        {invoiceError && (
+          <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
+            {invoiceError}
+          </div>
+        )}
 
         <div className="flex flex-col lg:flex-row gap-10 items-start">
 
@@ -568,7 +633,7 @@ const ManagerCheckout = () => {
                   <div className="flex flex-col gap-3">
                     <button
                       onClick={handleCashPayment}
-                      disabled={isCashOrdering || isOrdering}
+                      disabled={isCashOrdering || isOrdering || isLoading || !invoiceId || !invoice}
                       className="w-full flex items-center justify-center gap-2 py-4 bg-[#0df259] text-slate-900 font-black rounded-xl hover:shadow-[0_0_20px_rgba(13,242,89,0.3)] transition-all active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed border-0"
                     >
                       {isCashOrdering ? (
@@ -588,7 +653,7 @@ const ManagerCheckout = () => {
                     </button>
                     <button
                       onClick={handlePlaceOrder}
-                      disabled={isOrdering || isCashOrdering}
+                      disabled={isOrdering || isCashOrdering || isLoading || !invoiceId || !invoice}
                       className="w-full flex items-center justify-center gap-2 py-4 bg-[#0df259] text-slate-900 font-black rounded-xl hover:shadow-[0_0_20px_rgba(13,242,89,0.3)] transition-all active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed border-0"
                     >
                       {isOrdering ? (

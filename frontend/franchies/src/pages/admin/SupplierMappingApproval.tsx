@@ -1,13 +1,6 @@
 import { useState, useMemo } from 'react';
 import { ShieldCheck, X, CheckCircle, XCircle, Search, Filter } from 'lucide-react';
-// ── Mock Data ─────────────────────────────────────────────────────────────────
-const MOCK_REQUESTS = [
-    { requestId: 'sr-001', franchiseId: 'fr-003', franchiseCode: 'CC-HCM-001', franchiseName: 'Capital Coffee District 1', supplierId: 'sp-003', supplierName: 'Sweet Syrups JSC', supplierCategory: 'Syrups & Flavours', action: 'ADD', requestedBy: 'manager.hcm001@capitalcoffee.com', requestedAt: '2026-03-10 09:15', status: 'PENDING' },
-    { requestId: 'sr-002', franchiseId: 'fr-008', franchiseCode: 'CC-BD-001', franchiseName: 'Capital Coffee Bình Dương', supplierId: 'sp-005', supplierName: 'CleanBrew Equipment', supplierCategory: 'Equipment', action: 'ADD', requestedBy: 'manager.bd001@capitalcoffee.com', requestedAt: '2026-03-09 14:30', status: 'PENDING' },
-    { requestId: 'sr-003', franchiseId: 'fr-001', franchiseCode: 'CC-HN-001', franchiseName: 'Capital Coffee Hoàn Kiếm', supplierId: 'sp-002', supplierName: 'Dairy Fresh Vietnam', supplierCategory: 'Dairy', action: 'REMOVE', requestedBy: 'manager.hn001@capitalcoffee.com', requestedAt: '2026-03-08 11:00', status: 'PENDING' },
-    { requestId: 'sr-004', franchiseId: 'fr-004', franchiseCode: 'CC-HCM-002', franchiseName: 'Capital Coffee District 7', supplierId: 'sp-001', supplierName: 'FreshBean Co. Ltd.', supplierCategory: 'Coffee Beans', action: 'ADD', requestedBy: 'manager.hcm002@capitalcoffee.com', requestedAt: '2026-03-05 10:20', status: 'APPROVED', reviewedBy: 'logistics@capitalcoffee.com', reviewedAt: '2026-03-06 14:00', comment: 'Approved. Supplier meets quality standards.' },
-    { requestId: 'sr-005', franchiseId: 'fr-007', franchiseCode: 'CC-HP-001', franchiseName: 'Capital Coffee Hải Phòng', supplierId: 'sp-006', supplierName: 'IceBlock Vietnam', supplierCategory: 'Ice & Disposables', action: 'ADD', requestedBy: 'manager.hp001@capitalcoffee.com', requestedAt: '2026-03-04 16:45', status: 'REJECTED', reviewedBy: 'logistics@capitalcoffee.com', reviewedAt: '2026-03-05 09:30', comment: 'Rejected. Supplier does not meet food safety certification requirements.' },
-];
+const REQUESTS: any[] = [];
 const STATUS_CFG = {
     PENDING: { label: 'Pending', cls: 'bg-yellow-100 text-yellow-700' },
     APPROVED: { label: 'Approved', cls: 'bg-green-100 text-green-700' },
@@ -95,9 +88,9 @@ export function SupplierMappingApproval() {
     const [search, setSearch] = useState('');
     const [approveTarget, setApproveTarget] = useState(null);
     const [rejectTarget, setRejectTarget] = useState(null);
-    const pendingCount = MOCK_REQUESTS.filter(r => r.status === 'PENDING').length;
+    const pendingCount = REQUESTS.filter(r => r.status === 'PENDING').length;
     const filtered = useMemo(() => {
-        let list = [...MOCK_REQUESTS];
+        let list = [...REQUESTS];
         if (statusFilter !== 'ALL')
             list = list.filter(r => r.status === statusFilter);
         if (search) {
@@ -127,7 +120,7 @@ export function SupplierMappingApproval() {
             { status: 'APPROVED', label: 'Approved', color: 'green' },
             { status: 'REJECTED', label: 'Rejected', color: 'red' },
         ]).map(s => {
-            const count = MOCK_REQUESTS.filter(r => r.status === s.status).length;
+            const count = REQUESTS.filter(r => r.status === s.status).length;
             const colorMap = { amber: 'bg-amber-50 text-amber-700 border-amber-200', green: 'bg-green-50 text-green-700 border-green-200', red: 'bg-red-50 text-red-700 border-red-200' };
             return (<div key={s.status} className={`rounded-xl p-4 border ${colorMap[s.color]}`}>
               <p className="text-3xl font-bold">{count}</p>

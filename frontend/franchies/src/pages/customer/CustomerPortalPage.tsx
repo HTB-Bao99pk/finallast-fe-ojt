@@ -192,21 +192,41 @@ function ActivityView({ customer }: { customer: Customer | null }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const customerId = customer?.id;
+    if (!customerId) {
+      setActivities([]);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
     const loadActivity = async (): Promise<void> => {
+      setLoading(true);
       try {
-        const res = await viewCustomerActivity(customer?.id || "current");
-        setActivities((res.data as any).activities?.length > 0 ? (res.data as any).activities : [
+        const res = await viewCustomerActivity(customerId);
+        const nextActivities = (res.data as any).activities?.length > 0 ? (res.data as any).activities : [
           { id: 1, action: "Placed Order", description: "OD-24061", timestamp: "2026-03-15 15:25" },
           { id: 2, action: "Logged In", description: "From Chrome", timestamp: "2026-03-15 10:00" },
           { id: 3, action: "Updated Profile", description: "Changed phone number", timestamp: "2026-03-14 14:30" },
-        ]);
+        ];
+        if (!cancelled) {
+          setActivities(nextActivities);
+        }
       } catch (error) {
         console.error("Error loading activity:", error);
+        if (!cancelled) {
+          setActivities([]);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
-    loadActivity();
+    void loadActivity();
+    return () => {
+      cancelled = true;
+    };
   }, [customer?.id]);
 
   return (
@@ -240,21 +260,41 @@ function AddressesView({ customer }: { customer: Customer | null }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const customerId = customer?.id;
+    if (!customerId) {
+      setAddresses([]);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
     const loadAddresses = async (): Promise<void> => {
+      setLoading(true);
       try {
-        const res = await getCustomerAddresses(customer?.id || "current");
-        setAddresses((res.data as any).addresses?.length > 0 ? (res.data as any).addresses : [
+        const res = await getCustomerAddresses(customerId);
+        const nextAddresses = (res.data as any).addresses?.length > 0 ? (res.data as any).addresses : [
           { id: 1, label: "Home", street: "123 Main St", city: "HCMC", isDefault: true },
           { id: 2, label: "Office", street: "456 Work Ave", city: "HCMC", isDefault: false },
-        ]);
+        ];
+        if (!cancelled) {
+          setAddresses(nextAddresses);
+        }
 
       } catch (error) {
         console.error("Error loading addresses:", error);
+        if (!cancelled) {
+          setAddresses([]);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
-    loadAddresses();
+    void loadAddresses();
+    return () => {
+      cancelled = true;
+    };
   }, [customer?.id]);
 
   return (
@@ -287,21 +327,41 @@ function AuditView({ customer }: { customer: Customer | null }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const customerId = customer?.id;
+    if (!customerId) {
+      setLogs([]);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
     const loadLogs = async (): Promise<void> => {
+      setLoading(true);
       try {
-        const res = await getCustomerAuditLogs(customer?.id || "current");
-        setLogs((res.data as any).logs?.length > 0 ? (res.data as any).logs : [
+        const res = await getCustomerAuditLogs(customerId);
+        const nextLogs = (res.data as any).logs?.length > 0 ? (res.data as any).logs : [
           { id: 1, action: "Login", user: "System", date: "2026-03-15 10:00" },
           { id: 2, action: "Profile Updated", user: "User", date: "2026-03-14 14:30" },
-        ]);
+        ];
+        if (!cancelled) {
+          setLogs(nextLogs);
+        }
 
       } catch (error) {
         console.error("Error loading logs:", error);
+        if (!cancelled) {
+          setLogs([]);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
-    loadLogs();
+    void loadLogs();
+    return () => {
+      cancelled = true;
+    };
   }, [customer?.id]);
 
   return (
@@ -404,30 +464,33 @@ function SettingsView({ customer }: { customer: Customer | null }) {
 // -- Main Component --------------------------------------------------------
 export default function CustomerPortalPage() {
   const { user } = useAuth();
+  const userId = (user as any)?.id;
+  const userRole = String((user as any)?.role || "");
+  const userName = (user as any)?.username;
+  const userEmail = (user as any)?.email;
   const [activeView, setActiveView] = useState("dashboard");
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const loadCustomer = async (): Promise<void> => {
-      // Check for both uppercase and lowercase to handle different role formats
-      const userRole = (user as any)?.role || '';
-      const isCustomer = userRole.toUpperCase() === 'CUSTOMER';
+      const isCustomer = userRole.toUpperCase() === "CUSTOMER";
       
-      if (!user || !isCustomer) {
+      if (!userId || !isCustomer) {
+        setCustomer(null);
         setLoading(false);
         return;
       }
 
       try {
-        const res = await getCurrentCustomerProfile((user as any).id);
+        const res = await getCurrentCustomerProfile(userId);
         setCustomer(res.data as Customer);
       } catch (error) {
         console.error("Error loading customer:", error);
         setCustomer({
-          id: (user as any).id,
-          name: (user as any).username || "Nguy?n Van A",
-          email: (user as any).email || "customer@example.com",
+          id: userId,
+          name: userName || "Nguy?n Van A",
+          email: userEmail || "customer@example.com",
           phone: "+84912345678",
           loyaltyPoints: 2430,
           totalOrders: 28,
@@ -441,7 +504,7 @@ export default function CustomerPortalPage() {
       }
     };
     loadCustomer();
-  }, [user]);
+  }, [userId, userRole, userName, userEmail]);
 
   if (loading) {
     return <div className="text-center py-12 text-gray-500">Loading customer data...</div>;

@@ -3,13 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { Search, Building2, Eye, Globe, MapPin, ChevronUp, ChevronDown, Settings, Users } from 'lucide-react';
 import { getManagerFranchises } from '../../../services/franchiseService';
 import { FranchiseStatusBadge, OnboardingStatusBadge } from '../../../components/franchise/FranchiseBadges';
-
-const MOCK = [];
 export function FranchiseView() {
     const navigate = useNavigate();
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('ALL');
-    const [sortKey, setSortKey] = useState('updatedAt');
+    const [sortKey, setSortKey] = useState('franchiseCode');
     const [sortDir, setSortDir] = useState('desc');
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 7;
@@ -43,7 +41,7 @@ export function FranchiseView() {
         }
     };
     const filtered = useMemo(() => {
-      let list = [...(franchises.length ? franchises : MOCK)];
+      let list = [...franchises];
         if (search) {
             const q = search.toLowerCase();
             list = list.filter(f => f.franchiseCode.toLowerCase().includes(q) || f.franchiseName.toLowerCase().includes(q));
@@ -75,8 +73,7 @@ export function FranchiseView() {
       {/* Stats */}
       <div className="grid grid-cols-4 gap-4">
         {['ALL', 'ACTIVE', 'PENDING', 'SUSPENDED'].map(s => {
-          const source = franchises.length ? franchises : MOCK;
-          const count = s === 'ALL' ? source.length : source.filter(f => f.status === s).length;
+          const count = s === 'ALL' ? franchises.length : franchises.filter(f => f.status === s).length;
             const colorMap = { ALL: 'bg-gray-50 border-gray-200 text-gray-700', ACTIVE: 'bg-green-50 border-green-200 text-green-700', PENDING: 'bg-yellow-50 border-yellow-200 text-yellow-700', SUSPENDED: 'bg-red-50 border-red-200 text-red-700' };
             return (<button key={s} onClick={() => { setStatusFilter(s); setPage(1); }} className={`rounded-xl p-4 border text-left transition-all ${colorMap[s]} ${statusFilter === s ? 'ring-2 ring-amber-400' : ''}`}>
               <p className="text-2xl font-bold">{count}</p>
@@ -108,7 +105,6 @@ export function FranchiseView() {
             { key: 'franchiseName', label: 'Name' },
             { key: 'region', label: 'Region' },
             { key: 'status', label: 'Status' },
-            { key: 'updatedAt', label: 'Updated At' },
         ]).map(col => (<th key={col.key} onClick={() => handleSort(col.key)} className="text-left py-3 px-4 text-gray-600 font-medium cursor-pointer hover:text-amber-700 select-none">
                     <span className="flex items-center gap-1">{col.label} {getSortIcon(col.key)}</span>
                   </th>))}
@@ -126,7 +122,6 @@ export function FranchiseView() {
                     </td>
                     <td className="py-3 px-4"><span className="flex items-center gap-1 text-gray-600"><Globe className="w-3 h-3"/>{f.region}</span></td>
                     <td className="py-3 px-4"><FranchiseStatusBadge status={f.status} /></td>
-                    <td className="py-3 px-4 text-gray-500 text-xs">{f.updatedAt}</td>
                     <td className="py-3 px-4"><OnboardingStatusBadge status={f.onboardingStatus} /></td>
                     <td className="py-3 px-4">
                       <div className="flex items-center justify-center gap-1">
@@ -143,7 +138,7 @@ export function FranchiseView() {
                     </td>
                   </tr>);
         })}
-              {paged.length === 0 && (<tr><td colSpan={7} className="py-12 text-center">
+              {paged.length === 0 && (<tr><td colSpan={6} className="py-12 text-center">
                   <Building2 className="w-10 h-10 mx-auto mb-2 text-gray-300"/>
                   <p className="text-gray-500">No franchises found.</p>
                 </td></tr>)}
