@@ -32,3 +32,39 @@ export async function updateProduct(supplierId, productId, updateData) {
   if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.message || 'Không thể cập nhật sản phẩm.'); }
   return (await res.json()).result;
 }
+
+export async function createProduct(productData: any) {
+  const res = await fetch(`/api/products`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(productData),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || err.message || 'Không thể tạo sản phẩm.');
+  }
+  return (await res.json()).result || (await res.json());
+}
+
+export async function getCategories() {
+  const res = await fetch(`/api/categories`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || 'Không thể lấy danh sách danh mục.');
+  }
+  const data = await res.json();
+  return data.result || data;
+}
+
+export async function getAllCategories(params = {}) {
+  const q = new URLSearchParams();
+  Object.keys(params).forEach((k) => { if (params[k] !== '' && params[k] != null) q.append(k, params[k]); });
+  const url = q.toString() ? `/api/categories?${q.toString()}` : '/api/categories';
+  const res = await fetch(url);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || 'Không thể lấy danh sách danh mục.');
+  }
+  const data = await res.json();
+  return Array.isArray(data) ? data : (data.result || data);
+}
