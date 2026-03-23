@@ -20,22 +20,80 @@ import {
   TableHeader,
   TableRow,
 } from "../../../components/ui/table";
-import { searchCustomers } from "../../../features/customer/api/customerApi";
+import { 
+  searchCustomers,
+  getAllCustomerProfiles,
+  lockCustomerAccount,
+  unlockCustomerAccount
+} from "../../../features/customer/api/customerApi";
 import {
   changeUserRole,
   deactivateUser,
   deleteUser,
 } from "../../../features/auth/api/userManagementApi";
+import api from "../../../api/axios";
 import { CreateCustomerModal } from "./CreateCustomerModal";
 import { ChangeRoleModal } from "./ChangeRoleModal";
 import ActionDropdown from "../../../components/ActionDropdown";
 import type { Customer } from "../../../types/customer.types";
 
+// ============================================================
+// TEMPORARY FEATURE FLAG: Hide INACTIVE status from UI
+// TODO: Remove this flag once backend status flow is fixed
+// Reason: Current backend logic converts INACTIVE to LOCKED unexpectedly
+// ============================================================
+const SHOW_INACTIVE_STATUS = false;
+
+// ============================================================
+// Helper function to compute status counts
+// ============================================================
+const computeCustomerSummaryStats = (customers: Customer[]) => {
+  const counts = {
+    total: customers.length,
+    active: 0,
+    inactive: 0,
+    locked: 0,
+  };
+  customers.forEach((c) => {
+    if (c.status === "ACTIVE") counts.active++;
+    else if (c.status === "INACTIVE") counts.inactive++;
+    else if (c.status === "LOCKED") counts.locked++;
+  });
+  return counts;
+};
+
+// Helper to filter customers by status
+const filterCustomersByStatus = (customers: Customer[], statusFilter: string): Customer[] => {
+  if (statusFilter === "ALL" || statusFilter === "") {
+    return customers;
+  }
+  return customers.filter(c => c.status === statusFilter);
+};
+
+// Helper to search customers locally
+const filterCustomersBySearch = (customers: Customer[], searchTerm: string): Customer[] => {
+  if (!searchTerm) return customers;
+  const lowerSearch = searchTerm.toLowerCase();
+  return customers.filter(c =>
+    c.name.toLowerCase().includes(lowerSearch) ||
+    c.email.toLowerCase().includes(lowerSearch) ||
+    c.phone.toLowerCase().includes(lowerSearch)
+  );
+};
+
 export default function AdminCustomerListPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [customers, setCustomers] = useState<Customer[]>([]);
+  
+  // ========== PAGINATED DATA (for table display) ==========
+  const [paginatedCustomers, setPaginatedCustomers] = useState<Customer[]>([]);
+  
+  // ========== FULL DATASET (for stats computation) ==========
+  const [allCustomers, setAllCustomers] = useState<Customer[]>([]);
+  
+  // ========== FILTERING & SEARCH STATE ==========
   const [loading, setLoading] = useState(true);
+  const [statsLoading, setStatsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [currentPage, setCurrentPage] = useState(1);
@@ -49,14 +107,71 @@ export default function AdminCustomerListPage() {
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  // Load customers when search term, status, or page changes
+  // ========== EFFECT 1: Load full customer list for stats ==========
   useEffect(() => {
-    const loadCustomers = async () => {
+    const loadStatsData = async () => {
+      try {
+        setStatsLoading(true);
+        
+        console.log('[AdminCustomerListPage] Loading all customers for stats calculation');
+        
+        const res = await getAllCustomerProfiles();
+        
+        console.log('[AdminCustomerListPage] getAllCustomerProfiles result:', {
+          success: res.success,
+          dataLength: res.data?.length
+        });
+        
+        if (res.success && res.data) {
+          // Log detailed account status information
+          console.log('[AdminCustomerListPage] All customers loaded:', {
+            totalCount: res.data.length,
+            statusBreakdown: {
+              active: res.data.filter(c => c.status === "ACTIVE").length,
+              inactive: res.data.filter(c => c.status === "INACTIVE").length,
+              locked: res.data.filter(c => c.status === "LOCKED").length,
+              suspended: res.data.filter(c => c.status === "SUSPENDED").length,
+
+            },
+            sampleAccounts: res.data.slice(0, 3).map(c => ({
+              id: c.id,
+              name: c.name,
+              status: c.status,
+              email: c.email
+            }))
+          });
+          setAllCustomers(res.data);
+        } else {
+          console.warn('[AdminCustomerListPage] Failed to load all customers for stats');
+          setAllCustomers([]);
+        }
+      } catch (error) {
+        console.error('[AdminCustomerListPage] Error loading all customers:', error);
+        setAllCustomers([]);
+      } finally {
+        setStatsLoading(false);
+      }
+    };
+
+    if (user) {
+      loadStatsData();
+    }
+  }, [user, refreshTrigger]);
+
+  // ========== EFFECT 2: Load paginated data for table ==========
+  useEffect(() => {
+    const loadPaginatedData = async () => {
       try {
         setLoading(true);
         setError(null);
         
-        // Call search API with filters and pagination
+        console.log('[AdminCustomerListPage] Loading paginated customers:', {
+          searchTerm,
+          statusFilter,
+          currentPage,
+          itemsPerPage
+        });
+
         const res = await searchCustomers({
           name: searchTerm,
           status: statusFilter === "ALL" ? "" : statusFilter,
@@ -64,25 +179,58 @@ export default function AdminCustomerListPage() {
           size: itemsPerPage,
         });
 
+        console.log('[AdminCustomerListPage] searchCustomers result:', {
+          success: res.success,
+          contentLength: res.data?.content?.length,
+          totalElements: res.data?.totalElements,
+          totalPages: res.data?.totalPages
+        });
+
         if (res.success && res.data) {
-          setCustomers(res.data.content || []);
+          console.log('[AdminCustomerListPage] Paginated search result:', {
+            searchTerm,
+            statusFilter,
+            success: res.success,
+            contentCount: res.data?.content?.length || 0,
+            totalElements: res.data?.totalElements,
+            totalPages: res.data?.totalPages,
+          });
+          
+          // Log details of first few customers returned
+          if (res.data?.content?.length > 0) {
+            console.log('[AdminCustomerListPage] Sample of paginated results:', 
+              res.data.content.slice(0, 2).map(c => ({
+                id: c.id,
+                name: c.name,
+                status: c.status,
+                email: c.email
+              }))
+            );
+          }
+          
+          setPaginatedCustomers(res.data.content || []);
           setTotalPages(res.data.totalPages || 1);
           setTotalItems(res.data.totalElements || 0);
         } else {
-          console.warn("API returned success: false", res);
-          setCustomers([]);
+          console.warn('[AdminCustomerListPage] Search API returned success: false', res);
+          setPaginatedCustomers([]);
+          setError('Failed to load customers: API returned false');
         }
       } catch (error) {
-        console.error("Error loading customers:", error);
+        console.error('[AdminCustomerListPage] Error loading paginated customers:', {
+          status: error?.response?.status,
+          message: error?.response?.data?.message || error?.message,
+          userRole: user?.role
+        });
         setError("Failed to load customers. Please try again.");
-        setCustomers([]);
+        setPaginatedCustomers([]);
       } finally {
         setLoading(false);
       }
     };
 
     if (user) {
-      loadCustomers();
+      loadPaginatedData();
     }
   }, [user, searchTerm, statusFilter, currentPage, refreshTrigger]);
 
@@ -92,17 +240,47 @@ export default function AdminCustomerListPage() {
     if (!confirm("Are you sure you want to deactivate this customer?")) return;
     try {
       setIsActionLoading(true);
+      console.log("[AdminCustomerListPage] ===== DEACTIVATE START =====");
+      console.log("[AdminCustomerListPage] Deactivating customer:", customerId);
+      
       const response = await deactivateUser(customerId);
+      console.log("[AdminCustomerListPage] Deactivate response:", response);
+      
       if (response.success) {
-        setCustomers((prev) =>
-          prev.map((c) => (c.id === customerId ? { ...c, status: "INACTIVE" } : c))
-        );
+        console.log("[AdminCustomerListPage] Deactivate SUCCESS - setting status to INACTIVE");
+        
+        // Update both datasets
+        setAllCustomers((prev) => {
+          const updated = prev.map((c) => {
+            if (c.id === customerId) {
+              console.log("[AdminCustomerListPage] Updating allCustomers:", customerId, "from", c.status, "to INACTIVE");
+              return { ...c, status: "INACTIVE" };
+            }
+            return c;
+          });
+          console.log("[AdminCustomerListPage] After allCustomers update, customer:", updated.find(c => c.id === customerId));
+          return updated;
+        });
+        
+        setPaginatedCustomers((prev) => {
+          const updated = prev.map((c) => {
+            if (c.id === customerId) {
+              console.log("[AdminCustomerListPage] Updating paginatedCustomers:", customerId, "from", c.status, "to INACTIVE");
+              return { ...c, status: "INACTIVE" };
+            }
+            return c;
+          });
+          console.log("[AdminCustomerListPage] After paginatedCustomers update, customer:", updated.find(c => c.id === customerId));
+          return updated;
+        });
+        console.log("[AdminCustomerListPage] ===== DEACTIVATE END =====");
         alert("Customer deactivated successfully");
       } else {
+        console.error("[AdminCustomerListPage] Deactivate FAILED:", response.message);
         alert(response.message || "Failed to deactivate customer");
       }
     } catch (error) {
-      console.error("Error deactivating customer:", error);
+      console.error("[AdminCustomerListPage] Error deactivating customer:", error);
       alert("Failed to deactivate customer");
     } finally {
       setIsActionLoading(false);
@@ -116,7 +294,9 @@ export default function AdminCustomerListPage() {
       setIsActionLoading(true);
       const response = await deleteUser(customerId);
       if (response.success) {
-        setCustomers((prev) => prev.filter((c) => c.id !== customerId));
+        // Update both datasets
+        setAllCustomers((prev) => prev.filter((c) => c.id !== customerId));
+        setPaginatedCustomers((prev) => prev.filter((c) => c.id !== customerId));
         alert("Customer deleted successfully");
       } else {
         alert(response.message || "Failed to delete customer");
@@ -129,6 +309,132 @@ export default function AdminCustomerListPage() {
     }
   };
 
+  // ============ LOCK ACCOUNT ============
+  const handleLockClick = async (customerId: string) => {
+    if (!confirm("Are you sure you want to lock this customer account?")) return;
+    try {
+      setIsActionLoading(true);
+      console.log("[AdminCustomerListPage] ===== LOCK START =====");
+      console.log("[AdminCustomerListPage] Locking customer:", customerId);
+      
+      const response = await lockCustomerAccount(customerId, "Locked from admin panel");
+      console.log("[AdminCustomerListPage] Lock response:", response);
+      
+      if (response.success) {
+        console.log("[AdminCustomerListPage] Lock SUCCESS - setting status to LOCKED");
+        
+        // Update both datasets with LOCKED status
+        setAllCustomers((prev) => {
+          const updated = prev.map((c) => {
+            if (c.id === customerId) {
+              console.log("[AdminCustomerListPage] Updating allCustomers:", customerId, "from", c.status, "to LOCKED");
+              return { ...c, status: "LOCKED" };
+            }
+            return c;
+          });
+          console.log("[AdminCustomerListPage] After allCustomers update, customer:", updated.find(c => c.id === customerId));
+          return updated;
+        });
+        
+        setPaginatedCustomers((prev) => {
+          const updated = prev.map((c) => {
+            if (c.id === customerId) {
+              console.log("[AdminCustomerListPage] Updating paginatedCustomers:", customerId, "from", c.status, "to LOCKED");
+              return { ...c, status: "LOCKED" };
+            }
+            return c;
+          });
+          console.log("[AdminCustomerListPage] After paginatedCustomers update, customer:", updated.find(c => c.id === customerId));
+          return updated;
+        });
+        console.log("[AdminCustomerListPage] ===== LOCK END =====");
+        alert("Customer account locked successfully");
+      } else {
+        console.error("[AdminCustomerListPage] Lock FAILED:", response.message);
+        alert(response.message || "Failed to lock customer account");
+      }
+    } catch (error) {
+      console.error("[AdminCustomerListPage] Error locking customer:", error);
+      alert("Failed to lock customer account");
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
+
+  // ============ UNLOCK ACCOUNT ============
+  const handleUnlockClick = async (customerId: string) => {
+    if (!confirm("Are you sure you want to unlock this customer account?")) return;
+    try {
+      setIsActionLoading(true);
+      const response = await unlockCustomerAccount(customerId, "Unlocked from admin panel");
+      if (response.success) {
+        // Update both datasets back to ACTIVE status
+        setAllCustomers((prev) =>
+          prev.map((c) => (c.id === customerId ? { ...c, status: "ACTIVE" } : c))
+        );
+        setPaginatedCustomers((prev) =>
+          prev.map((c) => (c.id === customerId ? { ...c, status: "ACTIVE" } : c))
+        );
+        alert("Customer account unlocked successfully");
+      } else {
+        alert(response.message || "Failed to unlock customer account");
+      }
+    } catch (error) {
+      console.error("Error unlocking customer:", error);
+      alert("Failed to unlock customer account");
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
+
+  // ============ REACTIVATE ACCOUNT ============
+  const handleReactivateClick = async (customerId: string) => {
+    if (!confirm("Are you sure you want to reactivate this customer account?")) return;
+    try {
+      setIsActionLoading(true);
+      const response = await api.patch(`/api/auth-service/users/${customerId}/activate`);
+      if (response.data?.success) {
+        // Update both datasets back to ACTIVE status
+        setAllCustomers((prev) =>
+          prev.map((c) => (c.id === customerId ? { ...c, status: "ACTIVE" } : c))
+        );
+        setPaginatedCustomers((prev) =>
+          prev.map((c) => (c.id === customerId ? { ...c, status: "ACTIVE" } : c))
+        );
+        alert("Customer account reactivated successfully");
+      } else {
+        alert(response.data?.message || "Failed to reactivate customer account");
+      }
+    } catch (error) {
+      console.error("Error reactivating customer:", error);
+      alert("Failed to reactivate customer account");
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
+
+  // ============ STATS COMPUTATION (from FULL dataset, not current page) ============
+  
+  // Get filtered full dataset based on current search and status filter
+  const filteredFullDataset = filterCustomersBySearch(
+    filterCustomersByStatus(allCustomers, statusFilter),
+    searchTerm
+  );
+  
+  // Compute stats from full filtered dataset (NOT current page)
+  const counts = computeCustomerSummaryStats(filteredFullDataset);
+  
+  // Debug logging
+  useEffect(() => {
+    console.log("[AdminCustomerListPage] Stats recalculated:", {
+      totalCustomers: allCustomers.length,
+      filteredDataset: filteredFullDataset.length,
+      counts: counts,
+      statusFilter: statusFilter,
+      searchTerm: searchTerm,
+    });
+  }, [counts, allCustomers.length, filteredFullDataset.length, statusFilter, searchTerm]);
+
   // ============ STATUS BADGE & LABEL ============
 
   // Status badge styling
@@ -136,9 +442,7 @@ export default function AdminCustomerListPage() {
     const variants: Record<string, string> = {
       ACTIVE: "bg-green-100 text-green-800",
       INACTIVE: "bg-gray-100 text-gray-800",
-      SUSPENDED: "bg-yellow-100 text-yellow-800",
       LOCKED: "bg-red-100 text-red-800",
-      DELETED: "bg-red-100 text-red-800",
     };
     return variants[status] || "bg-gray-100 text-gray-800";
   };
@@ -147,31 +451,28 @@ export default function AdminCustomerListPage() {
   const getStatusLabel = (status: string) => {
     const labels: Record<string, string> = {
       ACTIVE: "Active",
-      INACTIVE: "Inactive",
-      SUSPENDED: "Suspended",
+      // TEMPORARILY HIDDEN: Inactive label - see SHOW_INACTIVE_STATUS flag
+      // INACTIVE: "Inactive",
       LOCKED: "Locked",
-      DELETED: "Deleted",
     };
-    return labels[status] || status;
+    const result = labels[status] || status;
+    if (process.env.NODE_ENV === 'development' && (status === "INACTIVE" || status === "LOCKED")) {
+      console.log(`[AdminCustomerListPage] getStatusLabel('${status}') =>  '${result}'`);
+    }
+    return result;
   };
 
-  // Helper function to count statuses from current page
-  const getStatusCounts = () => {
-    const counts = {
-      total: totalItems,
-      active: 0,
-      inactive: 0,
-      locked: 0,
+  // Role badge styling
+  const getRoleBadge = (role: string | undefined) => {
+    const variants: Record<string, string> = {
+      ADMIN: "bg-red-100 text-red-800",
+      MANAGER: "bg-purple-100 text-purple-800",
+      STAFF: "bg-orange-100 text-orange-800",
+      CUSTOMER: "bg-blue-100 text-blue-800",
+      SUPPLIER: "bg-green-100 text-green-800",
     };
-    customers.forEach((c) => {
-      if (c.status === "ACTIVE") counts.active++;
-      else if (c.status === "INACTIVE") counts.inactive++;
-      else if (c.status === "LOCKED") counts.locked++;
-    });
-    return counts;
+    return variants[role || "CUSTOMER"] || "bg-gray-100 text-gray-800";
   };
-
-  const counts = getStatusCounts();
 
   return (
     <div className="space-y-6">
@@ -190,12 +491,12 @@ export default function AdminCustomerListPage() {
           className="flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white"
         >
           <Plus className="w-4 h-4" />
-          Add Customer
+          Add Role
         </Button>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white rounded-lg border border-gray-200 p-4">
           <p className="text-sm text-gray-600">Total Customers</p>
           <p className="text-2xl font-bold text-gray-900 mt-2">
@@ -208,12 +509,13 @@ export default function AdminCustomerListPage() {
             {counts.active}
           </p>
         </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-4">
+        {/* TEMPORARILY HIDDEN: Inactive card - see SHOW_INACTIVE_STATUS flag */}
+        {/* <div className="bg-white rounded-lg border border-gray-200 p-4">
           <p className="text-sm text-gray-600">Inactive</p>
           <p className="text-2xl font-bold text-gray-600 mt-2">
             {counts.inactive}
           </p>
-        </div>
+        </div> */}
         <div className="bg-white rounded-lg border border-gray-200 p-4">
           <p className="text-sm text-gray-600">Locked</p>
           <p className="text-2xl font-bold text-red-600 mt-2">
@@ -253,17 +555,28 @@ export default function AdminCustomerListPage() {
             <select
               value={statusFilter}
               onChange={(e) => {
-                setStatusFilter(e.target.value);
+                const newFilter = e.target.value;
+                console.log('[AdminCustomerListPage] Status filter changed:', {
+                  from: statusFilter,
+                  to: newFilter,
+                  allCustomersCount: allCustomers.length,
+                  allCustomersByStatus: {
+                    active: allCustomers.filter(c => c.status === "ACTIVE").length,
+                    // TEMPORARILY HIDDEN: inactive count - see SHOW_INACTIVE_STATUS flag
+                    // inactive: allCustomers.filter(c => c.status === "INACTIVE").length,
+                    locked: allCustomers.filter(c => c.status === "LOCKED").length,
+                  }
+                });
+                setStatusFilter(newFilter);
                 setCurrentPage(1); // Reset to page 1
               }}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
             >
               <option value="ALL">All</option>
               <option value="ACTIVE">Active</option>
-              <option value="INACTIVE">Inactive</option>
+              {/* TEMPORARILY HIDDEN: Inactive filter option - see SHOW_INACTIVE_STATUS flag */}
+              {SHOW_INACTIVE_STATUS && <option value="INACTIVE">Inactive</option>}
               <option value="LOCKED">Locked</option>
-              <option value="SUSPENDED">Suspended</option>
-              <option value="DELETED">Deleted</option>
             </select>
           </div>
         </div>
@@ -282,7 +595,7 @@ export default function AdminCustomerListPage() {
           <div className="p-8 text-center text-gray-600">
             Loading customers...
           </div>
-        ) : customers.length === 0 ? (
+        ) : paginatedCustomers.length === 0 ? (
           <div className="p-8 text-center text-gray-600">
             No customers found
           </div>
@@ -295,13 +608,27 @@ export default function AdminCustomerListPage() {
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Phone</TableHead>
+                  <TableHead>Role</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Joined</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {customers.map((customer) => (
+                {paginatedCustomers.map((customer) => {
+                  // Debug logging for each row
+                  if (process.env.NODE_ENV === 'development') {
+                    console.log(`[AdminCustomerListPage] Rendering row for ${customer.id}:`, {
+                      id: customer.id,
+                      name: customer.name,
+                      status: customer.status,
+                      statusLabel: customer.status === "ACTIVE" ? "Active" : 
+                                     customer.status === "INACTIVE" ? "Inactive" :
+                                     customer.status === "LOCKED" ? "Locked" :
+                                     customer.status === "SUSPENDED" ? "Suspended" : customer.status
+                    });
+                  }
+                  return (
                   <TableRow key={customer.id}>
                     <TableCell className="font-mono text-sm font-medium">
                       {customer.id}
@@ -311,6 +638,15 @@ export default function AdminCustomerListPage() {
                     </TableCell>
                     <TableCell className="text-sm">{customer.email}</TableCell>
                     <TableCell className="text-sm">{customer.phone}</TableCell>
+                    <TableCell>
+                      <span
+                        className={`inline-flex px-2 py-1 rounded text-xs font-medium ${getRoleBadge(
+                          customer.role
+                        )}`}
+                      >
+                        {customer.role || "CUSTOMER"}
+                      </span>
+                    </TableCell>
                     <TableCell>
                       <span
                         className={`inline-flex px-2 py-1 rounded text-xs font-medium ${getStatusBadge(
@@ -366,12 +702,43 @@ export default function AdminCustomerListPage() {
                               type: "detail",
                               disabled: isActionLoading,
                             },
-                            {
-                              label: "Deactivate",
-                              onClick: () => handleDeactivateClick(customer.id),
-                              type: "danger",
-                              disabled: isActionLoading || customer.status === "INACTIVE",
-                            },
+                            // ✅ LOCK ACTION - Available for non-locked accounts
+                            ...(customer.status !== "LOCKED" ? [
+                              {
+                                label: "Lock Account",
+                                onClick: () => handleLockClick(customer.id),
+                                type: "danger",
+                                disabled: isActionLoading,
+                              },
+                            ] : []),
+                            // ✅ UNLOCK ACTION - Available only for locked accounts
+                            ...(customer.status === "LOCKED" ? [
+                              {
+                                label: "Unlock Account",
+                                onClick: () => handleUnlockClick(customer.id),
+                                type: "default",
+                                disabled: isActionLoading,
+                              },
+                            ] : []),
+                            // TEMPORARILY HIDDEN: Reactivate action - see SHOW_INACTIVE_STATUS flag
+                            // Note: INACTIVE status support is kept in code for future backend changes
+                            ...(SHOW_INACTIVE_STATUS && customer.status === "INACTIVE" ? [
+                              {
+                                label: "Reactivate",
+                                onClick: () => handleReactivateClick(customer.id),
+                                type: "default",
+                                disabled: isActionLoading,
+                              },
+                            ] : []),
+                            // ✅ DEACTIVATE ACTION - Available only for active accounts
+                            ...(customer.status === "ACTIVE" ? [
+                              {
+                                label: "Deactivate",
+                                onClick: () => handleDeactivateClick(customer.id),
+                                type: "danger",
+                                disabled: isActionLoading,
+                              },
+                            ] : []),
                             {
                               label: "Delete",
                               onClick: () => handleDeleteClick(customer.id),
@@ -383,7 +750,8 @@ export default function AdminCustomerListPage() {
                       </div>
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
 

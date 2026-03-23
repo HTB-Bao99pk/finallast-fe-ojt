@@ -37,23 +37,64 @@ export const searchCustomers = async (
   searchParams: CustomerSearchRequest
 ): Promise<CustomerSearchResponse> => {
   try {
+    console.log('[customerApi] Searching customers with params:', searchParams);
+    
+    // Build payload - exclude status if it's empty/ALL
+    const payload: Record<string, any> = {
+      name: searchParams.name || "",
+      email: searchParams.email || "",
+      phone: searchParams.phone || "",
+      page: (searchParams.page || 1) - 1, // Backend 0-indexed, frontend 1-indexed
+      size: searchParams.size || 10,
+      sortBy: searchParams.sortBy || "createdAt",
+      sortDir: searchParams.sortDir || "DESC",
+    };
+    
+    // Only include status if it has a value
+    if (searchParams.status && searchParams.status !== "") {
+      payload.status = searchParams.status;
+    }
+    
+    console.log('[customerApi] Final payload:', payload);
+    
     // Call real API
     const response = await api.post<CustomerSearchResponse>(
       ADMIN_CUSTOMER_SEARCH_URL,
-      {
-        name: searchParams.name || "",
-        email: searchParams.email || "",
-        phone: searchParams.phone || "",
-        status: searchParams.status || "",
-        page: (searchParams.page || 1) - 1, // Backend 0-indexed, frontend 1-indexed
-        size: searchParams.size || 10,
-        sortBy: searchParams.sortBy || "createdAt",
-        sortDir: searchParams.sortDir || "DESC",
-      }
+      payload
     );
+    console.log('[customerApi] searchCustomers response:', {
+      statusCode: response.data?.statusCode,
+      success: response.data?.success,
+      contentLength: response.data?.data?.content?.length || 0,
+      totalElements: response.data?.data?.totalElements,
+      message: response.data?.message
+    });
+    
+    // LOG RAW CUSTOMER DATA when filtering by status
+    if (payload.status && response.data?.data?.content?.length > 0) {
+      console.log('[customerApi] 🔍 RAW CUSTOMERS FOR STATUS FILTER:', {
+        filterStatus: payload.status,
+        customers: response.data.data.content.slice(0, 3).map(c => ({
+          id: c.id,
+          name: c.name,
+          status: c.status,
+          // Log all fields to see if status is named differently
+          allFields: Object.keys(c)
+        }))
+      });
+    } else if (payload.status) {
+      console.log('[customerApi] ⚠️ NO CUSTOMERS RETURNED for status:', payload.status);
+    }
+    
     return response.data;
   } catch (error) {
-    console.error("Error searching customers:", error);
+    console.error('[customerApi] Error searching customers:', {
+      status: error?.response?.status,
+      statusCode: error?.response?.data?.statusCode,
+      message: error?.response?.data?.message || error?.message,
+      url: error?.config?.url,
+      params: searchParams
+    });
     throw error;
   }
 };
@@ -69,10 +110,36 @@ export const getAllCustomerProfiles = async (): Promise<{
   data: Customer[];
 }> => {
   try {
+    console.log('[customerApi] Fetching all profiles from:', ADMIN_CUSTOMER_ALL_PROFILE_URL);
     const response = await api.get(ADMIN_CUSTOMER_ALL_PROFILE_URL);
+    console.log('[customerApi] getAllCustomerProfiles response:', {
+      statusCode: response.data?.statusCode,
+      success: response.data?.success,
+      dataLength: response.data?.data?.length || 0,
+      message: response.data?.message
+    });
+    
+    // LOG RAW DATA to see what status values we have
+    if (response.data?.data?.length > 0) {
+      console.log('[customerApi] 🔍 RAW ALL CUSTOMERS DATA:', {
+        totalCount: response.data.data.length,
+        customers: response.data.data.map(c => ({
+          id: c.id,
+          name: c.name,
+          status: c.status,
+          allFields: Object.keys(c)
+        }))
+      });
+    }
+    
     return response.data;
   } catch (error) {
-    console.error("Error fetching all customer profiles:", error);
+    console.error('[customerApi] Error fetching all customer profiles:', {
+      status: error?.response?.status,
+      statusCode: error?.response?.data?.statusCode,
+      message: error?.response?.data?.message || error?.message,
+      url: error?.config?.url
+    });
     throw error;
   }
 };
