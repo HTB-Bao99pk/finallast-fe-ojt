@@ -18,6 +18,8 @@ import { VerifyOTP } from "../../pages/auth/VerifyOTP";
 import { ResetPassword } from "../../pages/auth/ResetPassword";
 // Guest pages
 import GuestPage from "../../pages/guest/GuestPage";
+import GuestCartPage from "../../pages/guest/GuestCartPage";
+import GuestCheckoutPage from "../../pages/guest/GuestCheckoutPage";
 import AboutPage from "../../pages/guest/AboutPage";
 // Admin — generic pages
 import { Dashboard } from "../../pages/admin/Dashboard";
@@ -101,6 +103,7 @@ import OrderCODPage from "../../features/order/pages/OrderCODPage";
 // Customer pages
 import CustomerHomePage from "../../pages/customer/HomePage";
 import MyOrdersPage from "../../pages/customer/MyOrdersPage";
+import CheckoutPage from "../../pages/customer/payment/Checkout";
 import TrackDeliveryPage from "../../pages/customer/TrackDeliveryPage";
 import NearbyStoresPage from "../../pages/customer/NearbyStoresPage";
 import RewardsPage from "../../pages/customer/RewardsPage";
@@ -111,16 +114,18 @@ import CreateSupplierProduct from "@/pages/supplier/CreateSupplierProduct";
 
 export const router = createBrowserRouter([
   // ── Public guest routes ────────────────────────────────────────────────────
-  {
-    path: "/",
-    Component: GuestLayout,
-    ErrorBoundary,
-    children: [
-      { index: true, Component: GuestPage },
-      { path: "about", Component: AboutPage },
-      { path: "register", Component: Register },
-      { path: "*", Component: NotFound },
-    ],
+    {
+        path: "/",
+        Component: GuestLayout,
+        ErrorBoundary,
+        children: [
+            { index: true, Component: GuestPage },
+            { path: "about", Component: AboutPage },
+            { path: "cart", Component: GuestCartPage },
+            { path: "checkout", Component: GuestCheckoutPage },
+            { path: "register", Component: Register },
+            { path: "*", Component: NotFound },
+        ],
   },
   // ── Auth ───────────────────────────────────────────────────────────────────
   {
@@ -206,6 +211,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, Component: CustomerHomePage },
       { path: "orders", Component: MyOrdersPage },
+      { path: "payment/checkout", Component: CheckoutPage },
       { path: "tracking", Component: TrackDeliveryPage },
       { path: "stores", Component: NearbyStoresPage },
       { path: "rewards", Component: RewardsPage },

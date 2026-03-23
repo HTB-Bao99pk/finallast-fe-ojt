@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { X, Star, ShoppingCart, Coffee, Leaf, Milk, IceCream2, Flame } from 'lucide-react';
 const products = [
     {
         id: 1,
         name: 'Cà Phê Sữa Đá',
         category: 'Cà phê',
+        supplierId: 'supplier-01',
         price: 39000,
         rating: 4.8,
         reviews: 1240,
@@ -18,6 +20,7 @@ const products = [
         id: 2,
         name: 'Bạc Xỉu',
         category: 'Cà phê',
+        supplierId: 'supplier-01',
         price: 35000,
         rating: 4.7,
         reviews: 980,
@@ -29,6 +32,7 @@ const products = [
         id: 3,
         name: 'Americano',
         category: 'Cà phê',
+        supplierId: 'supplier-01',
         price: 45000,
         rating: 4.6,
         reviews: 756,
@@ -40,6 +44,7 @@ const products = [
         id: 4,
         name: 'Caramel Macchiato',
         category: 'Cà phê',
+        supplierId: 'supplier-02',
         price: 65000,
         originalPrice: 75000,
         rating: 4.9,
@@ -54,6 +59,7 @@ const products = [
         id: 5,
         name: 'Trà Đào Cam Sả',
         category: 'Trà',
+        supplierId: 'supplier-03',
         price: 55000,
         rating: 4.7,
         reviews: 2100,
@@ -66,6 +72,7 @@ const products = [
         id: 6,
         name: 'Trà Sữa Trân Châu',
         category: 'Trà',
+        supplierId: 'supplier-03',
         price: 55000,
         rating: 4.8,
         reviews: 3200,
@@ -78,6 +85,7 @@ const products = [
         id: 7,
         name: 'Matcha Latte',
         category: 'Trà',
+        supplierId: 'supplier-03',
         price: 60000,
         rating: 4.6,
         reviews: 890,
@@ -89,6 +97,7 @@ const products = [
         id: 8,
         name: 'Sinh Tố Bơ',
         category: 'Sinh tố',
+        supplierId: 'supplier-04',
         price: 65000,
         rating: 4.9,
         reviews: 1670,
@@ -101,6 +110,7 @@ const products = [
         id: 9,
         name: 'Sinh Tố Dâu Tây',
         category: 'Sinh tố',
+        supplierId: 'supplier-04',
         price: 60000,
         rating: 4.7,
         reviews: 1200,
@@ -112,6 +122,7 @@ const products = [
         id: 10,
         name: 'Đá Xay Mocha',
         category: 'Đá xay',
+        supplierId: 'supplier-05',
         price: 70000,
         originalPrice: 80000,
         rating: 4.8,
@@ -126,6 +137,7 @@ const products = [
         id: 11,
         name: 'Đá Xay Matcha Đậu Đỏ',
         category: 'Đá xay',
+        supplierId: 'supplier-05',
         price: 72000,
         rating: 4.7,
         reviews: 678,
@@ -137,6 +149,7 @@ const products = [
         id: 12,
         name: 'Sinh Tố Xoài',
         category: 'Sinh tố',
+        supplierId: 'supplier-04',
         price: 58000,
         rating: 4.6,
         reviews: 887,
@@ -204,19 +217,16 @@ function ProductCard({ product, onClick }) {
     </button>);
 }
 // ── Product Detail Modal ──────────────────────────────────────────────────────
-function ProductModal({ product, onClose }) {
-    var _a, _b;
-    const [selectedSize, setSelectedSize] = useState(product.sizes[0].label);
-    const selectedExtra = (_b = (_a = product.sizes.find((s) => s.label === selectedSize)) === null || _a === void 0 ? void 0 : _a.extra) !== null && _b !== void 0 ? _b : 0;
-    const totalPrice = product.price + selectedExtra;
-    return (<>
-      {/* Backdrop */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        {/* Click-outside trap */}
-        <button aria-label="Close modal" className="absolute inset-0 w-full h-full cursor-default" onClick={onClose}/>
-        {/* Dialog */}
-        <dialog open className="relative w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden p-0 border-0">
-        {/* Image area */}
+function ProductModal({ product, onClose, onOrder, onAddToCart }) {
+  var _a, _b;
+  const [selectedSize, setSelectedSize] = useState(product.sizes[0].label);
+  const [quantity, setQuantity] = useState(1);
+  const selectedExtra = (_b = (_a = product.sizes.find((s) => s.label === selectedSize)) === null || _a === void 0 ? void 0 : _a.extra) !== null && _b !== void 0 ? _b : 0;
+  const totalPrice = product.price + selectedExtra;
+  return (<>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+      <button aria-label="Close modal" className="absolute inset-0 w-full h-full cursor-default" onClick={onClose}/>
+      <dialog open className="relative w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden p-0 border-0">
         <div className="h-52 bg-gradient-to-br from-amber-50 to-amber-100 flex items-center justify-center relative">
           <Coffee className="w-24 h-24 text-amber-300"/>
           {product.tag && (<span className="absolute top-4 left-4 rounded-full bg-amber-600 px-3 py-1 text-xs font-semibold text-white">
@@ -242,7 +252,6 @@ function ProductModal({ product, onClose }) {
             </div>
           </div>
 
-          {/* Rating */}
           <div className="mt-2 flex items-center gap-1.5 text-sm text-gray-500">
             {[1, 2, 3, 4, 5].map((s) => (<Star key={s} className={`w-4 h-4 ${s <= Math.round(product.rating) ? 'fill-amber-400 text-amber-400' : 'text-gray-200'}`}/>))}
             <span className="font-medium text-gray-700">{product.rating}</span>
@@ -251,7 +260,6 @@ function ProductModal({ product, onClose }) {
 
           <p className="mt-4 text-sm text-gray-600 leading-relaxed">{product.description}</p>
 
-          {/* Ingredients */}
           <div className="mt-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">Thành phần</p>
             <div className="flex flex-wrap gap-2">
@@ -259,7 +267,6 @@ function ProductModal({ product, onClose }) {
             </div>
           </div>
 
-          {/* Size select */}
           <div className="mt-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">Kích cỡ</p>
             <div className="flex gap-2">
@@ -271,13 +278,43 @@ function ProductModal({ product, onClose }) {
             </div>
           </div>
 
-          {/* CTA */}
-          <div className="mt-6 flex gap-3">
-            <button className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold py-3 transition-colors">
+          <div className="mt-4 flex items-center gap-3">
+            <span className="text-xs font-semibold uppercase text-gray-500 tracking-wide">Số lượng</span>
+            <div className="flex items-center gap-3 rounded-full border border-gray-200 px-3 py-1">
+              <button
+                type="button"
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                className="text-lg font-bold text-gray-500"
+              >
+                –
+              </button>
+              <span className="w-8 text-center text-sm font-semibold">{quantity}</span>
+              <button
+                type="button"
+                onClick={() => setQuantity((q) => q + 1)}
+                className="text-lg font-bold text-gray-500"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-6 space-y-3">
+            <button
+              onClick={() => onAddToCart?.(product, selectedSize, quantity)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200 text-amber-700 font-semibold py-3 hover:bg-amber-50 transition-colors"
+            >
+              <ShoppingCart className="w-5 h-5"/>
+              Thêm vào giỏ hàng
+            </button>
+            <button
+              onClick={() => onOrder?.(product, selectedSize, quantity)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold py-3 transition-colors"
+            >
               <ShoppingCart className="w-5 h-5"/>
               Đặt ngay
             </button>
-            <button onClick={onClose} className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors">
+            <button onClick={onClose} className="w-full rounded-xl border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors">
               Quay lại
             </button>
           </div>
@@ -287,22 +324,161 @@ function ProductModal({ product, onClose }) {
     </>);
 }
 // ── Page ──────────────────────────────────────────────────────────────────────
+const CART_STORAGE_KEY = "guest_cart";
+
+const mergeCartItem = (items, nextItem) => {
+    const key = (item) => `${item.productId}::${item.size ?? ""}`;
+    const map = new Map(items.map((item) => [key(item), item]));
+    const existing = map.get(key(nextItem));
+    if (existing) {
+        existing.quantity = (existing.quantity ?? 0) + nextItem.quantity;
+    } else {
+        map.set(key(nextItem), { ...nextItem });
+    }
+    return Array.from(map.values());
+};
+
+const readGuestCart = () => {
+    if (typeof window === "undefined") return [];
+    const raw = localStorage.getItem(CART_STORAGE_KEY);
+    if (!raw) return [];
+    try {
+        return JSON.parse(raw);
+    } catch {
+        return [];
+    }
+};
+
+const writeGuestCart = (items) => {
+    if (typeof window === "undefined") return;
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+};
+
+const getCartItemKey = (item) => `${item.productId}::${item.size ?? ""}`;
+
 export default function GuestPage() {
-    const [activeCategory, setActiveCategory] = useState('Tất cả');
+    const navigate = useNavigate();
+    const [activeCategory, setActiveCategory] = useState("Tất cả");
     const [selectedProduct, setSelectedProduct] = useState(null);
+    const [feedback, setFeedback] = useState("");
+    const [cartItems, setCartItems] = useState(() => readGuestCart());
+
+    useEffect(() => {
+        const handleStorage = () => setCartItems(readGuestCart());
+        window.addEventListener("storage", handleStorage);
+        return () => window.removeEventListener("storage", handleStorage);
+    }, []);
+
+    const handleAddToCart = (product, size, quantity) => {
+        const guestItem = {
+            productId: String(product?.id ?? ""),
+            supplierId: product?.supplierId ?? "",
+            size,
+            quantity,
+            price: product?.price ?? 0,
+            title: product?.name,
+        };
+        const updated = mergeCartItem(readGuestCart(), guestItem);
+        writeGuestCart(updated);
+        setFeedback("Đã thêm vào giỏ hàng");
+        setCartItems(updated);
+        window.setTimeout(() => setFeedback(""), 2000);
+    };
+
+    const handleRemoveFromCart = (target) => {
+        const updated = cartItems.filter((item) => getCartItemKey(item) !== getCartItemKey(target));
+        writeGuestCart(updated);
+        setCartItems(updated);
+    };
+
+    const handleOrder = (product, size, quantity) => {
+        const guestItem = {
+            productId: String(product?.id ?? ""),
+            supplierId: product?.supplierId ?? "",
+            size,
+            quantity,
+            price: product?.price ?? 0,
+            title: product?.name,
+        };
+        const updated = mergeCartItem(readGuestCart(), guestItem);
+        writeGuestCart(updated);
+        setCartItems(updated);
+        const items = encodeURIComponent(JSON.stringify(updated));
+        navigate(`/checkout?items=${items}`);
+    };
     const filtered = activeCategory === 'Tất cả' ? products : products.filter((p) => p.category === activeCategory);
     return (<>
       {/* Product list */}
       <section className="max-w-7xl mx-auto px-4 py-10 sm:px-6 lg:px-8">
         {/* Category filter */}
-        <div className="mb-8 flex flex-wrap gap-2">
-          {categories.map((cat) => (<button key={cat} onClick={() => setActiveCategory(cat)} className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors ${activeCategory === cat
-                ? 'bg-amber-600 text-white shadow-sm'
+        <div className="mb-4">
+          {feedback && (
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-700 shadow-sm">
+              <ShoppingCart className="w-4 h-4"/>
+              {feedback}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {categories.map((cat) => (<button key={cat} onClick={() => setActiveCategory(cat)} className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors ${activeCategory === cat
+                  ? 'bg-amber-600 text-white shadow-sm'
                 : 'bg-white border border-gray-200 text-gray-600 hover:border-amber-400 hover:text-amber-700'}`}>
         {cat !== 'Tất cả' && categoryIcon[cat]}
               {cat}
             </button>))}
+          </div>
         </div>
+
+        {/* Cart preview */}
+        {cartItems.length > 0 && (
+          <div className="mb-6 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-base font-semibold text-gray-900">Giỏ hàng khách (không đăng nhập)</h3>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => navigate("/cart")}
+                  className="rounded-full border border-amber-600 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-amber-700 hover:bg-amber-50 transition"
+                >
+                  Chi tiết giỏ
+                </button>
+                <button
+                  onClick={() => navigate("/cart")}
+                  className="rounded-full border border-gray-200 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-gray-700 hover:bg-gray-50 transition"
+                >
+                  Thanh toán
+                </button>
+              </div>
+            </div>
+            <div className="mt-3 space-y-2 text-sm text-gray-600">
+              {cartItems.slice(0, 3).map((item) => (
+                <div key={getCartItemKey(item)} className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-medium text-gray-800">{item.title}</p>
+                    <p className="text-xs text-gray-500">{item.size} · {item.quantity}x</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-semibold text-gray-900">
+                      {(item.price * item.quantity).toLocaleString("vi-VN")}đ
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveFromCart(item)}
+                      className="text-xs font-semibold text-red-500 hover:text-red-600"
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {cartItems.length > 3 && (
+                <p className="text-xs text-gray-500">Và {cartItems.length - 3} món khác...</p>
+              )}
+            </div>
+            <div className="mt-3 flex items-center justify-between text-sm font-semibold text-gray-900">
+              <span>Tổng · {cartItems.length} sản phẩm</span>
+              <span>{cartItems.reduce((sum, item) => sum + (item.price ?? 0) * (item.quantity ?? 0), 0).toLocaleString("vi-VN")}đ</span>
+            </div>
+          </div>
+        )}
 
         {/* Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
@@ -311,6 +487,6 @@ export default function GuestPage() {
       </section>
 
       {/* Detail modal */}
-      {selectedProduct && (<ProductModal product={selectedProduct} onClose={() => setSelectedProduct(null)}/>)}
+      {selectedProduct && (<ProductModal product={selectedProduct} onClose={() => setSelectedProduct(null)} onOrder={handleOrder} onAddToCart={handleAddToCart}/>)}
     </>);
 }
