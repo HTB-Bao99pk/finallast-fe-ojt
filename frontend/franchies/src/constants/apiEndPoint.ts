@@ -1,12 +1,17 @@
 // ============================================================
 // Franchise Service - Contract APIs
 // ============================================================
-export const CONTRACT_BASE_URL = "/api/franchise-service/contracts";
-export const CONTRACT_BY_ID_URL = (id: string) => `/api/franchise-service/contracts/${id}`;
-export const CONTRACT_SEARCH_URL = "/api/franchise-service/contracts/search";
-export const CONTRACT_ACTIVATE_URL = (id: string) => `/api/franchise-service/contracts/${id}/activate`;
-export const CONTRACT_RENEW_URL = (id: string) => `/api/franchise-service/contracts/${id}/renew`;
-export const CONTRACT_TERMINATE_URL = (id: string) => `/api/franchise-service/contracts/${id}/terminate`;
+export const FRANCHISE_CONTRACT_BASE_URL = "/api/franchise-service/contracts";
+export const FRANCHISE_CONTRACT_BY_ID_URL = (id: string) =>
+  `/api/franchise-service/contracts/${id}`;
+export const FRANCHISE_CONTRACT_SEARCH_URL =
+  "/api/franchise-service/contracts/search";
+export const FRANCHISE_CONTRACT_ACTIVATE_URL = (id: string) =>
+  `/api/franchise-service/contracts/${id}/activate`;
+export const FRANCHISE_CONTRACT_RENEW_URL = (id: string) =>
+  `/api/franchise-service/contracts/${id}/renew`;
+export const FRANCHISE_CONTRACT_TERMINATE_URL = (id: string) =>
+  `/api/franchise-service/contracts/${id}/terminate`;
 
 // ============================================================
 // Franchise Service APIs
@@ -140,3 +145,10 @@ export const CONTRACT_RENEW_URL = (id: string) =>
 
 export const CONTRACT_TERMINATE_URL = (id: string) =>
   `/api/contracts/${id}/terminate`;
+
+// ============================================================
+// Invoice/payment APIs
+// ============================================================
+export const INVOICE_URL = "/api/invoice";
+export const INVOICE_CREATE_URL = "/api/invoice/create";
+export const PAYMENT_URL = "/api/payment";
