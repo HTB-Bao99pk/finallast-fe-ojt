@@ -158,9 +158,7 @@ function buildCandidates(path: string): string[] {
 function toUrl(path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
 
-  const apiBase = import.meta.env.DEV
-    ? ''
-    : (import.meta.env.VITE_API_URL || API_GATE_WAY);
+  const apiBase = import.meta.env.VITE_API_URL || API_GATE_WAY;
 
   if (!apiBase) return path;
 
