@@ -4,11 +4,11 @@ import type {
   InternalAxiosRequestConfig,
 } from 'axios';
 
-// 👉 baseURL chuẩn cho dev + production
-// Dev: proxy thông qua '/api', Prod: dùng full VITE_AUTH_SERVICE_URL
-const apiUrl = import.meta.env.DEV
-  ? ''  // Dev: endpoints include full /api/auth-service/... paths, proxy handles routing
-  : (import.meta.env.VITE_AUTH_SERVICE_URL || import.meta.env.VITE_API_BASE_URL);
+// 👉 always call API gateway directly (including dev)
+const apiUrl =
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_API_BASE_URL ||
+  import.meta.env.VITE_AUTH_SERVICE_URL;
 
 type CustomAxiosRequestConfig = InternalAxiosRequestConfig & {
   skipAuth?: boolean;

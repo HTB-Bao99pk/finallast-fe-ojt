@@ -1,15 +1,17 @@
-import { AUTH_SERVICE_URL } from '../../../constants/api';
-
 /**
  * ===== AUTH SERVICE API FUNCTIONS =====
  * All functions call real API from: https://auth-service-wq2a.onrender.com
  * Endpoint base: /api/auth-service/auth/
  */
 
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
+const AUTH_API_BASE = `${API_BASE}/api/auth-service`;
+
 // ===== 1. LOGIN =====
 export async function login({ email, password }) {
   const payload = { email, password };
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/login`;
+  const url = `${AUTH_API_BASE}/auth/login`;
   
   try {
     console.log('[authApi.login] Calling:', url, 'with email:', email);
@@ -44,7 +46,7 @@ export async function login({ email, password }) {
 // ===== 2. REGISTER =====
 export async function register({ email, password, fullName, role = 'CUSTOMER' }) {
   const payload = { email, password, fullName, role };
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/register`;
+  const url = `${AUTH_API_BASE}/auth/register`;
   
   try {
     console.log('[authApi.register] Calling:', url);
@@ -71,7 +73,7 @@ export async function register({ email, password, fullName, role = 'CUSTOMER' })
 // ===== 3. REFRESH TOKEN =====
 export async function refreshToken(refreshToken: string) {
   const payload = { refreshToken };
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/refresh`;
+  const url = `${AUTH_API_BASE}/auth/refresh`;
   
   try {
     const response = await fetch(url, {
@@ -91,7 +93,7 @@ export async function refreshToken(refreshToken: string) {
 
 // ===== 4. LOGOUT =====
 export async function logout(token: string) {
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/logout`;
+  const url = `${AUTH_API_BASE}/auth/logout`;
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -112,7 +114,7 @@ export async function logout(token: string) {
 
 // ===== 5. GET PROFILE =====
 export async function getProfile(token: string) {
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/profile`;
+  const url = `${AUTH_API_BASE}/auth/profile`;
   try {
     const response = await fetch(url, {
       method: 'GET',
@@ -133,7 +135,7 @@ export async function getProfile(token: string) {
 
 // ===== 6. VERIFY TOKEN =====
 export async function verifyToken(token: string) {
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/verify`;
+  const url = `${AUTH_API_BASE}/auth/verify`;
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -155,7 +157,7 @@ export async function verifyToken(token: string) {
 // ===== 7. FORGOT PASSWORD - SEND OTP =====
 export async function forgotPassword(email: string) {
   const payload = { email };
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/password/forgot`;
+  const url = `${AUTH_API_BASE}/password/forgot`;
   
   try {
     console.log('[authApi.forgotPassword] Calling:', url);
@@ -177,7 +179,7 @@ export async function forgotPassword(email: string) {
 // ===== 7.5 VERIFY OTP =====
 export async function verifyOTP(email: string, otp: string) {
   const payload = { email, otp };
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/password/verify-otp`;
+  const url = `${AUTH_API_BASE}/password/verify-otp`;
   
   try {
     console.log('[authApi.verifyOTP] Calling:', url);
@@ -202,7 +204,7 @@ export async function verifyOTP(email: string, otp: string) {
 // ===== 8. RESET PASSWORD =====
 export async function resetPassword(resetToken: string, newPassword: string) {
   const payload = { resetToken, newPassword };
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/password/reset`;
+  const url = `${AUTH_API_BASE}/password/reset`;
   
   try {
     console.log('[authApi.resetPassword] Calling:', url);
@@ -227,7 +229,7 @@ export async function resetPassword(resetToken: string, newPassword: string) {
 // ===== 9. CHANGE PASSWORD =====
 export async function changePassword(token: string, oldPassword: string, newPassword: string) {
   const payload = { token, oldPassword, newPassword };
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/password/reset`;
+  const url = `${AUTH_API_BASE}/password/reset`;
   
   try {
     console.log('[authApi.changePassword] Calling:', url);
@@ -256,7 +258,7 @@ export async function changePassword(token: string, oldPassword: string, newPass
 // ===== 10. REGISTER CUSTOMER =====
 export async function registerCustomer({ name, email, password, address, phone, role, franchiseId }) {
   const payload = { name, email, password, address, phone, franchiseId };
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/register`;
+  const url = `${AUTH_API_BASE}/auth/register`;
   
   try {
     console.log('[authApi.registerCustomer] Calling:', url);
