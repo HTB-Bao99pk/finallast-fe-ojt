@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Star, Package, TicketPercent, MapPin } from "lucide-react";
+import { Link } from "react-router-dom";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, } from "recharts";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -138,9 +139,22 @@ export default function CustomerHomePage() {
             <p className="text-sm text-gray-600">Customer frequently used features</p>
           </div>
           <div className="space-y-3 pt-2">
-            <Button className="h-11 w-full rounded-xl justify-start gap-2" variant="default">Reorder Last</Button>
-            <Button className="h-11 w-full rounded-xl justify-start gap-2" variant="outline">Find Nearest Store</Button>
-            <Button className="h-11 w-full rounded-xl justify-start gap-2" variant="outline">View Promo Codes</Button>
+            <Button
+              asChild
+              className="h-11 w-full rounded-xl justify-start gap-2"
+              variant="secondary"
+            >
+              <Link to="/customer/payment/checkout">Place Order</Link>
+            </Button>
+            <Button className="h-11 w-full rounded-xl justify-start gap-2" variant="default">
+              Reorder Last
+            </Button>
+            <Button className="h-11 w-full rounded-xl justify-start gap-2" variant="outline">
+              Find Nearest Store
+            </Button>
+            <Button className="h-11 w-full rounded-xl justify-start gap-2" variant="outline">
+              View Promo Codes
+            </Button>
 
             <div className="rounded-2xl border p-4">
               <div className="flex items-center justify-between">

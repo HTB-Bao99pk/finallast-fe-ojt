@@ -12,6 +12,7 @@ const apiUrl =
 
 type CustomAxiosRequestConfig = InternalAxiosRequestConfig & {
   skipAuth?: boolean;
+  skipAuthRedirect?: boolean;
 };
 
 // 👉 lấy token
@@ -138,6 +139,9 @@ api.interceptors.response.use(
 
     if (status === 401) {
       console.warn('[axios] 401 Unauthorized - clearing storage and redirecting to login');
+      if (config?.skipAuthRedirect) {
+        return Promise.reject(error);
+      }
       const keys = [
         'token',
         'auth_token',
