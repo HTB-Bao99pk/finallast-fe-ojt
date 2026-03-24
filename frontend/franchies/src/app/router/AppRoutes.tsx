@@ -112,6 +112,7 @@ import MembershipPage from "../../pages/customer/MembershipPage";
 import NotificationPage from "../../pages/customer/NotificationPage";
 import CustomerPortalPage from "../../pages/customer/CustomerPortalPage";
 import CreateSupplierProduct from "@/pages/supplier/CreateSupplierProduct";
+import WarehouseRequests from "../../pages/supplier/WarehouseRequests";
 
 export const router = createBrowserRouter([
   // ── Public guest routes ────────────────────────────────────────────────────
@@ -289,6 +290,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, Component: ProductManagement },
       { path: "products", Component: ProductManagement },
+      { path: "warehouse-requests", Component: WarehouseRequests },
       { path: "products/create", Component: CreateSupplierProduct },
       { path: ":supplierId/products", Component: ProductManagement },
       { path: ":supplierId/products/create", Component: CreateSupplierProduct },

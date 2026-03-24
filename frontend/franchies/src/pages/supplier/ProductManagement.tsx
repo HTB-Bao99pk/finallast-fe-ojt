@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Plus } from "lucide-react";
-import { searchSupplierProducts, updateSupplierProduct } from "../../api/supplierApi";
+import { getProductsBySupplierId, searchSupplierProducts, updateSupplierProduct } from "../../api/supplierApi";
 import { useAuth } from "../../context/AuthContext";
 import "./ProductManagement.css";
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 
 interface ProductFilterState {
   keyword: string;
@@ -47,7 +47,7 @@ export default function ProductManagement() {
 
   const normalizedRole = String(currentUser?.role || "").trim().toUpperCase().replace(/^ROLE_/, "");
   const isAdminView = normalizedRole === "ADMIN" && !supplierIdParam;
-  const supplierId = supplierIdParam || (normalizedRole === "SUPPLIER" ? currentUser?.id : undefined);
+  const supplierId = supplierIdParam || (normalizedRole === "SUPPLIER" ? (currentUser?.supplierId || currentUser?.id) : undefined);
 
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -87,6 +87,26 @@ export default function ProductManagement() {
         const [sortBy = "createAt", sortDirRaw = "desc"] = selectedFilters.sort.split(",");
         const sortDir = String(sortDirRaw).toLowerCase() === "asc" ? "asc" : "desc";
         const normalizedKeyword = selectedFilters.keyword.trim();
+
+        const hasAdvancedFilters =
+          normalizedKeyword !== "" ||
+          selectedFilters.minPrice !== "" ||
+          selectedFilters.maxPrice !== "" ||
+          selectedFilters.deliveryDateTimes !== "" ||
+          selectedFilters.isActive !== "" ||
+          selectedFilters.sort !== DEFAULT_FILTERS.sort;
+
+        if (!isAdminView && supplierId && !hasAdvancedFilters) {
+          const result = await getProductsBySupplierId(supplierId, {
+            page: pageNumber,
+            size: PAGE_SIZE,
+          });
+
+          setProducts(Array.isArray(result?.content) ? result.content : []);
+          setTotalPages(typeof result?.totalPages === "number" ? result.totalPages : 0);
+          setPage(typeof result?.number === "number" ? result.number : pageNumber);
+          return;
+        }
 
         const result = await searchSupplierProducts({
           productId: normalizedKeyword !== "" ? normalizedKeyword : undefined,
