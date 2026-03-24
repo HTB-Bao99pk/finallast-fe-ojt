@@ -36,7 +36,6 @@ const invoiceService = {
 
   async postCheckout(params: postCheckoutRequest): Promise<ApiResponse> {
     const response = await api.post(
-      `${INVOICE_URL}/${params.invoiceId}/checkout`,
       undefined,
       { skipAuth: true, skipAuthRedirect: true }
     );
