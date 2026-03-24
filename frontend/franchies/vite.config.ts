@@ -1,7 +1,10 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import path from 'node:path'
+import path from 'path'
+
+const API_GATE_WAY = 'https://api-gate-way.onrender.com'
+const AUTH_SERVICE = 'https://auth-service-wq2a.onrender.com'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -17,12 +20,20 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       proxy: {
-        '/api': {
-          target: API_GATEWAY,
-          changeOrigin: true,
-          secure: false,
-          headers: {
-            'ngrok-skip-browser-warning': '1',
+      '/api/auth-service': {
+        target: AUTH_SERVICE,
+        changeOrigin: true,
+        secure: false,
+        headers: {
+          'ngrok-skip-browser-warning': '1',
+        },
+      },
+      '/api': {
+        target: API_GATE_WAY,
+        changeOrigin: true,
+        secure: false,
+        headers: {
+          'ngrok-skip-browser-warning': '1',
           },
         },
       }
