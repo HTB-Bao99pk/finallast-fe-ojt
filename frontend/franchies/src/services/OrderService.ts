@@ -16,6 +16,7 @@ import type {
   PaymentCallbackRequest,
   ReassignOrderRequest,
   UpdateOrderStatusRequest,
+  UpdateOrderRequest,
 } from "../types/Order";
 import {
   ORDER_BASE_URL,
@@ -102,6 +103,13 @@ const orderService = {
     data?: CancelOrderItemRequest,
   ): Promise<AxiosResponse<ApiResponse<OrderDetail>>> {
     return await api.put<ApiResponse<OrderDetail>>(ORDER_ITEM_CANCEL_URL(orderId, itemId), data ?? {});
+  },
+
+  async updateOrder(
+    id: string,
+    data: UpdateOrderRequest,
+  ): Promise<AxiosResponse<ApiResponse<OrderDetail>>> {
+    return await api.put<ApiResponse<OrderDetail>>(ORDER_BY_ID_URL(id), data);
   },
 
   async flagOrder(
