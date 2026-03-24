@@ -7,7 +7,7 @@ import {
   reviewSupplier,
   toggleSuspend,
   deleteSupplier,
-} from "../../api/supplierApi";
+} from "../../services/supplierService";
 import { useAuth } from "../../context/AuthContext";
 import "./SupplierList.css";
 
@@ -15,10 +15,6 @@ interface Supplier {
   id: string | number;
   name: string;
   contactEmail: string;
-  phone?: string;
-  materialType?: string;
-  taxCode?: string;
-  address?: string;
   region?: string;
   rating: number;
   updateAt: string;
@@ -320,21 +316,12 @@ export default function SupplierList() {
     <div className="page">
       <div className="page-header">
         <h1 className="page-title">Supplier Management</h1>
-        <div className="header-actions">
-          <button
-            className="btn-secondary"
-            onClick={() => navigate("/admin/suppliers/dashboard")}
-          >
-            Dashboard
-          </button>
-
-          <button
-            className="btn-primary"
-            onClick={() => navigate("/admin/suppliers/create")}
-          >
-            + Add Supplier
-          </button>
-        </div>
+        <button
+          className="btn-primary"
+          onClick={() => navigate("/admin/suppliers/create")}
+        >
+          + Add Supplier
+        </button>
       </div>
 
       {successMessage ? (
@@ -433,10 +420,7 @@ export default function SupplierList() {
             <thead>
               <tr>
                 <th>Name</th>
-                <th>Contact</th>
-                <th>Material Type</th>
-                <th>Tax Code</th>
-                <th>Address</th>
+                <th>Email</th>
                 <th>Region</th>
                 <th>Rating</th>
                 <th>Updated</th>
@@ -448,13 +432,13 @@ export default function SupplierList() {
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan={10} className="empty">
+                  <td colSpan={7} className="empty">
                     Loading suppliers...
                   </td>
                 </tr>
               ) : suppliers.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="empty">
+                  <td colSpan={7} className="empty">
                     No suppliers found
                   </td>
                 </tr>
@@ -462,15 +446,9 @@ export default function SupplierList() {
                 suppliers.map((s) => (
                   <tr key={s.id}>
                     <td>{s.name}</td>
-                    <td>
-                      <div>{s.contactEmail}</div>
-                      <div style={{fontSize: '0.85em', color: '#666', marginTop: '4px'}}>{s.phone}</div>
-                    </td>
-                    <td>{s.materialType || "-"}</td>
-                    <td>{s.taxCode || "-"}</td>
-                    <td>{s.address || "-"}</td>
+                    <td>{s.contactEmail}</td>
                     <td>{s.region || "-"}</td>
-                    <td>⭐ {s.rating}</td>
+                    <td>{s.rating}</td>
                     <td>{formatDateTime(s.updateAt)}</td>
                     <td>
                       <span className={`status ${s.status.toLowerCase()}`}>

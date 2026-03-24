@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Edit, Trash2, Calendar, MapPin, Clock, Lock, RefreshCw } from "lucide-react";
-import { getShiftsByDate as getShiftsByDateService, deleteShift as deleteShiftService } from "../../../services/shiftService";
+import { http } from "../../../utils/axiosClient";
 
 async function getShiftsByDate(date) {
-    return getShiftsByDateService(date);
+    return http(`/shifts?date=${date}`);
 }
 
 async function deleteShift(id) {
-    await deleteShiftService(id);
+    await http(`/shifts/${id}`, { method: 'DELETE' });
     return true;
 }
+
 const getTodayDate = () => {
     const d = new Date();
     const year = d.getFullYear();
@@ -208,7 +209,4 @@ export default function ShiftList() {
         </div>
     );
 }
-
-
-
 

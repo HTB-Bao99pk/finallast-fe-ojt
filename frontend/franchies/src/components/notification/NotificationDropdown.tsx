@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { Bell, CheckCheck, Loader2 } from "lucide-react";
 import { toast } from "react-toastify";
-import notificationService from "../../services/NotificationService";
+import notificationService from "../../services/notifiactionService";
 import NotificationItem from "./NotificationItem";
 import type { Notification } from "../../types/Notification";
 import { useNavigate } from "react-router-dom";

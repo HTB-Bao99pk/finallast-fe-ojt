@@ -1,4 +1,5 @@
-import { useState, useEffect, ChangeEvent } from "react";
+import { useState, useEffect } from "react";
+import type { ChangeEvent } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { Home, User, Activity, MapPin, History, Settings, Edit2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -12,7 +13,7 @@ import {
   getCustomerAddresses,
   getCustomerAuditLogs,
   updateCustomerPreferences,
-} from "../../services/customerService";
+} from "../../services/CustomerService";
 
 interface Customer {
   id: string;
@@ -156,7 +157,7 @@ function ProfileView({ customer, onUpdate }: { customer: Customer | null; onUpda
       <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
         {[
           { label: "Name", key: "name" },
-          { label: "Email", key: "email" },
+          // { label: "Email", key: "email" }, // Hidden
           { label: "Phone", key: "phone" },
           { label: "Address", key: "address" },
           { label: "Status", key: "status" },
@@ -520,7 +521,7 @@ export default function CustomerPortalPage() {
           </div>
           <div className="flex-1">
             <h1 className="text-2xl font-bold text-gray-900">{customer?.name}</h1>
-            <p className="text-sm text-gray-600">{customer?.email}</p>
+            {/* <p className="text-sm text-gray-600">{customer?.email}</p> */}
             <div className="flex gap-2 mt-2">
               <Badge className={customer?.status === "Active" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}>
                 {customer?.status}

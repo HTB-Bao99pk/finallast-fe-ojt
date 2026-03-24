@@ -1,150 +1,496 @@
-import { useState, useMemo } from 'react';
-import { Warehouse, Plus, Save, Search, ChevronDown, CheckCircle, X, AlertTriangle } from 'lucide-react';
-// Data should come from API or runtime sources
-const FRANCHISES: any[] = [];
-const WAREHOUSES: any[] = [];
-const INITIAL_MAPPINGS: any[] = [];
-// ── Toast ─────────────────────────────────────────────────────────────────────
-function Toast({ msg, onClose }) {
-    return (<div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-gray-900 text-white px-5 py-3 rounded-xl shadow-xl">
-      <CheckCircle className="w-4 h-4 text-green-400"/>
+import { useEffect, useState } from 'react';
+import { Plus, Save, Search, ChevronDown, CheckCircle, X, AlertTriangle } from 'lucide-react';
+import { apiUtils } from '@/api/axios';
+
+type FranchiseItem = {
+  franchiseId: string;
+  franchiseName: string;
+  franchiseCode: string;
+  region?: string;
+  warehouseId?: string | number;
+  assignedAt?: string;
+};
+
+type WarehouseItem = {
+  id: string | number;
+  name: string;
+};
+
+type MappingItem = {
+  franchiseId: string;
+  warehouseId: string;
+  assignedAt?: string;
+};
+
+type ApiResponse<T> = {
+  success?: boolean;
+  message?: string;
+  data?: T;
+};
+
+type WarehouseListResponse = {
+  data?: WarehouseItem[];
+};
+
+type ToastProps = Readonly<{
+  msg: string;
+  onClose: () => void;
+}>;
+
+function Toast({ msg, onClose }: ToastProps) {
+  return (
+    <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-gray-900 text-white px-5 py-3 rounded-xl shadow-xl">
+      <CheckCircle className="w-4 h-4 text-green-400" />
       <span className="text-sm">{msg}</span>
-      <button onClick={onClose}><X className="w-4 h-4 opacity-60 hover:opacity-100"/></button>
-    </div>);
+      <button onClick={onClose}>
+        <X className="w-4 h-4 opacity-60 hover:opacity-100" />
+      </button>
+    </div>
+  );
 }
-// ── Main Component ─────────────────────────────────────────────────────────────
+
+function formatAssignedDate(value?: string) {
+  if (!value) return '-';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleString();
+}
+
+function buildTableBody(params: {
+  loading: boolean;
+  search: string;
+  mappings: MappingItem[];
+  franchises: FranchiseItem[];
+  warehouses: WarehouseItem[];
+  editingFranchiseId: string | null;
+  editingWarehouseId: string;
+  setEditingWarehouseId: (v: string) => void;
+  startInlineEdit: (franchiseId: string, currentWarehouseId?: string) => void;
+  cancelInlineEdit: () => void;
+  saveInlineUpdate: (franchiseId: string) => Promise<void>;
+  pickForReassign: (franchiseId: string, warehouseId?: string) => void;
+}) {
+  const {
+    loading,
+    search,
+    mappings,
+    franchises,
+    warehouses,
+    editingFranchiseId,
+    editingWarehouseId,
+    setEditingWarehouseId,
+    startInlineEdit,
+    cancelInlineEdit,
+    saveInlineUpdate,
+    pickForReassign,
+  } = params;
+
+  if (loading) {
+    return (
+      <tr>
+        <td colSpan={5} className="py-6 px-4 text-center text-gray-500">
+          Loading mappings...
+        </td>
+      </tr>
+    );
+  }
+
+  const q = (search || '').toLowerCase();
+  const rowsTemp = mappings
+    .map((m) => {
+      const franchise = franchises.find((f) => f.franchiseId === m.franchiseId);
+      if (!franchise) return null;
+      const warehouse = warehouses.find((w) => String(w.id) === String(m.warehouseId)) || null;
+      return { mapping: m, franchise, warehouse };
+    })
+    .filter((x): x is { mapping: MappingItem; franchise: FranchiseItem; warehouse: WarehouseItem | null } => x !== null);
+
+  const rows = rowsTemp.filter((item) => {
+    if (!q) return true;
+    const code = (item.franchise.franchiseCode || '').toLowerCase();
+    const name = (item.franchise.franchiseName || '').toLowerCase();
+    const region = (item.franchise.region || '').toLowerCase();
+    return code.includes(q) || name.includes(q) || region.includes(q);
+  });
+
+  if (rows.length === 0) {
+    return (
+      <tr>
+        <td colSpan={5} className="py-6 px-4 text-center text-gray-500">
+          No mappings found.
+        </td>
+      </tr>
+    );
+  }
+
+  return (
+    <>
+      {rows.map(({ mapping, franchise, warehouse }) => {
+        const isEditing = editingFranchiseId === franchise.franchiseId;
+        return (
+          <tr key={franchise.franchiseId} className="border-b border-gray-100 hover:bg-amber-50 transition-colors">
+            <td className="py-3 px-4">
+              <p className="font-medium text-gray-900">{franchise.franchiseCode}</p>
+              <p className="text-xs text-gray-400">{franchise.franchiseName}</p>
+            </td>
+            <td className="py-3 px-4 text-gray-600">{franchise.region || '-'}</td>
+            <td className="py-3 px-4">
+              {isEditing ? (
+                <div className="flex items-center gap-2">
+                  <select
+                    value={editingWarehouseId}
+                    onChange={(e) => setEditingWarehouseId(e.target.value)}
+                    className="px-3 py-1 rounded border text-sm"
+                  >
+                    <option value="">Select warehouse...</option>
+                    {warehouses.map((w) => (
+                      <option key={String(w.id)} value={String(w.id)}>
+                        {w.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => saveInlineUpdate(franchise.franchiseId)}
+                    className="text-xs text-green-700 px-2 py-1 rounded bg-green-50"
+                  >
+                    Save
+                  </button>
+                  <button onClick={cancelInlineEdit} className="text-xs text-gray-600 px-2 py-1 rounded bg-gray-50">
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <span className="text-gray-900 font-medium">{warehouse ? warehouse.name : '-'}</span>
+                  <button
+                    onClick={() => startInlineEdit(franchise.franchiseId, mapping.warehouseId)}
+                    className="text-xs text-amber-700 hover:text-amber-800 hover:bg-amber-100 px-2 py-1 rounded"
+                  >
+                    Update
+                  </button>
+                </div>
+              )}
+            </td>
+            <td className="py-3 px-4 text-gray-500 text-xs">{formatAssignedDate(mapping?.assignedAt)}</td>
+            <td className="py-3 px-4 text-center">
+              <button
+                onClick={() => pickForReassign(franchise.franchiseId, mapping ? String(mapping.warehouseId) : '')}
+                className="text-xs text-amber-700 hover:text-amber-800 hover:bg-amber-100 px-2 py-1 rounded"
+              >
+                Edit in form
+              </button>
+            </td>
+          </tr>
+        );
+      })}
+    </>
+  );
+}
+
 export function WarehouseMapping() {
-    const [mappings, setMappings] = useState(INITIAL_MAPPINGS);
-    const [search, setSearch] = useState('');
-    const [toast, setToast] = useState('');
-    // Form state
-    const [formFranchise, setFormFranchise] = useState('');
-    const [formWarehouse, setFormWarehouse] = useState('');
-    const [submitted, setSubmitted] = useState(false);
-    const currentMapping = formFranchise ? mappings.find(m => m.franchiseId === formFranchise) : null;
-    const currentWarehouse = currentMapping ? WAREHOUSES.find(w => w.id === currentMapping.warehouseId) : null;
-    const formErrors = {
-        franchise: submitted && !formFranchise ? 'Select a franchise' : '',
-        warehouse: submitted && !formWarehouse ? 'Select a warehouse' : '',
+  const [franchises, setFranchises] = useState<FranchiseItem[]>([]);
+  const [warehouses, setWarehouses] = useState<WarehouseItem[]>([]);
+  const [mappings, setMappings] = useState<MappingItem[]>([]);
+
+  const [search, setSearch] = useState('');
+  const [toast, setToast] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+
+  const [formFranchise, setFormFranchise] = useState('');
+  const [formWarehouse, setFormWarehouse] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    const loadData = async () => {
+      setLoading(true);
+      setLoadError('');
+      try {
+        const [franchiseRes, warehouseRes] = await Promise.all([
+          apiUtils.get<ApiResponse<FranchiseItem[]>>('/api/franchise-service/franchises'),
+          apiUtils.get<WarehouseListResponse>('/api/warehouse-service/warehouses/get-all'),
+        ]);
+
+        const franchiseList = Array.isArray(franchiseRes?.data) ? franchiseRes.data : [];
+        const warehouseList = Array.isArray(warehouseRes?.data) ? warehouseRes.data : [];
+
+        setFranchises(franchiseList);
+        setWarehouses(warehouseList);
+
+        const initialMappings = franchiseList
+          .map((item) => {
+            if (item.warehouseId === undefined || item.warehouseId === null || item.warehouseId === '') {
+              return null;
+            }
+            return {
+              franchiseId: item.franchiseId,
+              warehouseId: String(item.warehouseId),
+              assignedAt: item.assignedAt,
+            };
+          })
+          .filter(Boolean) as MappingItem[];
+
+        setMappings(initialMappings);
+      } catch (error: any) {
+        setLoadError(error?.message || 'Failed to load warehouse mapping data.');
+      } finally {
+        setLoading(false);
+      }
     };
-    const handleSave = () => {
-        setSubmitted(true);
-        if (!formFranchise || !formWarehouse)
-            return;
-        setMappings(prev => {
-            const without = prev.filter(m => m.franchiseId !== formFranchise);
-            return [...without, { franchiseId: formFranchise, warehouseId: formWarehouse, assignedAt: '2026-03-15', assignedBy: 'logistics@capitalcoffee.com' }];
-        });
-        const franchise = FRANCHISES.find(f => f.id === formFranchise);
-        const warehouse = WAREHOUSES.find(w => w.id === formWarehouse);
-        setToast(`${warehouse === null || warehouse === void 0 ? void 0 : warehouse.name} assigned to ${franchise === null || franchise === void 0 ? void 0 : franchise.code}`);
-        setFormFranchise('');
-        setFormWarehouse('');
-        setSubmitted(false);
-        setTimeout(() => setToast(''), 4000);
-    };
-    const handleRemove = (franchiseId) => {
-        setMappings(prev => prev.filter(m => m.franchiseId !== franchiseId));
-        const franchise = FRANCHISES.find(f => f.id === franchiseId);
-        setToast(`Mapping removed for ${franchise === null || franchise === void 0 ? void 0 : franchise.code}`);
-        setTimeout(() => setToast(''), 4000);
-    };
-    const filtered = useMemo(() => {
-        if (!search)
-            return FRANCHISES;
-        const q = search.toLowerCase();
-        return FRANCHISES.filter(f => f.code.toLowerCase().includes(q) || f.name.toLowerCase().includes(q));
-    }, [search]);
-    return (<div className="space-y-6">
-      {/* Header */}
+
+    loadData();
+  }, []);
+
+  const currentMapping = formFranchise ? mappings.find((m) => m.franchiseId === formFranchise) : null;
+  const currentWarehouse = currentMapping
+    ? warehouses.find((w) => String(w.id) === String(currentMapping.warehouseId))
+    : null;
+
+  const formErrors = {
+    franchise: submitted && !formFranchise ? 'Select a franchise' : '',
+    warehouse: submitted && !formWarehouse ? 'Select a warehouse' : '',
+  };
+
+  const handleSave = async () => {
+    setSubmitted(true);
+    if (!formFranchise || !formWarehouse) return;
+
+    setSaving(true);
+    try {
+      const result = await apiUtils.post<
+        ApiResponse<{
+          franchiseId: string;
+          warehouseId: string;
+          assignedAt?: string;
+        }>
+      >('/api/franchise-service/franchise-warehouse', {
+        franchiseId: formFranchise,
+        warehouseId: String(formWarehouse),
+      });
+
+      const resultData = result?.data;
+      const mappedFranchiseId = resultData?.franchiseId || formFranchise;
+      const mappedWarehouseId = String(resultData?.warehouseId || formWarehouse);
+      const mappedAssignedAt = resultData?.assignedAt || new Date().toISOString();
+
+      setMappings((prev) => {
+        const withoutCurrent = prev.filter((m) => m.franchiseId !== mappedFranchiseId);
+        return [
+          ...withoutCurrent,
+          {
+            franchiseId: mappedFranchiseId,
+            warehouseId: mappedWarehouseId,
+            assignedAt: mappedAssignedAt,
+          },
+        ];
+      });
+
+      const selectedFranchise = franchises.find((f) => f.franchiseId === mappedFranchiseId);
+      const selectedWarehouse = warehouses.find((w) => String(w.id) === mappedWarehouseId);
+      setToast(result?.message || `${selectedWarehouse?.name || 'Warehouse'} assigned to ${selectedFranchise?.franchiseCode || 'franchise'}`);
+
+      setFormFranchise('');
+      setFormWarehouse('');
+      setSubmitted(false);
+      setTimeout(() => setToast(''), 4000);
+    } catch (error: any) {
+      setToast(error?.message || 'Failed to save mapping');
+      setTimeout(() => setToast(''), 4000);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const pickForReassign = (franchiseId: string, warehouseId?: string) => {
+    setFormFranchise(franchiseId);
+    setFormWarehouse(warehouseId || '');
+    setSubmitted(false);
+  };
+
+  const [editingFranchiseId, setEditingFranchiseId] = useState<string | null>(null);
+  const [editingWarehouseId, setEditingWarehouseId] = useState<string>('');
+
+  const startInlineEdit = (franchiseId: string, currentWarehouseId?: string) => {
+    setEditingFranchiseId(franchiseId);
+    setEditingWarehouseId(currentWarehouseId || '');
+  };
+
+  const cancelInlineEdit = () => {
+    setEditingFranchiseId(null);
+    setEditingWarehouseId('');
+  };
+
+  const saveInlineUpdate = async (franchiseId: string) => {
+    if (!editingWarehouseId) return setToast('Please select a warehouse');
+    setSaving(true);
+    try {
+      const resp = await apiUtils.put<ApiResponse<{ franchiseId: string; warehouseId: string; assignedAt?: string }>>(
+        `/api/franchise-service/franchise-warehouse/franchise/${encodeURIComponent(franchiseId)}`,
+        { warehouseId: String(editingWarehouseId) },
+      );
+
+      const data = resp?.data;
+      const mappedFranchiseId = data?.franchiseId || franchiseId;
+      const mappedWarehouseId = String(data?.warehouseId || editingWarehouseId);
+      const mappedAssignedAt = data?.assignedAt || new Date().toISOString();
+
+      setMappings((prev) => {
+        const without = prev.filter((m) => m.franchiseId !== mappedFranchiseId);
+        return [...without, { franchiseId: mappedFranchiseId, warehouseId: mappedWarehouseId, assignedAt: mappedAssignedAt }];
+      });
+
+      setToast(resp?.message || 'Mapping updated');
+      setTimeout(() => setToast(''), 3000);
+      cancelInlineEdit();
+    } catch (err: any) {
+      setToast(err?.message || 'Update failed');
+      setTimeout(() => setToast(''), 3000);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const tableBody = buildTableBody({
+    loading,
+    search,
+    mappings,
+    franchises,
+    warehouses,
+    editingFranchiseId,
+    editingWarehouseId,
+    setEditingWarehouseId,
+    startInlineEdit,
+    cancelInlineEdit,
+    saveInlineUpdate,
+    pickForReassign,
+  });
+
+  return (
+    <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">Warehouse Mapping</h1>
-        <p className="text-gray-600 mt-1">S31 – Configure which warehouse serves each franchise (Logistics Admin)</p>
+        <p className="text-gray-600 mt-1">S31 - Configure which warehouse serves each franchise (Logistics Admin)</p>
       </div>
 
-      {/* Warehouse summary */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {WAREHOUSES.map(wh => {
-            const pct = Math.round((wh.currentUsage / wh.capacity) * 100);
-            const assignedCount = mappings.filter(m => m.warehouseId === wh.id).length;
-            return (<div key={wh.id} className="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
-              <div className="flex items-start justify-between mb-3">
-                <div>
-                  <p className="font-semibold text-gray-900 text-sm">{wh.name}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">{wh.code} · {wh.region}</p>
-                </div>
-                <Warehouse className="w-5 h-5 text-amber-400"/>
-              </div>
-              <p className="text-xs text-gray-500 mb-1">Capacity: {wh.currentUsage}/{wh.capacity} pallets ({pct}%)</p>
-              <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                <div className={`h-full rounded-full ${pct > 85 ? 'bg-red-500' : pct > 60 ? 'bg-amber-400' : 'bg-green-400'}`} style={{ width: `${pct}%` }}/>
-              </div>
-              <p className="text-xs text-amber-700 mt-2 font-medium">{assignedCount} franchise(s) assigned</p>
-            </div>);
-        })}
-      </div>
+      {loadError && (
+        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+          {loadError}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Assignment Form */}
         <div className="lg:col-span-1">
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 sticky top-6">
             <h2 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <Plus className="w-4 h-4 text-amber-600"/> Assign / Reassign
+              <Plus className="w-4 h-4 text-amber-600" /> Assign / Reassign
             </h2>
+
             <div className="space-y-4">
               <div>
-                <label htmlFor="wm-franchise" className="block text-sm font-medium text-gray-700 mb-1">Franchise <span className="text-red-500">*</span></label>
+                <label htmlFor="wm-franchise" className="block text-sm font-medium text-gray-700 mb-1">
+                  Franchise <span className="text-red-500">*</span>
+                </label>
                 <div className="relative">
-                  <select id="wm-franchise" value={formFranchise} onChange={e => { setFormFranchise(e.target.value); setFormWarehouse(''); setSubmitted(false); }} className={`w-full appearance-none px-4 py-2.5 pr-10 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white ${formErrors.franchise ? 'border-red-400' : 'border-gray-200'}`}>
+                  <select
+                    id="wm-franchise"
+                    value={formFranchise}
+                    onChange={(e) => {
+                      setFormFranchise(e.target.value);
+                      setFormWarehouse('');
+                      setSubmitted(false);
+                    }}
+                    disabled={loading || saving}
+                    className={`w-full appearance-none px-4 py-2.5 pr-10 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white ${
+                      formErrors.franchise ? 'border-red-400' : 'border-gray-200'
+                    }`}
+                  >
                     <option value="">Select franchise...</option>
-                    {FRANCHISES.map(f => <option key={f.id} value={f.id}>{f.code}</option>)}
+                    {franchises.map((franchise) => (
+                      <option key={franchise.franchiseId} value={franchise.franchiseId}>
+                        {franchise.franchiseCode} - {franchise.franchiseName}
+                      </option>
+                    ))}
                   </select>
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none"/>
+                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 </div>
                 {formErrors.franchise && <p className="text-xs text-red-600 mt-1">{formErrors.franchise}</p>}
               </div>
 
-              {formFranchise && (<div className={`p-3 rounded-lg text-sm ${currentWarehouse ? 'bg-amber-50' : 'bg-gray-50'}`}>
+              {formFranchise && (
+                <div className={`p-3 rounded-lg text-sm ${currentWarehouse ? 'bg-amber-50' : 'bg-gray-50'}`}>
                   <p className="text-xs text-gray-500 mb-0.5">Current Mapping</p>
-                  {currentWarehouse
-                ? <p className="font-medium text-gray-900">{currentWarehouse.name}</p>
-                : <p className="text-gray-400 italic">No warehouse assigned</p>}
-                </div>)}
+                  {currentWarehouse ? (
+                    <p className="font-medium text-gray-900">{currentWarehouse.name}</p>
+                  ) : (
+                    <p className="text-gray-400 italic">No warehouse assigned</p>
+                  )}
+                </div>
+              )}
 
               <div>
-                <label htmlFor="wm-warehouse" className="block text-sm font-medium text-gray-700 mb-1">New Warehouse <span className="text-red-500">*</span></label>
+                <label htmlFor="wm-warehouse" className="block text-sm font-medium text-gray-700 mb-1">
+                  New Warehouse <span className="text-red-500">*</span>
+                </label>
                 <div className="relative">
-                  <select id="wm-warehouse" value={formWarehouse} onChange={e => setFormWarehouse(e.target.value)} className={`w-full appearance-none px-4 py-2.5 pr-10 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white ${formErrors.warehouse ? 'border-red-400' : 'border-gray-200'}`}>
+                  <select
+                    id="wm-warehouse"
+                    value={formWarehouse}
+                    onChange={(e) => setFormWarehouse(e.target.value)}
+                    disabled={loading || saving}
+                    className={`w-full appearance-none px-4 py-2.5 pr-10 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white ${
+                      formErrors.warehouse ? 'border-red-400' : 'border-gray-200'
+                    }`}
+                  >
                     <option value="">Select warehouse...</option>
-                    {WAREHOUSES.map(w => <option key={w.id} value={w.id}>{w.name} ({w.region})</option>)}
+                    {warehouses.map((warehouse) => (
+                      <option key={String(warehouse.id)} value={String(warehouse.id)}>
+                        {warehouse.name}
+                      </option>
+                    ))}
                   </select>
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none"/>
+                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 </div>
                 {formErrors.warehouse && <p className="text-xs text-red-600 mt-1">{formErrors.warehouse}</p>}
               </div>
 
-              {formWarehouse && formFranchise && currentWarehouse && currentWarehouse.id !== formWarehouse && (<div className="p-3 bg-yellow-50 rounded-lg flex gap-2">
-                  <AlertTriangle className="w-4 h-4 text-yellow-600 flex-shrink-0 mt-0.5"/>
-                  <p className="text-xs text-yellow-700">This will replace the current mapping.</p>
-                </div>)}
+              {formWarehouse &&
+                formFranchise &&
+                currentWarehouse &&
+                String(currentWarehouse.id) !== String(formWarehouse) && (
+                  <div className="p-3 bg-yellow-50 rounded-lg flex gap-2">
+                    <AlertTriangle className="w-4 h-4 text-yellow-600 flex-shrink-0 mt-0.5" />
+                    <p className="text-xs text-yellow-700">This will replace the current mapping.</p>
+                  </div>
+                )}
 
-              <button onClick={handleSave} className="w-full flex items-center justify-center gap-2 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-medium">
-                <Save className="w-4 h-4"/> Save Mapping
+              <button
+                onClick={handleSave}
+                disabled={saving || loading}
+                className="w-full flex items-center justify-center gap-2 py-2.5 bg-amber-600 hover:bg-amber-700 disabled:bg-amber-400 text-white rounded-lg text-sm font-medium"
+              >
+                <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Mapping'}
               </button>
             </div>
           </div>
         </div>
 
-        {/* Mapping Table */}
         <div className="lg:col-span-2">
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div className="p-4 border-b border-gray-100 flex items-center justify-between">
+            <div className="p-4 border-b border-gray-100 flex items-center justify-between gap-3">
               <h2 className="font-semibold text-gray-900">All Franchise Mappings</h2>
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"/>
-                <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search franchise..." className="pl-9 pr-4 py-2 rounded-lg border border-gray-200 bg-gray-50 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"/>
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search franchise..."
+                  className="pl-9 pr-4 py-2 rounded-lg border border-gray-200 bg-gray-50 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
               </div>
             </div>
+
             <table className="w-full text-sm">
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
@@ -155,36 +501,15 @@ export function WarehouseMapping() {
                   <th className="text-center py-3 px-4 text-gray-600 font-medium">Action</th>
                 </tr>
               </thead>
-              <tbody>
-                {filtered.map(f => {
-            var _a;
-            const mapping = mappings.find(m => m.franchiseId === f.id);
-            const wh = mapping ? WAREHOUSES.find(w => w.id === mapping.warehouseId) : null;
-            return (<tr key={f.id} className="border-b border-gray-100 hover:bg-amber-50 transition-colors">
-                      <td className="py-3 px-4">
-                        <p className="font-medium text-gray-900">{f.code}</p>
-                        <p className="text-xs text-gray-400">{f.name}</p>
-                      </td>
-                      <td className="py-3 px-4 text-gray-600">{f.region}</td>
-                      <td className="py-3 px-4">
-                        {wh
-                    ? <span className="text-gray-900 font-medium">{wh.name}</span>
-                    : <span className="px-2 py-0.5 rounded-full text-xs bg-yellow-100 text-yellow-700">Not Assigned</span>}
-                      </td>
-                      <td className="py-3 px-4 text-gray-500 text-xs">{(_a = mapping === null || mapping === void 0 ? void 0 : mapping.assignedAt) !== null && _a !== void 0 ? _a : '—'}</td>
-                      <td className="py-3 px-4 text-center">
-                        {mapping && (<button onClick={() => handleRemove(f.id)} className="text-xs text-red-500 hover:text-red-700 hover:bg-red-50 px-2 py-1 rounded">
-                            Remove
-                          </button>)}
-                      </td>
-                    </tr>);
-        })}
-              </tbody>
+
+              <tbody>{tableBody}</tbody>
             </table>
           </div>
         </div>
       </div>
 
-      {toast && <Toast msg={toast} onClose={() => setToast('')}/>}
-    </div>);
+      {toast && <Toast msg={toast} onClose={() => setToast('')} />}
+    </div>
+  );
 }
+

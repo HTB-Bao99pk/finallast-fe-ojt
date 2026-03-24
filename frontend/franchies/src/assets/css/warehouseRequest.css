@@ -34,43 +34,6 @@
   margin: auto;
 }
 
-.item-tab-header {
-  background: white;
-  padding: 0 40px;
-  display: flex;
-  gap: 40px;
-  border-bottom: 1px solid var(--border-light);
-  margin-bottom: 24px;
-}
-
-.tab-btn {
-  background: none;
-  border: none;
-  padding: 18px 0;
-  font-weight: 700;
-  color: var(--text-sub);
-  cursor: pointer;
-  position: relative;
-}
-
-.tab-btn.active {
-  color: var(--brown-primary);
-}
-
-.tab-btn.active::after {
-  content: "";
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  width: 100%;
-  height: 3px;
-  background: var(--brown-primary);
-}
-
-.item-page-content {
-  padding: 0 40px 24px;
-}
-
 /* ===== HEADER ===== */
 .page-header {
   display: flex;

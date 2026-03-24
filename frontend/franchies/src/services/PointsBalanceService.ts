@@ -1,6 +1,6 @@
 import { apiUtils } from "../api/axios";
-import { POINTS_URL } from "../constants/apiEndPoint";
-import type { PointsBalanceResponse, PointsBalanceRequest } from "../types/reward";
+import { POINTS_URL } from "../constants/apiEndPoints";
+import type { PointsBalanceResponse, PointsBalanceRequest } from "../types/Reward";
 import type { ApiResponse } from "../types/ApiResponse";
 
 /** Unwrap common API envelope patterns: { payload }, { data }, or direct */
@@ -19,7 +19,7 @@ const pointsBalanceService = {
    */
   async getPointsBalance(
     customerId: number,
-    franchiseId: number
+    franchiseId: string
   ): Promise<PointsBalanceResponse> {
     const response = await apiUtils.get<ApiResponse<PointsBalanceResponse>>(
       `${POINTS_URL}/balance`,

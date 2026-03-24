@@ -2,7 +2,7 @@ import { Users, Package, ShoppingCart, TrendingUp, Calendar, DollarSign } from '
 import './Dashboard.css';
 
 const Dashboard = () => {
-  // Dashboard data
+  // Mock data - trong thực tế sẽ fetch từ API
   const stats = [
     {
       id: 1,

@@ -1,15 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Html5QrcodeScanner } from "html5-qrcode";
-import { checkRedemption } from "../../../services/redemptionService";
-import type { QRCheckResponse } from "../../../types/redemption";
-import { useAuth } from "../../../context/AuthContext";
+import { checkRedemption } from "../../../services/RedemptionService";
+import type { QRCheckResponse } from "../../../types/Redemption";
 import "./StaffScanQR.css";
 
 type OrderInfo = {
   orderCode: string
   rewardName: string
   points: number
-  customerName?: string
 }
 
 type PopupState = {
@@ -20,10 +18,19 @@ type PopupState = {
 }
 
 export default function StaffScanQR() {
-  const { user } = useAuth();
-  const staffName = String(user?.username || "Staff");
-  const staffRole = String(user?.role || "STAFF");
-  const staffAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(staffName)}&background=ff4d00&color=fff`;
+  const scannerRef = useRef<Html5QrcodeScanner | null>(null);
+
+  /* MOCK STAFF */
+  const staff = {
+    name: "Sarah Jenkins",
+    role: "Barista",
+    avatar: "https://i.pravatar.cc/100?img=5"
+  };
+
+  /* MOCK CUSTOMER */
+  const mockCustomer = {
+    name: "Michael Chen"
+  };
 
   const [manualCode, setManualCode] = useState("");
 
@@ -59,8 +66,7 @@ export default function StaffScanQR() {
         order: {
           orderCode: result.redemptionCode,
           rewardName: result.rewardName,
-          points: result.redemptionPoints,
-          customerName: (result as any)?.customerName
+          points: result.redemptionPoints
         }
       });
 
@@ -82,29 +88,54 @@ export default function StaffScanQR() {
   /* CAMERA SCANNER */
 
   useEffect(() => {
+    let disposed = false;
 
-    const scanner = new Html5QrcodeScanner(
-      "reader",
-      { fps: 10, qrbox: 300 },
-      false
-    );
+    const initTimer = window.setTimeout(async () => {
+      if (disposed) return;
 
-    scanner.render(
+      const readerElement = document.getElementById("reader");
+      if (!readerElement) return;
 
-      async (decodedText) => {
+      // Always tear down any stale scanner instance before creating a new one.
+      if (scannerRef.current) {
+        await scannerRef.current.clear().catch(() => {});
+        scannerRef.current = null;
+      }
 
-        const code = decodedText.replace("REDEEM:", "");
+      // Reset scanner container to avoid duplicated layers after hot reload/strict re-mount.
+      readerElement.innerHTML = "";
 
-        verifyCode(code);
+      const scanner = new Html5QrcodeScanner(
+        "reader",
+        { fps: 10, qrbox: { width: 280, height: 280 } },
+        false
+      );
 
-      },
+      scannerRef.current = scanner;
 
-      () => {}
-
-    );
+      scanner.render(
+        async (decodedText) => {
+          const code = decodedText.replace("REDEEM:", "");
+          verifyCode(code);
+        },
+        () => {}
+      );
+    }, 0);
 
     return () => {
-      scanner.clear().catch(() => {});
+      disposed = true;
+      window.clearTimeout(initTimer);
+
+      const currentScanner = scannerRef.current;
+      scannerRef.current = null;
+      if (currentScanner) {
+        currentScanner.clear().catch(() => {});
+      }
+
+      const cleanupReader = document.getElementById("reader");
+      if (cleanupReader) {
+        cleanupReader.innerHTML = "";
+      }
     };
 
   }, []);
@@ -135,10 +166,10 @@ export default function StaffScanQR() {
           </div>
 
           <div className="staff-info">
-            <img src={staffAvatar} alt="staff" />
+            <img src={staff.avatar} alt="staff" />
             <div>
-              <div className="staff-name">{staffName}</div>
-              <div className="staff-role">{staffRole}</div>
+              <div className="staff-name">{staff.name}</div>
+              <div className="staff-role">{staff.role}</div>
             </div>
           </div>
 
@@ -212,7 +243,7 @@ export default function StaffScanQR() {
 
               <div className="order-row">
                 <span>Khách hàng:   </span>
-                <span>{popup.order.customerName || "N/A"}</span>
+                <span>{mockCustomer.name}</span>
               </div>
 
               <div className="order-row">

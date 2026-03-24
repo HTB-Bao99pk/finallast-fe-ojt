@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Bell,
-  BellOff,
   CheckCircle,
   XCircle,
   AlertTriangle,
@@ -14,7 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
-import notificationService from '../../services/NotificationService';
+import notificationService, { type EmailLog } from '../../services/NotificationService';
 
 type AdminNotificationType = 'ERROR' | 'WARNING' | 'SUCCESS' | 'INFO';
 
@@ -26,6 +25,8 @@ type AdminNotification = {
   source: string;
   timestamp: string;
   status: 'read' | 'unread';
+  email?: string;
+  name?: string;
 };
 
 const TYPE_CONFIG: Record<string, any> = {
@@ -60,50 +61,17 @@ function TypeBadge({ type }: any) {
   );
 }
 
-const unwrap = <T,>(value: any): T => {
-  if (value?.data !== undefined) return value.data as T;
-  if (value?.payload !== undefined) return value.payload as T;
-  return value as T;
-};
-
-const inferType = (item: any): AdminNotificationType => {
-  const raw = String(item?.type ?? '').toUpperCase();
-  if (raw.includes('ERROR') || raw.includes('FAIL')) return 'ERROR';
-  if (raw.includes('WARN')) return 'WARNING';
-  if (raw.includes('SUCCESS') || raw.includes('APPROVED') || raw.includes('DONE')) return 'SUCCESS';
-
-  const content = `${item?.title ?? ''} ${item?.content ?? ''}`.toLowerCase();
-  if (content.includes('error') || content.includes('failed') || content.includes('timeout')) return 'ERROR';
-  if (content.includes('warning') || content.includes('expir') || content.includes('low stock')) return 'WARNING';
-  if (content.includes('success') || content.includes('approved') || content.includes('completed')) return 'SUCCESS';
-  return 'INFO';
-};
-
-const toDisplayTime = (rawTime?: string) => {
-  if (!rawTime) return '';
-  const date = new Date(rawTime);
-  if (Number.isNaN(date.getTime())) return String(rawTime);
-  return date.toLocaleString('vi-VN');
-};
-
-const normalizeLogs = (response: any): AdminNotification[] => {
-  const resolved = unwrap<any>(response);
-  const list = Array.isArray(resolved)
-    ? resolved
-    : Array.isArray(resolved?.data)
-      ? resolved.data
-      : Array.isArray(resolved?.items)
-        ? resolved.items
-        : [];
-
-  return list.map((item: any) => ({
-    id: Number(item.id ?? 0),
-    type: inferType(item),
-    title: String(item.title ?? item.type ?? 'Notification'),
-    message: String(item.content ?? item.message ?? ''),
-    source: String(item.source ?? item.service ?? 'System'),
-    timestamp: toDisplayTime(item.createdAt ?? item.timestamp),
-    status: item.isRead === true ? 'read' : 'unread',
+const normalizeLogs = (emailLogs: EmailLog[]): AdminNotification[] => {
+  return (Array.isArray(emailLogs) ? emailLogs : []).map((log: EmailLog) => ({
+    id: log.id,
+    type: log.status === 'SUCCESS' ? 'SUCCESS' : 'ERROR',
+    title: log.type || 'Email Notification',
+    message: log.errorMessage || (log.status === 'SUCCESS' ? 'Email sent successfully' : 'Failed to send email'),
+    source: log.email || 'Unknown',
+    timestamp: log.createdAt ? new Date(log.createdAt).toLocaleString('vi-VN') : '',
+    status: 'read',
+    email: log.email,
+    name: log.name,
   }));
 };
 
@@ -121,12 +89,31 @@ export function Notification() {
   const fetchLogs = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await notificationService.getNotifications({
-        page: 1,
-        limit: 100,
-        isRead: statusFilter === 'ALL' ? undefined : statusFilter === 'READ',
-      });
-      setLogs(normalizeLogs(response));
+      let result;
+
+      if (statusFilter === 'ALL') {
+        result = await notificationService.getNotifications({
+          page: 0,
+          size: 100,
+          sortBy: 'createdAt',
+          direction: 'DESC',
+        });
+      } else if (statusFilter === 'SUCCESS' || statusFilter === 'FAIL') {
+        result = await notificationService.getLogsByStatus(
+          statusFilter as 'SUCCESS' | 'FAIL',
+          { page: 0, size: 100 },
+        );
+      } else {
+        result = await notificationService.getNotifications({
+          page: 0,
+          size: 100,
+          sortBy: 'createdAt',
+          direction: 'DESC',
+        });
+      }
+
+      const emailLogs = result?.content || [];
+      setLogs(normalizeLogs(emailLogs));
     } catch (err) {
       console.error('Failed to fetch notifications:', err);
       setLogs([]);
@@ -142,48 +129,50 @@ export function Notification() {
   const filtered = useMemo(() => {
     return logs.filter((n) => {
       const matchType = typeFilter === 'ALL' || n.type === typeFilter;
-      const matchStatus = statusFilter === 'ALL' || n.status === statusFilter.toLowerCase();
+      const matchStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'SUCCESS' && n.type === 'SUCCESS') ||
+        (statusFilter === 'FAIL' && n.type === 'ERROR');
       const matchSearch =
         !search ||
         n.title.toLowerCase().includes(search.toLowerCase()) ||
         n.message.toLowerCase().includes(search.toLowerCase()) ||
-        n.source.toLowerCase().includes(search.toLowerCase());
+        n.source.toLowerCase().includes(search.toLowerCase()) ||
+        (n.email && n.email.toLowerCase().includes(search.toLowerCase())) ||
+        (n.name && n.name.toLowerCase().includes(search.toLowerCase()));
       return matchType && matchStatus && matchSearch;
     });
   }, [logs, search, typeFilter, statusFilter]);
 
   const summary = useMemo(() => {
-    const unread = logs.filter((x) => x.status === 'unread').length;
     const errors = logs.filter((x) => x.type === 'ERROR').length;
     const warnings = logs.filter((x) => x.type === 'WARNING').length;
+    const successes = logs.filter((x) => x.type === 'SUCCESS').length;
     return {
       total: logs.length,
-      unread,
+      unread: errors,
       errors,
       warnings,
+      successes,
     };
   }, [logs]);
 
   const paginated = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
 
-  const handleMarkRead = async (id: number) => {
+  const handleMarkRead = async () => {
     try {
-      await notificationService.markAsRead(id);
-      setLogs((prev) => prev.map((n) => (n.id === id ? { ...n, status: 'read' } : n)));
-      setSelected((prev) => (prev && prev.id === id ? { ...prev, status: 'read' } : prev));
+      console.warn('Email Logs API does not support marking as read');
     } catch (err) {
-      console.error('Failed to mark as read:', err);
+      console.error('Action not available:', err);
     }
   };
 
   const handleMarkAllRead = async () => {
     try {
-      await notificationService.markAllAsRead();
-      setLogs((prev) => prev.map((n) => ({ ...n, status: 'read' })));
-      setSelected((prev) => (prev ? { ...prev, status: 'read' } : prev));
+      console.warn('Email Logs API does not support marking all as read');
     } catch (err) {
-      console.error('Failed to mark all as read:', err);
+      console.error('Action not available:', err);
     }
   };
 
@@ -200,9 +189,7 @@ export function Notification() {
             <Bell className="w-6 h-6 text-indigo-600" />
             Notification Log
           </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Monitor system alerts and notification history.
-          </p>
+          <p className="text-sm text-gray-500 mt-1">Monitor system alerts and notification history.</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -223,10 +210,15 @@ export function Notification() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <SummaryCard label="Total Notifications" value={summary.total} icon={Bell} colorClass="bg-indigo-100 text-indigo-600" />
-        <SummaryCard label="Unread" value={summary.unread} icon={BellOff} colorClass="bg-orange-100 text-orange-600" />
-        <SummaryCard label="Errors" value={summary.errors} icon={XCircle} colorClass="bg-red-100 text-red-600" />
-        <SummaryCard label="Warnings" value={summary.warnings} icon={AlertTriangle} colorClass="bg-yellow-100 text-yellow-600" />
+        <SummaryCard label="Total Emails" value={summary.total} icon={Bell} colorClass="bg-indigo-100 text-indigo-600" />
+        <SummaryCard label="Failed" value={summary.unread} icon={XCircle} colorClass="bg-red-100 text-red-600" />
+        <SummaryCard label="Success" value={summary.successes} icon={CheckCircle} colorClass="bg-green-100 text-green-600" />
+        <SummaryCard
+          label="Total Types"
+          value={logs.length > 0 ? new Set(logs.map((l) => l.title)).size : 0}
+          icon={Info}
+          colorClass="bg-blue-100 text-blue-600"
+        />
       </div>
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-wrap gap-3">
@@ -268,8 +260,8 @@ export function Notification() {
             className="text-sm border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
             <option value="ALL">All status</option>
-            <option value="UNREAD">Unread</option>
-            <option value="READ">Read</option>
+            <option value="SUCCESS">Success</option>
+            <option value="FAIL">Failed</option>
           </select>
         </div>
       </div>
@@ -279,12 +271,12 @@ export function Notification() {
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
-                <th className="text-left px-4 py-3 font-medium text-gray-600 w-24">ID</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600 w-28">Type</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600">Title</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600 w-36 hidden lg:table-cell">Source</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600 w-40 hidden md:table-cell">Timestamp</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600 w-20">Status</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600 w-24">Type</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600">Email</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600 w-40 hidden md:table-cell">Name</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600 w-32">Email Type</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600">Message</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600 w-40 hidden lg:table-cell">Timestamp</th>
                 <th className="px-4 py-3 w-20"></th>
               </tr>
             </thead>
@@ -292,49 +284,40 @@ export function Notification() {
               {loading ? (
                 <tr>
                   <td colSpan={7} className="text-center py-12 text-gray-400">
-                    Loading notifications...
+                    Loading emails...
                   </td>
                 </tr>
               ) : paginated.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="text-center py-12 text-gray-400">
-                    No notifications found.
+                    No emails found.
                   </td>
                 </tr>
               ) : (
                 paginated.map((n) => {
-                  const cfg = TYPE_CONFIG[n.type] ?? TYPE_CONFIG.INFO;
-                  const isUnread = n.status === 'unread';
+                  const isError = n.type === 'ERROR';
                   return (
                     <tr
                       key={n.id}
                       onClick={() => setSelected(n)}
-                      className={`cursor-pointer hover:bg-gray-50 transition-colors ${isUnread ? 'bg-indigo-50/30' : ''} ${selected?.id === n.id ? 'bg-indigo-50' : ''}`}
+                      className={`cursor-pointer hover:bg-gray-50 transition-colors ${
+                        isError ? 'bg-red-50/30' : 'bg-green-50/30'
+                      } ${selected?.id === n.id ? 'bg-indigo-50' : ''}`}
                     >
-                      <td className="px-4 py-3 font-mono text-gray-500">{n.id}</td>
-                      <td className="px-4 py-3"><TypeBadge type={n.type} /></td>
-                      <td className="px-4 py-3 font-medium text-gray-900 flex items-center gap-2">
-                        {isUnread && <span className="w-2 h-2 rounded-full bg-indigo-500 flex-shrink-0" />}
-                        <span className="line-clamp-1">{n.title}</span>
-                      </td>
-                      <td className="px-4 py-3 text-gray-500 hidden lg:table-cell">{n.source}</td>
-                      <td className="px-4 py-3 text-gray-500 hidden md:table-cell whitespace-nowrap">{n.timestamp}</td>
                       <td className="px-4 py-3">
-                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${isUnread ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-500'}`}>
-                          {isUnread ? 'Unread' : 'Read'}
-                        </span>
+                        <TypeBadge type={n.type} />
                       </td>
+                      <td className="px-4 py-3 font-medium text-gray-900">
+                        <a href={`mailto:${n.email}`} className="text-blue-600 hover:underline" onClick={(e) => e.stopPropagation()}>
+                          {n.email}
+                        </a>
+                      </td>
+                      <td className="px-4 py-3 text-gray-600 hidden md:table-cell">{n.name || '-'}</td>
+                      <td className="px-4 py-3 text-gray-700 font-medium">{n.title}</td>
+                      <td className="px-4 py-3 text-gray-600 text-sm line-clamp-1">{n.message}</td>
+                      <td className="px-4 py-3 text-gray-500 hidden lg:table-cell whitespace-nowrap text-xs">{n.timestamp}</td>
                       <td className="px-4 py-3">
                         <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                          {isUnread && (
-                            <button
-                              title="Mark as read"
-                              onClick={() => handleMarkRead(n.id)}
-                              className="p-1.5 rounded hover:bg-green-100 text-gray-400 hover:text-green-600 transition-colors"
-                            >
-                              <CheckCircle className="w-4 h-4" />
-                            </button>
-                          )}
                           <button
                             title="Dismiss"
                             onClick={() => handleDismiss(n.id)}
@@ -412,23 +395,20 @@ export function Notification() {
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Status</span>
-                <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${selected.status === 'unread' ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-500'}`}>
-                  {selected.status === 'unread' ? 'Unread' : 'Read'}
-                </span>
+                <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Read</span>
               </div>
             </div>
-            {selected.status === 'unread' && (
-              <button
-                onClick={() => handleMarkRead(selected.id)}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
-              >
-                <CheckCircle className="w-4 h-4" />
-                Mark as read
-              </button>
-            )}
+            <button
+              onClick={handleMarkRead}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
+            >
+              <CheckCircle className="w-4 h-4" />
+              Mark as read
+            </button>
           </div>
         )}
       </div>
     </div>
   );
 }
+

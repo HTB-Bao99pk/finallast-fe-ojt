@@ -2,7 +2,6 @@ import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft,
   CheckCircle,
   Coffee,
   Eye,
@@ -13,8 +12,10 @@ import {
   MapPin,
   Phone,
   User,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
-import { register, registerCustomer } from '../../services/authService';
+import { registerCustomer } from '../../services/authService';
 
 type RegisterForm = {
   name: string;
@@ -23,32 +24,8 @@ type RegisterForm = {
   confirmPassword: string;
   address: string;
   phone: string;
-  role: string;
   franchiseId: string;
 };
-
-const REGISTRATION_ROLES = [
-  {
-    value: 'CUSTOMER',
-    label: 'Customer',
-    description: 'Loyalty program & personalized offers',
-  },
-  {
-    value: 'STAFF',
-    label: 'Staff',
-    description: 'Serve guests and manage shift tasks',
-  },
-  {
-    value: 'MANAGER',
-    label: 'Manager',
-    description: 'Oversee store operations and teams',
-  },
-  {
-    value: 'ADMIN',
-    label: 'Admin',
-    description: 'System configuration and franchise oversight',
-  },
-];
 
 const FRANCHISE_OPTIONS = [
   { id: '3fa85f64-5717-4562-b3fc-2c963f66afa6', label: 'Capital Coffee Saigon' },
@@ -64,7 +41,6 @@ export function Register() {
     confirmPassword: '',
     address: '',
     phone: '',
-    role: REGISTRATION_ROLES[0].value,
     franchiseId: FRANCHISE_OPTIONS[0].id,
   });
   const [showPassword, setShowPassword] = useState(false);
@@ -78,9 +54,7 @@ export function Register() {
       setForm((prev) => ({ ...prev, [field]: event.target.value }));
     };
 
-  const handleRoleSelect = (role: string) => {
-    setForm((prev) => ({ ...prev, role }));
-  };
+
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -105,26 +79,17 @@ export function Register() {
 
     setLoading(true);
     try {
-      if (form.role === 'CUSTOMER') {
-        // Customer registration needs all fields
-        await registerCustomer({
-          name: form.name.trim(),
-          email: form.email.trim(),
-          password: form.password,
-          address: form.address.trim(),
-          phone: form.phone.trim(),
-          role: form.role,
-          franchiseId: form.franchiseId,
-        });
-      } else {
-        // Staff/Manager/Admin registration
-        await register({
-          email: form.email.trim(),
-          password: form.password,
-          fullName: form.name.trim(),
-          role: form.role,
-        });
-      }
+      // All public registrations are CUSTOMER accounts
+      // Admin only can set other roles via user management
+      await registerCustomer({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        address: form.address.trim(),
+        phone: form.phone.trim(),
+        role: 'CUSTOMER',
+        franchiseId: form.franchiseId,
+      });
 
       setSuccess(true);
     } catch (err) {
@@ -135,217 +100,190 @@ export function Register() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-amber-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-6xl grid md:grid-cols-2 gap-8 items-center">
-        <div className="hidden md:block">
-          <div className="bg-gradient-to-br from-amber-900 to-amber-950 rounded-3xl p-12 text-white shadow-2xl">
-            <div className="flex items-center gap-3 mb-8">
-              <div className="bg-amber-600 p-3 rounded-xl">
-                <Coffee className="w-8 h-8" />
-              </div>
-              <div>
-                <h1 className="text-3xl font-bold">Capital Coffee</h1>
-                <p className="text-amber-300">Supply Chain Management</p>
-              </div>
-            </div>
+    <main className="min-h-screen flex items-center justify-center relative overflow-hidden px-4 py-12">
+      {/* Heritage Background with Overlay */}
+      <div className="absolute inset-0 z-0 pointer-events-none">
+        <img
+          src="https://images.unsplash.com/photo-1447933601403-0c6688de566e?w=1920&q=80"
+          alt="Premium coffee heritage imagery"
+          className="w-full h-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[rgba(0,73,32,0.85)] to-[rgba(0,44,20,0.95)]"></div>
+      </div>
 
-            <div className="space-y-6 mt-12">
-              <div className="text-white/80 leading-relaxed">
-                <h3 className="text-xl font-semibold mb-4">Join the ecosystem</h3>
-                <p>
-                  Sign up to manage sales, track inventory, or unlock exclusive member benefits from Capital Coffee.
-                </p>
-              </div>
-              <div className="bg-amber-800/50 rounded-lg p-4 border border-amber-700">
-                <p className="text-sm text-amber-100">
-                  Every account is tied to a specific role (Customer, Staff, Manager, Admin) to keep access aligned with
-                  business purpose.
-                </p>
-              </div>
-              <div className="bg-amber-800/50 rounded-lg p-4 border border-amber-700">
-                <p className="text-sm text-amber-100">
-                  Data is secured to enterprise standards; reach out to the operations team if you need help.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-3xl shadow-xl p-8 md:p-12">
-          <button
-            onClick={() => navigate('/login')}
-            className="flex items-center gap-2 text-amber-600 hover:text-amber-700 font-medium mb-6"
+      {/* Central Sign-up Card */}
+      <div className="relative z-10 w-full max-w-lg bg-white shadow-2xl rounded-xl overflow-visible">
+        {/* Close Button */}
+        <button
+          type="button"
+          onClick={() => navigate('/home')}
+          className="absolute top-4 right-4 z-50 p-1"
+          aria-label="Close"
           >
-            <ArrowLeft className="w-4 h-4" />
-            Quay lại đăng nhập
-          </button>
+          <span className="material-symbols-outlined text-gray-500 text-2xl hover:text-gray-800 transition-colors">
+            close
+          </span> 
+        </button>
+
+        <div className="p-8 md:p-12">{/* Brand Anchor */}
+          <div className="mb-10 text-center">
+            <div className="inline-flex items-center justify-center space-x-2 mb-6">
+              <Coffee className="text-[#006a33] w-9 h-9" />
+              <span className="font-bold text-2xl tracking-[0.2em] text-[#006a33]">CAPITAL COFFEE</span>
+            </div>
+            <h1 className="font-extrabold text-3xl text-gray-900 mb-2 tracking-tight">
+              Tham gia Capital Coffee
+            </h1>
+            <p className="text-gray-600 font-medium">Experience the art of heritage coffee.</p>
+          </div>
 
           {!success ? (
-            <>
-              <div className="mb-6">
-                <h2 className="text-3xl font-bold text-gray-900 mb-1">Tạo tài khoản mới</h2>
-                <p className="text-gray-600 text-sm">Chọn vai trò phù hợp để bắt đầu.</p>
-              </div>
+            <form className="space-y-6" onSubmit={handleSubmit}>
+              {/* Error Message */}
+              {error && (
+                <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                  {error}
+                </div>
+              )}
 
-              <form className="space-y-6" onSubmit={handleSubmit}>
-                {error && (
-                  <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                    {error}
-                  </div>
-                )}
-
-                <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2" htmlFor="name">
-                  Họ tên
+              {/* Full Name Field */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="name">
+                  Full Name
                 </label>
                 <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                    <input
-                      id="name"
-                      type="text"
-                      value={form.name}
-                      onChange={handleChange('name')}
-                      placeholder="Nguyễn Văn A"
-                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-                      required
-                    />
-                  </div>
+                  <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
+                  <input
+                    id="name"
+                    type="text"
+                    value={form.name}
+                    onChange={handleChange('name')}
+                    placeholder="Nguyễn Văn A"
+                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
+                    required
+                  />
                 </div>
+              </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2" htmlFor="email">
-                    Email
+              {/* Email Field */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="email">
+                  Email
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
+                  <input
+                    id="email"
+                    type="email"
+                    value={form.email}
+                    onChange={handleChange('email')}
+                    placeholder="name@heritage.coffee"
+                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Password Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="password">
+                    Password
                   </label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                    <input
-                      id="email"
-                      type="email"
-                      value={form.email}
-                      onChange={handleChange('email')}
-                      placeholder="john@capitalcoffee.com"
-                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Vai trò</label>
-                  <div className="grid grid-cols-2 gap-3">
-                    {REGISTRATION_ROLES.map((roleOption) => (
-                      <button
-                        key={roleOption.value}
-                        type="button"
-                        onClick={() => handleRoleSelect(roleOption.value)}
-                        className={`p-4 border rounded-xl text-left transition-all ${
-                          form.role === roleOption.value
-                            ? 'border-amber-500 bg-amber-50 shadow-inner'
-                            : 'border-gray-200 hover:border-gray-300'
-                        }`}
-                      >
-                        <p className="text-sm font-medium text-gray-900">{roleOption.label}</p>
-                        <p className="text-xs text-gray-500 mt-1">{roleOption.description}</p>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2" htmlFor="password">
-                    Mật khẩu
-                  </label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
                     <input
                       id="password"
                       type={showPassword ? 'text' : 'password'}
                       value={form.password}
                       onChange={handleChange('password')}
-                      placeholder="Ít nhất 8 kí tự"
-                      className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                      placeholder="••••••••"
+                      className="w-full pl-12 pr-10 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
                       required
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
                     >
-                      {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
-                  <p className="text-xs text-gray-500 mt-1">Tối thiểu 8 ký tự, bao gồm chữ và số.</p>
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2" htmlFor="confirmPassword">
-                    Xác nhận mật khẩu
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="confirmPassword">
+                    Confirm Password
                   </label>
                   <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                    <ShieldCheck className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
                     <input
                       id="confirmPassword"
                       type={showConfirmPassword ? 'text' : 'password'}
                       value={form.confirmPassword}
                       onChange={handleChange('confirmPassword')}
-                      placeholder="Gõ lại mật khẩu"
-                      className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                      placeholder="••••••••"
+                      className="w-full pl-12 pr-10 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
                       required
                     />
                     <button
                       type="button"
                       onClick={() => setShowConfirmPassword((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
                     >
-                      {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                      {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
                 </div>
+              </div>
 
-                <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2" htmlFor="address">
-                  Địa chỉ
+              {/* Address Field */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="address">
+                  Address (Optional)
                 </label>
                 <div className="relative">
-                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
                   <input
                     id="address"
                     type="text"
                     value={form.address}
                     onChange={handleChange('address')}
                     placeholder="Ví dụ: 74 Pasteur, Q.1, TP. HCM"
-                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2" htmlFor="phone">
-                  Số điện thoại
+              {/* Phone Field */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="phone">
+                  Phone Number
                 </label>
                 <div className="relative">
-                  <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
                   <input
                     id="phone"
                     type="tel"
                     value={form.phone}
                     onChange={handleChange('phone')}
                     placeholder="Ví dụ: 0986123456"
-                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
                     required
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2" htmlFor="franchiseId">
+              {/* Franchise Selection */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="franchiseId">
                   Cửa hàng liên kết
                 </label>
                 <select
                   id="franchiseId"
                   value={form.franchiseId}
                   onChange={(event) => setForm((prev) => ({ ...prev, franchiseId: event.target.value }))}
-                  className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                  className="w-full px-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
                 >
                   {FRANCHISE_OPTIONS.map((franchise) => (
                     <option key={franchise.id} value={franchise.id}>
@@ -355,28 +293,44 @@ export function Register() {
                 </select>
               </div>
 
+              {/* Terms Checkbox */}
+              <div className="flex items-start space-x-3 px-1">
+                <div className="flex items-center h-5">
+                  <input
+                    id="terms"
+                    type="checkbox"
+                    className="w-4 h-4 text-[#006a33] bg-gray-50 focus:ring-[#006a33] border-gray-400 rounded"
+                    required
+                  />
+                </div>
+                <label className="text-xs text-gray-600 leading-tight" htmlFor="terms">
+                  I agree to the{' '}
+                  <a href="#" className="text-[#006a33] font-bold hover:underline">
+                    Terms of Service
+                  </a>{' '}
+                  and{' '}
+                  <a href="#" className="text-[#006a33] font-bold hover:underline">
+                    Privacy Policy
+                  </a>.
+                </label>
+              </div>
+
+              {/* Primary Action */}
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full py-4 bg-gradient-to-r from-[#006a33] to-[#005c2b] text-white font-bold text-sm tracking-widest uppercase rounded-full shadow-lg hover:shadow-xl active:scale-[0.98] transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
-                  {loading ? (
-                    <>
-                      <Loader className="w-4 h-4 animate-spin" />
-                      Đang gửi yêu cầu...
-                    </>
-                  ) : (
-                    'Đăng ký tài khoản'
-                  )}
-                </button>
-
-                <p className="text-xs text-gray-500 text-center">
-                  Bằng việc đăng ký, bạn đồng ý với{' '}
-                  <span className="text-amber-600 font-semibold">Chính sách bảo mật</span> và{' '}
-                  <span className="text-amber-600 font-semibold">Điều khoản sử dụng</span>.
-                </p>
-              </form>
-            </>
+                {loading ? (
+                  <>
+                    <Loader className="w-4 h-4 animate-spin" />
+                    Đang gửi yêu cầu...
+                  </>
+                ) : (
+                  'Đăng ký ngay'
+                )}
+              </button>
+            </form>
           ) : (
             <div className="text-center space-y-6">
               <div className="flex justify-center">
@@ -385,8 +339,7 @@ export function Register() {
               <div>
                 <h2 className="text-2xl font-bold text-gray-900 mb-2">Đăng ký thành công!</h2>
                 <p className="text-gray-600 mb-2">
-                  Vui lòng kiểm tra email để xác nhận tài khoản. Nếu đang đăng ký Staff/Manager/Admin, quản trị sẽ
-                  phê duyệt trong vòng 24h.
+                  Vui lòng kiểm tra email để xác nhận tài khoản.
                 </p>
                 <p className="text-sm text-gray-500">
                   Nếu không thấy email, kiểm tra thư mục Spam hoặc yêu cầu gửi lại trên trang đăng nhập.
@@ -395,16 +348,75 @@ export function Register() {
               <div className="pt-4 border-t border-gray-200">
                 <button
                   onClick={() => navigate('/login')}
-                  className="text-amber-600 hover:text-amber-700 font-medium"
+                  className="text-[#006a33] hover:text-[#005c2b] font-bold"
                 >
                   Tiếp tục đăng nhập
                 </button>
               </div>
             </div>
           )}
+
+          {/* Social Divider */}
+          {!success && (
+            <>
+              <div className="relative my-8">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-gray-300"></div>
+                </div>
+                <div className="relative flex justify-center text-xs uppercase tracking-widest font-bold">
+                  <span className="bg-white px-4 text-gray-500">Or join with</span>
+                </div>
+              </div>
+
+              {/* Social Buttons */}
+              <div className="grid grid-cols-2 gap-4">
+                <button
+                  type="button"
+                  className="flex items-center justify-center space-x-2 py-3 px-4 bg-white border border-gray-300 rounded-full hover:bg-gray-50 transition-colors duration-200"
+                >
+                  <img
+                    src="https://www.google.com/favicon.ico"
+                    alt="Google"
+                    className="w-5 h-5"
+                  />
+                  <span className="text-sm font-bold">Google</span>
+                </button>
+                <button
+                  type="button"
+                  className="flex items-center justify-center space-x-2 py-3 px-4 bg-white border border-gray-300 rounded-full hover:bg-gray-50 transition-colors duration-200"
+                >
+                  <span className="text-xl">🍎</span>
+                  <span className="text-sm font-bold">Apple</span>
+                </button>
+              </div>
+            </>
+          )}
+
+          {/* Footer Link */}
+          {!success && (
+            <div className="mt-10 text-center">
+              <p className="text-gray-600 text-sm font-medium">
+                Đã có tài khoản?{' '}
+                <a
+                  href="/login"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('/login');
+                  }}
+                  className="text-[#006a33] font-bold ml-1 hover:underline decoration-2 underline-offset-4"
+                >
+                  Sign In
+                </a>
+              </p>
+            </div>
+          )}
         </div>
       </div>
-    </div>
+
+      {/* Subtle Brand Accent Decoration */}
+      <div className="absolute bottom-12 right-12 z-0 hidden lg:block opacity-20 pointer-events-none">
+        <Coffee className="w-48 h-48 text-white" />
+      </div>
+    </main>
   );
 }
-

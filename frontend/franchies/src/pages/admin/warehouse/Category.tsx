@@ -107,7 +107,11 @@ const Category = () => {
         <button className="tab-btn active">Categories</button>
         <button
           className="tab-btn"
-          onClick={() => navigate(`/admin/warehouse/warehouse-request?warehouseId=${warehouseId}`)}
+          onClick={() =>
+            navigate(
+              `/admin/warehouse/warehouse-request?warehouseId=${warehouseId}`,
+            )
+          }
         >
           Requests
         </button>

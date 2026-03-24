@@ -17,12 +17,6 @@ body {
   gap: 12px;
 }
 
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .page-title {
   font-size: 26px;
   line-height: 1.2;

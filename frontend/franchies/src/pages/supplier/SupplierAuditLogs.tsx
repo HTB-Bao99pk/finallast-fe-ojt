@@ -9,7 +9,7 @@ import {
   PlusCircle,
   AlertCircle,
 } from "lucide-react";
-import { getSupplierAuditLogs } from "../../api/supplierApi";
+import { getSupplierAuditLogs } from "../../services/supplierService";
 import "./SupplierAuditLogs.css";
 
 // Định nghĩa Interface cho dữ liệu Audit Log

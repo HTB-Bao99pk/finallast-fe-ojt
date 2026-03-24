@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import InventoryTabs from "./components/InventoryTabs";
-import type { InventoryItem as InventoryItemType, UnitOption } from "@/types/inventory";
+import InventoryTabs from "../../../components/inventory/InventoryTabs";
+import type { InventoryItem as InventoryItemType, UnitOption } from "../../../types/inventory";
 import {
   addInventoryStock,
   createInventoryItem,
@@ -8,7 +8,7 @@ import {
   getInventoryItems,
   setInventoryReorderThreshold,
   updateInventoryItem,
-} from "@/services/inventoryService";
+} from "../../../services/inventoryService";
 import "@/assets/css/inventoryPage.css";
 
 const UNIT_OPTIONS: UnitOption[] = ["GRAM", "KILOGRAM", "MILLILITER", "LITER", "PIECE"];

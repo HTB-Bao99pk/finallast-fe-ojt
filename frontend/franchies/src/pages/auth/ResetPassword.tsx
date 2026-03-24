@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { Coffee, Lock, Eye, EyeOff, CheckCircle, Loader } from 'lucide-react';
-import forgotPasswordService from '../../services/ForgotPasswordService';
+import forgotPasswordService from '../../services/ForgotPassword';
 
 export function ResetPassword() {
   const [searchParams] = useSearchParams();

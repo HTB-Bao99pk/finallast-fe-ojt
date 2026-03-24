@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getRewards, deleteReward } from '../../../services/rewardService';
+import { getRewards, deleteReward } from '../../../services/RewardService';
 import RewardDetailModal from '../../../components/RewardDetailModal';
 import './RewardPage.css';
 

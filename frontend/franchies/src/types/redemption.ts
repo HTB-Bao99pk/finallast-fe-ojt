@@ -45,6 +45,8 @@ export interface QRCheckResponse {
   rewardName: string
 }
 
+export type CustomerRedemptionStatus = string;
+
 export interface CustomerRedemptionResponse {
   id: number;
   redemptionCode: string;
@@ -52,7 +54,7 @@ export interface CustomerRedemptionResponse {
   rewardId: number;
   promotionId: number | null;
   pointsUsed: number;
-  status: string;
+  status: CustomerRedemptionStatus;
   expirationDate: string | null;
   creationDate: string;
   qrImage: string | null;

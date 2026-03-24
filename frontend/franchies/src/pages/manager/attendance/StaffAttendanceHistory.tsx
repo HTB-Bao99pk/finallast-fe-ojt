@@ -1,20 +1,23 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { Users, Clock, MapPin, Search, RefreshCw, ChevronDown } from "lucide-react";
-import { getAllStaffs as getAllStaffsService } from "../../../services/staffService";
-import { getStaffAttendanceHistory as getStaffAttendanceHistoryService } from "../../../services/attendanceService";
+import { http } from "../../../utils/axiosClient";
+import { getLoggedInBranchId } from "../../../utils/branch";
 
 async function getAllStaffs(page = 0, size = 10) {
-    return getAllStaffsService(page, size);
+    const branchId = getLoggedInBranchId();
+    const q = new URLSearchParams({ page: String(page), size: String(size) });
+    if (branchId) q.set("branchId", branchId);
+    return http(`/shift-service/staffs?${q.toString()}`);
 }
 
 async function getStaffAttendanceHistory(staffId, month, year, date) {
-    return getStaffAttendanceHistoryService(
-        staffId,
-        month ? parseInt(month, 10) : undefined,
-        year ? parseInt(year, 10) : undefined,
-        date
-    );
+    const q = new URLSearchParams();
+    if (month) q.append('month', parseInt(month, 10));
+    if (year) q.append('year', parseInt(year, 10));
+    if (date) q.append('exactDate', date);
+    return http(`/attendance-reports/staff/${staffId}?${q.toString()}`);
 }
+
 const getTodayDateLocal = () => {
     const d = new Date();
     const year = d.getFullYear();
@@ -27,12 +30,12 @@ const getCurrentMonthStr = () => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
 const formatTime = (time) => {
-    if (!time) return "�";
+    if (!time) return "—";
     if (Array.isArray(time)) return `${String(time[0]).padStart(2, '0')}:${String(time[1] || 0).padStart(2, '0')}`;
     return time.substring(0, 5);
 };
 const formatDateUI = (d) => {
-    if (!d) return "�";
+    if (!d) return "—";
     if (Array.isArray(d)) return `${String(d[2]).padStart(2, '0')}/${String(d[1]).padStart(2, '0')}/${d[0]}`;
     const [year, month, day] = d.split('-');
     return `${day}/${month}/${year}`;
@@ -83,10 +86,10 @@ export default function StaffAttendanceHistory() {
     }, [selectedStaff, filterType, monthStr, exactDate]);
 
     const renderStatus = (status, lateMins, earlyMins) => {
-        if (status === "PRESENT") return <span className="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-xs font-bold border border-emerald-200">? Present</span>;
-        if (status === "LATE") return <span className="bg-amber-100 text-amber-700 px-3 py-1 rounded-full text-xs font-bold border border-amber-200">? Late {lateMins}m</span>;
-        if (status === "EARLY_LEAVE") return <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold border border-blue-200">? Early leave {earlyMins}m</span>;
-        if (status === "ABSENT") return <span className="bg-rose-100 text-rose-700 px-3 py-1 rounded-full text-xs font-bold border border-rose-200">? Absent</span>;
+        if (status === "PRESENT") return <span className="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-xs font-bold border border-emerald-200">✓ Present</span>;
+        if (status === "LATE") return <span className="bg-amber-100 text-amber-700 px-3 py-1 rounded-full text-xs font-bold border border-amber-200">⏰ Late {lateMins}m</span>;
+        if (status === "EARLY_LEAVE") return <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold border border-blue-200">↩ Early leave {earlyMins}m</span>;
+        if (status === "ABSENT") return <span className="bg-rose-100 text-rose-700 px-3 py-1 rounded-full text-xs font-bold border border-rose-200">✗ Absent</span>;
         return <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-xs font-bold border border-gray-200">Not marked</span>;
     };
 
@@ -225,6 +228,3 @@ export default function StaffAttendanceHistory() {
         </div>
     );
 }
-
-
-

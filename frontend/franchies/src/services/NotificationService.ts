@@ -1,106 +1,189 @@
 import { apiUtils } from "../api/axios";
-import { NOTIFICATION_URL } from "../constants/apiEndPoint";
-import type { ApiResponse } from "../types/ApiResponse";
-import type {
-  Notification,
-  NotificationListResponse,
-  UnreadCountResponse,
-  MarkAllReadResponse,
-  NotificationQueryParams,
-} from "../types/Notification";
+import {
+  NOTIFICATION_BASE_URL,
+  NOTIFICATION_LOGS_URL,
+  NOTIFICATION_LOGS_STATS_URL,
+  NOTIFICATION_LOGS_BY_STATUS_URL,
+  NOTIFICATION_LOGS_BY_TYPE_URL,
+  NOTIFICATION_LOGS_BY_EMAIL_URL,
+} from "../constants/apiEndPoint";
 
 /**
- * Interface cho request đăng ký subscription
+ * Email Log Interface - Từ Notification Service
  */
-export interface SubscriptionRequest {
-  subscriptionId: string;
-  deviceId?: string;
+export interface EmailLog {
+  id: number;
+  email: string;
+  name: string;
+  type: string;
+  status: "SUCCESS" | "FAIL";
+  errorMessage?: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /**
- * Interface cho response đăng ký subscription
+ * Paginated Response Interface
  */
-export interface SubscriptionResponse {
-  registered: boolean;
+export interface PaginatedEmailLogs {
+  content: EmailLog[];
+  totalPages: number;
+  totalElements: number;
+  first: boolean;
+  last: boolean;
+  size: number;
+  number: number;
+  numberOfElements: number;
+  empty: boolean;
+  sort?: {
+    empty: boolean;
+    sorted: boolean;
+    unsorted: boolean;
+  };
+  pageable?: {
+    offset: number;
+    sort: any;
+    pageNumber: number;
+    pageSize: number;
+    paged: boolean;
+    unpaged: boolean;
+  };
 }
 
 /**
- * Notification Service - Xử lý các request liên quan đến notifications
+ * Email Statistics Interface
+ */
+export interface EmailStats {
+  totalEmails: number;
+  successEmails: number;
+  failedEmails: number;
+  successRate: number;
+}
+
+/**
+ * Query Parameters Interface
+ */
+export interface EmailLogsParams {
+  page?: number;
+  size?: number;
+  sortBy?: string;
+  direction?: "ASC" | "DESC";
+  type?: string;
+  status?: "SUCCESS" | "FAIL";
+  email?: string;
+}
+
+/**
+ * Notification Service - Email Logs API
+ * Quản lý lịch sử gửi email notifications
  */
 const notificationService = {
   /**
-   * Đăng ký subscription với backend để nhận thông báo đích danh
-   * @param data - subscriptionId từ OneSignal và deviceId (optional)
-   * @returns Promise với response xác nhận đăng ký thành công
+   * Lấy danh sách tất cả email logs
+   * @param params - Query parameters: page, size, sortBy, direction
+   * @returns Promise với response chứa danh sách email logs phân trang
    */
-  async registerSubscription(
-    data: SubscriptionRequest
-  ): Promise<ApiResponse<SubscriptionResponse>> {
-    return await apiUtils.post<ApiResponse<SubscriptionResponse>>(
-      `${NOTIFICATION_URL}/subscriptions`,
-      data
-    );
-  },
-
-  /**
-   * Lấy danh sách thông báo của user
-   * @param params - Query parameters: page, limit, isRead, type
-   * @returns Promise với response chứa danh sách notification và meta
-   */
-  async getNotifications(
-    params?: NotificationQueryParams
-  ): Promise<ApiResponse<NotificationListResponse>> {
+  async getNotifications(params?: EmailLogsParams): Promise<PaginatedEmailLogs> {
     const queryParams = new URLSearchParams();
-
-    if (params?.page) queryParams.append("page", params.page.toString());
-    if (params?.limit) queryParams.append("limit", params.limit.toString());
-    if (params?.isRead !== undefined)
-      queryParams.append("isRead", params.isRead.toString());
-    if (params?.type) queryParams.append("type", params.type);
+    
+    if (params?.page !== undefined) queryParams.append("page", params.page.toString());
+    if (params?.size !== undefined) queryParams.append("size", params.size.toString());
+    if (params?.sortBy) queryParams.append("sortBy", params.sortBy);
+    if (params?.direction) queryParams.append("direction", params.direction);
 
     const queryString = queryParams.toString();
     const url = queryString
-      ? `${NOTIFICATION_URL}?${queryString}`
-      : NOTIFICATION_URL;
+      ? `${NOTIFICATION_LOGS_URL}?${queryString}`
+      : NOTIFICATION_LOGS_URL;
 
-    return await apiUtils.get<ApiResponse<NotificationListResponse>>(url);
+    const response = await apiUtils.get<PaginatedEmailLogs>(url);
+    return response?.data ?? response;
   },
 
   /**
-   * Lấy số lượng thông báo chưa đọc
-   * @returns Promise với response chứa số lượng unreadCount
+   * Lấy thống kê email
+   * @returns Promise với response chứa thống kê (total, success, failed, successRate)
    */
-  async getUnreadCount(): Promise<
-    ApiResponse<UnreadCountResponse>
-  > {
-    return await apiUtils.get<ApiResponse<UnreadCountResponse>>(
-      `${NOTIFICATION_URL}/unread-count`
-    );
+  async getStats(): Promise<EmailStats> {
+    const response = await apiUtils.get<EmailStats>(NOTIFICATION_LOGS_STATS_URL);
+    return response?.data ?? response;
   },
 
   /**
-   * Đánh dấu một thông báo là đã đọc
-   * @param id - ID của thông báo
-   * @returns Promise với response chứa notification đã cập nhật
+   * Lấy email logs theo loại
+   * @param type - Loại email (REGISTER_SUCCESS, PAYMENT_SUCCESS, ...)
+   * @param params - Query parameters: page, size
+   * @returns Promise với danh sách email logs theo loại
    */
-  async markAsRead(
-    id: number
-  ): Promise<ApiResponse<Notification>> {
-    return await apiUtils.patch<ApiResponse<Notification>>(
-      `${NOTIFICATION_URL}/${id}/read`
-    );
+  async getLogsByType(
+    type: string,
+    params?: { page?: number; size?: number }
+  ): Promise<PaginatedEmailLogs> {
+    const queryParams = new URLSearchParams();
+    queryParams.append("type", type);
+    
+    if (params?.page !== undefined) queryParams.append("page", params.page.toString());
+    if (params?.size !== undefined) queryParams.append("size", params.size.toString());
+
+    const url = `${NOTIFICATION_LOGS_BY_TYPE_URL}?${queryParams.toString()}`;
+    const response = await apiUtils.get<PaginatedEmailLogs>(url);
+    return response?.data ?? response;
   },
 
   /**
-   * Đánh dấu tất cả thông báo là đã đọc
-   * @returns Promise với response chứa message và count
+   * Lấy email logs theo trạng thái
+   * @param status - Trạng thái (SUCCESS, FAIL)
+   * @param params - Query parameters: page, size
+   * @returns Promise với danh sách email logs theo trạng thái
    */
-  async markAllAsRead(): Promise<
-    ApiResponse<MarkAllReadResponse>
-  > {
-    return await apiUtils.patch<ApiResponse<MarkAllReadResponse>>(
-      `${NOTIFICATION_URL}/read-all`
-    );
+  async getLogsByStatus(
+    status: "SUCCESS" | "FAIL",
+    params?: { page?: number; size?: number }
+  ): Promise<PaginatedEmailLogs> {
+    const queryParams = new URLSearchParams();
+    queryParams.append("status", status);
+    
+    if (params?.page !== undefined) queryParams.append("page", params.page.toString());
+    if (params?.size !== undefined) queryParams.append("size", params.size.toString());
+
+    const url = `${NOTIFICATION_LOGS_BY_STATUS_URL}?${queryParams.toString()}`;
+    const response = await apiUtils.get<PaginatedEmailLogs>(url);
+    return response?.data ?? response;
+  },
+
+  /**
+   * Lấy email logs theo email address
+   * @param email - Email address
+   * @param params - Query parameters: page, size
+   * @returns Promise với danh sách email logs của một email cụ thể
+   */
+  async getLogsByEmail(
+    email: string,
+    params?: { page?: number; size?: number }
+  ): Promise<PaginatedEmailLogs> {
+    const queryParams = new URLSearchParams();
+    queryParams.append("email", email);
+    
+    if (params?.page !== undefined) queryParams.append("page", params.page.toString());
+    if (params?.size !== undefined) queryParams.append("size", params.size.toString());
+
+    const url = `${NOTIFICATION_LOGS_BY_EMAIL_URL}?${queryParams.toString()}`;
+    const response = await apiUtils.get<PaginatedEmailLogs>(url);
+    return response?.data ?? response;
+  },
+
+  /**
+   * Dummy methods để giữ backward compatibility với Notification.tsx page
+   * (nếu page này vẫn sử dụng old APIs)
+   */
+  async markAsRead(id: number): Promise<any> {
+    console.warn("markAsRead: Not available in Email Logs API");
+    return { success: false };
+  },
+
+  async markAllAsRead(): Promise<any> {
+    console.warn("markAllAsRead: Not available in Email Logs API");
+    return { success: false };
   },
 };
 

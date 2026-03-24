@@ -1,40 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import './CouponManagement.css';
-import api from '../../../api/axios';
-import {
-  COUPON_BY_ID_URL,
-  COUPON_GET_ALL,
-  COUPON_CREATE,
-  PROMOTION_GET_ALL,
-  LOYALTY_TIERS_URL,
-} from '../../../constants/apiEndPoint';
-
-interface PromotionOption {
-  id: number;
-  name: string;
-  franchiseId: number;
-}
-
-interface TierOption {
-  id: number;
-  name: string;
-  franchiseId: number;
-}
-
-interface CouponResponse {
-  id: number;
-  promotionId: number | null;
-  code: string;
-  discountType: string;
-  discountValue: number;
-  minOrderValue: number;
-  maxDiscount: number | null;
-  usageLimit: number;
-  userLimit: number;
-  usedCount: number;
-  minTier: { id: number; name: string } | null;
-  isPublic: boolean;
-}
+import type { PromotionOption, TierOption, CouponResponse } from "../../../types/coupon";
+import couponService from '../../../services/couponService';
 
 interface CouponRequest {
   promotionId: number | null;
@@ -45,6 +12,7 @@ interface CouponRequest {
   maxDiscount: number | '';
   usageLimit: number | '';
   userLimit: number | '';
+  expiredAt: string;
   minTierId: number | null;
   isPublic: boolean;
 }
@@ -58,31 +26,48 @@ const emptyForm: CouponRequest = {
   maxDiscount: '',
   usageLimit: '',
   userLimit: '',
+  expiredAt: '',
   minTierId: null,
   isPublic: true,
 };
 
-const unwrapArray = <T,>(raw: unknown): T[] => {
-  if (Array.isArray(raw)) return raw as T[];
-  if (raw && typeof raw === "object") {
-    const data = (raw as { data?: unknown; payload?: unknown; result?: unknown }).data
-      ?? (raw as { data?: unknown; payload?: unknown; result?: unknown }).payload
-      ?? (raw as { data?: unknown; payload?: unknown; result?: unknown }).result;
-    if (Array.isArray(data)) return data as T[];
+const normalizeDiscountType = (value: string | null | undefined): 'percentage' | 'fixed' => {
+  const normalized = value?.toLowerCase();
+  if (normalized === 'percentage' || normalized === 'percent') {
+    return 'percentage';
   }
-  return [];
+  return 'fixed';
 };
 
-const unwrapObject = <T,>(raw: unknown): T | null => {
-  if (raw && typeof raw === "object") {
-    const value =
-      (raw as { data?: unknown; payload?: unknown; result?: unknown }).data
-      ?? (raw as { data?: unknown; payload?: unknown; result?: unknown }).payload
-      ?? (raw as { data?: unknown; payload?: unknown; result?: unknown }).result
-      ?? raw;
-    if (value && typeof value === "object") return value as T;
+const toApiDiscountType = (value: string | null | undefined): 'PERCENT' | 'FIXED_AMOUNT' => {
+  return normalizeDiscountType(value) === 'percentage' ? 'PERCENT' : 'FIXED_AMOUNT';
+};
+
+const formatDateTime = (dateValue?: string | null) => {
+  if (!dateValue) return '—';
+  const date = new Date(dateValue);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString('vi-VN');
+};
+
+const toLocalDateTimeString = (value: string) => {
+  // Backend expects LocalDateTime without timezone.
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+
+  const withoutTimezone = trimmed
+    .replace(/Z$/i, '')
+    .replace(/[+-]\d{2}:\d{2}$/i, '');
+
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(withoutTimezone)) {
+    return `${withoutTimezone}:00`;
   }
-  return null;
+
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(withoutTimezone)) {
+    return withoutTimezone;
+  }
+
+  return '';
 };
 
 const CouponManagement: React.FC = () => {
@@ -102,9 +87,9 @@ const CouponManagement: React.FC = () => {
     const load = async () => {
       try {
         setLoading(true);
-        const res = await api.get(COUPON_GET_ALL);
+        const data = await couponService.getCoupons();
         if (!cancelled) {
-          setCoupons(unwrapArray<CouponResponse>(res.data));
+          setCoupons(Array.isArray(data) ? data : []);
           setError(null);
         }
       } catch (err: unknown) {
@@ -122,12 +107,12 @@ const CouponManagement: React.FC = () => {
 
   const loadDropdownData = async () => {
     try {
-      const [promoRes, tierRes] = await Promise.all([
-        api.get(PROMOTION_GET_ALL),
-        api.get(LOYALTY_TIERS_URL),
+      const [promotions, tiers] = await Promise.all([
+        couponService.getPromotions(),
+        couponService.getTiers(),
       ]);
-      setPromotions(unwrapArray<PromotionOption>(promoRes.data));
-      setTiers(unwrapArray<TierOption>(tierRes.data));
+      setPromotions(promotions);
+      setTiers(tiers);
     } catch {
       // keep empty arrays
     }
@@ -146,12 +131,13 @@ const CouponManagement: React.FC = () => {
     setForm({
       promotionId: coupon.promotionId,
       code: coupon.code,
-      discountType: coupon.discountType,
+      discountType: normalizeDiscountType(coupon.discountType),
       discountValue: coupon.discountValue,
       minOrderValue: coupon.minOrderValue,
       maxDiscount: coupon.maxDiscount ?? '',
       usageLimit: coupon.usageLimit,
       userLimit: coupon.userLimit,
+      expiredAt: coupon.expiredAt ? coupon.expiredAt.slice(0, 16) : '',
       minTierId: coupon.minTier?.id ?? null,
       isPublic: coupon.isPublic,
     });
@@ -175,10 +161,18 @@ const CouponManagement: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const normalizedDiscountType = normalizeDiscountType(form.discountType);
+    const apiDiscountType = toApiDiscountType(form.discountType);
+
     if (!form.code.trim()) { setFormError('Vui lòng nhập mã coupon.'); return; }
     if (!form.promotionId || Number(form.promotionId) <= 0) { setFormError('Vui lòng nhập Promotion ID hợp lệ.'); return; }
     if (form.discountValue === '' || Number(form.discountValue) <= 0) { setFormError('Giá trị giảm phải lớn hơn 0.'); return; }
+    if (normalizedDiscountType === 'percentage' && Number(form.discountValue) > 100) {
+      setFormError('Giá trị giảm theo phần trăm phải từ 1 đến 100.');
+      return;
+    }
     if (form.usageLimit === '' || Number(form.usageLimit) <= 0) { setFormError('Giới hạn sử dụng phải lớn hơn 0.'); return; }
+    if (!form.expiredAt) { setFormError('Ngày hết hạn không được để trống.'); return; }
 
     setFormError(null);
     setSubmitting(true);
@@ -188,32 +182,50 @@ const CouponManagement: React.FC = () => {
       const maxDiscount = form.maxDiscount === '' ? null : Number(form.maxDiscount);
       const usageLimit = Number(form.usageLimit);
       const userLimit = form.userLimit === '' ? 0 : Number(form.userLimit);
+      const expiredAt = toLocalDateTimeString(form.expiredAt);
+      if (!expiredAt) {
+        setFormError('Ngày hết hạn không đúng định dạng.');
+        return;
+      }
 
       if (editingId !== null) {
         const updatePayload = {
-          discountType: form.discountType,
+          code: form.code.trim().toUpperCase(),
+          promotionId: form.promotionId,
+          discountType: apiDiscountType,
           discountValue,
           minOrderValue,
           maxDiscount,
           usageLimit,
           userLimit,
-          minTier: form.minTierId ? { id: form.minTierId } : null,
+          expiredAt,
+          expiryAt: expiredAt,
+          expiresAt: expiredAt,
+          minTierId: form.minTierId,
           isPublic: form.isPublic,
         };
-        const res = await api.put(COUPON_BY_ID_URL(editingId), updatePayload);
-        const updated = unwrapObject<CouponResponse>(res.data);
+        const updated = await couponService.updateCoupon(editingId, updatePayload);
         setShowModal(false);
-        if (updated) {
-          setCoupons(prev => prev.map(c => c.id === editingId ? updated : c));
-        }
+        setCoupons(prev => prev.map(c => c.id === editingId ? updated : c));
       } else {
-        const createPayload = { ...form, discountValue, minOrderValue, maxDiscount, usageLimit, userLimit };
-        const res = await api.post(COUPON_CREATE, createPayload);
-        const created = unwrapObject<CouponResponse>(res.data);
+        const createPayload = {
+          ...form,
+          discountType: apiDiscountType,
+          discountValue,
+          minOrderValue,
+          maxDiscount,
+          usageLimit,
+          userLimit,
+          expiredAt,
+          expiryAt: expiredAt,
+          expiresAt: expiredAt,
+        };
+        const created = await couponService.createCoupon(createPayload);
         setShowModal(false);
-        if (created) {
-          setCoupons(prev => [...prev, created]);
-        }
+        setCoupons(prev => {
+          const safePrev = Array.isArray(prev) ? prev : [];
+          return created ? [...safePrev, created] : safePrev;
+        });
       }
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
@@ -227,7 +239,7 @@ const CouponManagement: React.FC = () => {
     if (!confirm('Bạn có chắc muốn xóa coupon này?')) return;
     setCoupons(prev => prev.filter(c => c.id !== id));
     try {
-      await api.delete(COUPON_BY_ID_URL(id));
+      await couponService.deleteCoupon(id);
     } catch {
       // Already removed from UI
     }
@@ -284,6 +296,7 @@ const CouponManagement: React.FC = () => {
               <th>Đơn Tối Thiểu</th>
               <th>Giảm Tối Đa</th>
               <th>Sử Dụng</th>
+              <th>Ngày Hết Hạn</th>
               <th>Công Khai</th>
               <th>Thao Tác</th>
             </tr>
@@ -291,14 +304,17 @@ const CouponManagement: React.FC = () => {
           <tbody>
             {loading ? (
               <tr className="loading-row">
-                <td colSpan={7}>Đang tải...</td>
+                <td colSpan={8}>Đang tải...</td>
               </tr>
             ) : coupons.length === 0 ? (
               <tr className="loading-row">
-                <td colSpan={7}>Chưa có coupon nào.</td>
+                <td colSpan={8}>Chưa có coupon nào.</td>
               </tr>
             ) : (
               coupons.map(coupon => (
+                (() => {
+                  const discountType = normalizeDiscountType(coupon.discountType);
+                  return (
                 <tr key={coupon.id}>
                   <td>
                     <div className="coupon-code-cell">
@@ -310,11 +326,11 @@ const CouponManagement: React.FC = () => {
                   </td>
                   <td>
                     <div className="discount-value">
-                      {coupon.discountType === 'percentage'
+                      {discountType === 'percentage'
                         ? `${coupon.discountValue}%`
                         : `${coupon.discountValue?.toLocaleString('vi-VN')}₫`}
                     </div>
-                    <div className="coupon-description">{coupon.discountType === 'percentage' ? 'Phần trăm' : 'Cố định'}</div>
+                    <div className="coupon-description">{discountType === 'percentage' ? 'Phần trăm (%)' : 'Cố định (₫)'}</div>
                   </td>
                   <td>
                     <div>{coupon.minOrderValue?.toLocaleString('vi-VN')}₫</div>
@@ -332,6 +348,9 @@ const CouponManagement: React.FC = () => {
                         />
                       </div>
                     </div>
+                  </td>
+                  <td>
+                    <div>{formatDateTime(coupon.expiredAt)}</div>
                   </td>
                   <td>
                     <span className={`status-badge ${coupon.isPublic ? 'status-active' : 'status-inactive'}`}>
@@ -363,6 +382,8 @@ const CouponManagement: React.FC = () => {
                     </div>
                   </td>
                 </tr>
+                  );
+                })()
               ))
             )}
           </tbody>
@@ -403,7 +424,7 @@ const CouponManagement: React.FC = () => {
                     </select>
                   </div>
                   <div className="form-group">
-                    <label>Giá Trị Giảm *</label>
+                    <label>Giá Trị Giảm * ({form.discountType === 'percentage' ? '%' : '₫'})</label>
                     <input
                       type="number"
                       name="discountValue"
@@ -411,6 +432,8 @@ const CouponManagement: React.FC = () => {
                       onChange={handleFormChange}
                       placeholder={form.discountType === 'percentage' ? 'VD: 20' : 'VD: 50000'}
                       min={0}
+                      max={form.discountType === 'percentage' ? 100 : undefined}
+                      step={form.discountType === 'percentage' ? '0.01' : '1'}
                     />
                   </div>
                 </div>
@@ -467,30 +490,38 @@ const CouponManagement: React.FC = () => {
 
                 <div className="form-row">
                   <div className="form-group">
-                    <label>Promotion *</label>
-                    {editingId !== null ? (
-                      <input
-                        value={promotions.find(p => p.id === form.promotionId)?.name ?? `ID: ${form.promotionId}`}
-                        readOnly
-                        style={{ background: '#f3f4f6' }}
-                      />
-                    ) : (
-                      <select
-                        name="promotionId"
-                        value={form.promotionId ?? ''}
-                        onChange={handleFormChange}
-                        required
-                      >
-                        <option value="">-- Chọn promotion --</option>
-                        {promotions.map(p => (
-                          <option key={p.id} value={p.id}>
-                            [{p.id}] {p.name} (Franchise {p.franchiseId})
-                          </option>
-                        ))}
-                      </select>
-                    )}
+                    <label>Ngày Hết Hạn *</label>
+                    <input
+                      type="datetime-local"
+                      name="expiredAt"
+                      value={form.expiredAt}
+                      onChange={handleFormChange}
+                      required
+                    />
                   </div>
-                  <div className="form-group">
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group full-width">
+                    <label>Promotion *</label>
+                    <select
+                      name="promotionId"
+                      value={form.promotionId ?? ''}
+                      onChange={handleFormChange}
+                      required
+                    >
+                      <option value="">-- Chọn promotion --</option>
+                      {promotions.map(p => (
+                        <option key={p.id} value={p.id}>
+                          [{p.id}] {p.name} (Franchise {p.franchiseId})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group full-width">
                     <label>Hạng Tối Thiểu</label>
                     <select
                       name="minTierId"

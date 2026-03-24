@@ -1,39 +1,15 @@
+// ================== Reward ==================
 export interface Reward {
-  id: number;
+  id: string;
+  franchiseId: string;
   name: string;
+  requiredPoints: number;
   description: string;
-  pointsCost: number;
-  category: string;
+  active: boolean;
   imageUrl: string;
-  inStock: boolean;
-  featured?: boolean;
-  franchiseId?: number;
-  requiredPoints?: number;
-  active?: boolean;
 }
 
-export const RewardCategory = {
-  ALL: 'All Rewards',
-  FOOD_DRINK: 'Food & Drink',
-  RETAIL: 'Retail Items',
-  EXPERIENCES: 'Experiences',
-  GIFT_CARDS: 'Gift Cards'
-} as const;
-
-export type RewardCategoryType = typeof RewardCategory[keyof typeof RewardCategory];
-
-export interface CustomerLoyalty {
-  pointsAvailable: number;
-  currentTier: string;
-  pointsToNextReward: number;
-}
-
-export interface PointRange {
-  label: string;
-  min: number;
-  max?: number;
-}
-
+// ================== Loyalty Tier ==================
 export interface TierInfoDTO {
   tierId: number;
   tierName: string;
@@ -41,9 +17,10 @@ export interface TierInfoDTO {
   benefits: string;
 }
 
+// ================== Points Balance ==================
 export interface PointsBalanceResponse {
   customerId: number;
-  franchiseId: number;
+  franchiseId: string;
   currentPoints: number;
   totalEarnedPoints: number;
   tier: TierInfoDTO;
@@ -52,5 +29,19 @@ export interface PointsBalanceResponse {
 
 export interface PointsBalanceRequest {
   customerId: number;
-  franchiseId: number;
+  franchiseId: string;
+}
+
+// ================== Optional FE Model (nếu cần UI) ==================
+export interface CustomerLoyalty {
+  pointsAvailable: number;
+  currentTier: string;
+  pointsToNextReward: number;
+}
+
+// ================== Optional Filter ==================
+export interface PointRange {
+  label: string;
+  min: number;
+  max?: number;
 }

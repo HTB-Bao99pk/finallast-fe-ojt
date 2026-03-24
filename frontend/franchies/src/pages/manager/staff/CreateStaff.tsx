@@ -2,12 +2,18 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, UserPlus, Mail, Phone, MapPin, Calendar, Users } from "lucide-react";
 import { toast } from "sonner";
-import { createStaff as createStaffService } from "../../../services/staffService";
+import { http } from "../../../utils/axiosClient";
+import { getLoggedInBranchId } from "../../../utils/branch";
 
 async function createStaff(payload) {
-    return createStaffService({ ...payload, branchId: 'BR-001' });
+    const branchId = getLoggedInBranchId();
+    return http('/staffs', {
+        method: 'POST',
+        body: JSON.stringify({ ...payload, ...(branchId ? { branchId } : {}) }),
+    });
 }
-const CURRENT_BRANCH_ID = "BR-001";
+
+const CURRENT_BRANCH_ID = getLoggedInBranchId() || "";
 
 const BRANCHES = [
     { value: "BR-001", label: "Ho Chi Minh Branch (BR-001)" },
@@ -153,7 +159,4 @@ export default function CreateStaff() {
         </div>
     );
 }
-
-
-
 

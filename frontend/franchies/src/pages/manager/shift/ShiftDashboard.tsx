@@ -4,13 +4,15 @@ import {
     Percent, UserCheck, AlertTriangle, CheckCircle2, RefreshCw
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { getShiftDashboardOverview as getShiftDashboardOverviewService } from '../../../services/shiftService';
+import { http } from '../../../utils/axiosClient';
+import { getLoggedInBranchId } from '../../../utils/branch';
 
 async function getDashboardOverview(date) {
-    return getShiftDashboardOverviewService(date);
+    return http(`/attendance-reports/dashboard?date=${date}`);
 }
-const CURRENT_BRANCH_ID = "BR-001";
-const CURRENT_BRANCH_NAME = "Ho Chi Minh Central";
+
+const CURRENT_BRANCH_ID = getLoggedInBranchId() || "N/A";
+const CURRENT_BRANCH_NAME = "Manager Branch";
 
 const getTodayDate = () => {
     const d = new Date();
@@ -174,7 +176,4 @@ export default function ShiftDashboard() {
         </div>
     );
 }
-
-
-
 

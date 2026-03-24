@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
-import FranchiseStaffManagement from '../../../components/franchise/FranchiseStaffManagement';
-import { getFranchiseDetail } from '../../../services/franchiseService';
+import FranchiseStaffManagement from '@/components/franchise/FranchiseStaffManagement';
+import franchiseService from '@/services/franchiseService';
 
 export type Franchise = {
   franchiseId?: string;
@@ -37,7 +37,7 @@ export const ManagerFranchiseStaffPage: React.FC = () => {
         throw new Error('Franchise ID is missing');
       }
 
-      const res = await getFranchiseDetail(id);
+      const res = await franchiseService.getById(id);
       const franchiseData = (res?.data ?? res) as Franchise | null;
 
       if (!franchiseData) {

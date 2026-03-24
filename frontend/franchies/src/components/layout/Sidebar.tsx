@@ -1,247 +1,159 @@
-import React from 'react';
-import { Layers, Package, Home, ChevronRight, Ticket, ShoppingBag, History, Gift, Star, Settings, LogOut, LayoutDashboard, User } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
-// import FPTLogo from '../assets/fpt_logo.png'; // TODO: Add FPT logo image
+import { useMemo } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import {
+  Building2,
+  Calendar,
+  ClipboardList,
+  Clock3,
+  Coffee,
+  FileText,
+  Gift,
+  LayoutDashboard,
+  Package,
+  Bell,
+  Truck,
+  UserCheck,
+  Users,
+  Warehouse,
+  History,
+  Settings,
+} from "lucide-react";
+
+type UserRole = "admin" | "staff" | "supplier" | "manager" | "customer";
+
+interface SideBarProps {
+  userRole: UserRole;
+}
 
 interface MenuItem {
   id: string;
   label: string;
   icon: React.ReactNode;
-  path?: string;
-  children?: MenuItem[];
-  badge?: string;
+  path: string;
 }
 
-const adminMenuItems: MenuItem[] = [
-  {
-    id: 'dashboard',
-    label: 'Dashboard',
-    icon: <LayoutDashboard size={20} />,
-    path: '/admin/dashboard',
-  },
-  {
-    id: 'category',
-    label: 'Quản lý danh mục',
-    icon: <Layers size={20} />,
-    path: '/admin/category',
-  },
-  {
-    id: 'product',
-    label: 'Quản lý sản phẩm',
-    icon: <Package size={20} />,
-    path: '/admin/product',
-  },
-  {
-    id: 'coupon',
-    label: 'Quản lý Coupon',
-    icon: <Ticket size={20} />,
-    path: '/admin/coupon',
-  },
-];
+const menuByRole: Record<UserRole, MenuItem[]> = {
+  admin: [
+    { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={20} />, path: "/admin/dashboard" },
+    { id: "franchises", label: "Franchises", icon: <Building2 size={20} />, path: "/admin/franchises" },
+    { id: "contracts", label: "Contracts", icon: <FileText size={20} />, path: "/admin/contracts" },
+    { id: "products", label: "Products", icon: <Package size={20} />, path: "/admin/products" },
+    { id: "warehouseMapping", label: "Warehouse Mapping", icon: <Warehouse size={20} />, path: "/admin/warehouse-mapping" },
+    { id: "warehouse", label: "Warehouse", icon: <Warehouse size={20} />, path: "/admin/warehouse" },
+    { id: "suppliers", label: "Suppliers", icon: <Truck size={20} />, path: "/admin/suppliers" },
+    { id: "coupons", label: "Coupons", icon: <Calendar size={20} />, path: "/admin/coupons" },
+    { id: "promotions", label: "Promotions", icon: <Gift size={20} />, path: "/admin/promotions" },
+    { id: "loyalty", label: "Loyalty", icon: <Users size={20} />, path: "/admin/loyalty" },
+    { id: "rewards", label: "Rewards", icon: <Gift size={20} />, path: "/admin/rewards" },
+    { id: "redeem", label: "Redeem", icon: <History size={20} />, path: "/admin/redeem" },
+    { id: "users", label: "User Management", icon: <Users size={20} />, path: "/admin/users" },
+    { id: "reports", label: "Reports", icon: <FileText size={20} />, path: "/admin/reports" },
+    { id: "notification", label: "Notification", icon: <Bell size={20} />, path: "/admin/notification" },
+  ],
+  manager: [
+    { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={20} />, path: "/manager" },
+    { id: "franchises", label: "Franchises", icon: <Building2 size={20} />, path: "/manager/franchises" },
+    { id: "franchiseConfig", label: "Franchise Config", icon: <Settings size={20} />, path: "/manager/franchise-config" },
+    { id: "staff", label: "Staff", icon: <Users size={20} />, path: "/manager/staff/list" },
+    { id: "shifts", label: "Shifts", icon: <Clock3 size={20} />, path: "/manager/shifts" },
+    { id: "attendance", label: "Attendance", icon: <UserCheck size={20} />, path: "/manager/attendance" },
+    { id: "supplierRequest", label: "Supplier Request", icon: <Truck size={20} />, path: "/manager/supplier-request" },
+    { id: "checkout", label: "Checkout", icon: <Package size={20} />, path: "/manager/checkout" },
+  ],
+  staff: [
+    { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={20} />, path: "/staff" },
+    { id: "scan", label: "Scan QR", icon: <Package size={20} />, path: "/staff/scan" },
+    { id: "schedule", label: "Schedule", icon: <Calendar size={20} />, path: "/staff/schedule" },
+    { id: "attendance", label: "Attendance", icon: <ClipboardList size={20} />, path: "/staff/attendance" },
+    { id: "report", label: "Report", icon: <FileText size={20} />, path: "/staff/report" },
+  ],
+  supplier: [
+    { id: "products", label: "Products", icon: <Package size={20} />, path: "/supplier" },
+  ],
+  customer: [
+    { id: "home", label: "Home", icon: <Coffee size={20} />, path: "/customer" },
+    { id: "portal", label: "My Portal", icon: <History size={20} />, path: "/customer/portal/my-portal" },
+    { id: "coupons", label: "Coupons", icon: <Calendar size={20} />, path: "/customer/portal/coupons" },
+    { id: "orders", label: "My Orders", icon: <FileText size={20} />, path: "/customer/portal/my-orders" },
+    { id: "delivery", label: "Track Delivery", icon: <History size={20} />, path: "/customer/portal/track-delivery" },
+    { id: "nearby", label: "Nearby Stores", icon: <History size={20} />, path: "/customer/portal/nearby-stores" },
+    { id: "offers", label: "Reward Offers", icon: <Gift size={20} />, path: "/customer/portal/reward-offers" },
+    { id: "history", label: "Redeem History", icon: <History size={20} />, path: "/customer/portal/redeem-history" },
+    { id: "membership", label: "Member Ship", icon: <History size={20} />, path: "/customer/portal/member-ship" },
+    { id: "notifications", label: "Notifications", icon: <History size={20} />, path: "/customer/portal/notifications" },
+  ],
+};
 
-const userMenuItems: MenuItem[] = [
-  {
-    id: 'home',
-    label: 'Trang chủ',
-    icon: <Home size={20} />,
-    path: '/',
-  },
-  {
-    id: 'my-portal',
-    label: 'Cổng My Portal',
-    icon: <User size={20} />,
-    path: '/customer/portal',
-  },
-  {
-    id: 'marketplace',
-    label: 'Marketplace',
-    icon: <ShoppingBag size={20} />,
-    path: '/marketplace',
-  },
-  {
-    id: 'redemption-history',
-    label: 'Lịch sử đổi thưởng',
-    icon: <History size={20} />,
-    path: '/redemption-history',
-  },
-  {
-    id: 'redeem-points',
-    label: 'Đổi điểm',
-    icon: <Gift size={20} />,
-    path: '/redeem-points',
-  },
-  {
-    id: 'earn-points',
-    label: 'Tích điểm',
-    icon: <Star size={20} />,
-    path: '/earn-points',
-  },
-];
+const roleLabel: Record<UserRole, string> = {
+  admin: "Admin Panel",
+  manager: "Manager Panel",
+  staff: "Staff Portal",
+  supplier: "Supplier Portal",
+  customer: "Customer Portal",
+};
 
-interface SidebarProps {
-  userRole: string;
-}
-
-const Sidebar: React.FC<SidebarProps> = ({ userRole }) => {
+const SideBar = ({ userRole }: SideBarProps) => {
   const location = useLocation();
+  const navigate = useNavigate();
 
-  const menuItems = userRole === 'admin' ? adminMenuItems : userMenuItems;
-  const isAdmin = userRole === 'admin';
+  const menuItems = useMemo(() => menuByRole[userRole] ?? [], [userRole]);
+
+  const isActive = (path: string) => {
+    // For exact match routes (base routes without sub-pages)
+    if (path === "/manager" || path === "/staff" || path === "/supplier" || path === "/customer") {
+      return location.pathname === path;
+    }
+    // For routes with sub-pages
+    return location.pathname === path || location.pathname.startsWith(`${path}/`);
+  };
 
   return (
-    <aside className="w-72 bg-gradient-to-br from-purple-600 via-purple-700 to-indigo-800 shadow-2xl flex flex-col min-h-screen">
-      {/* Logo Section */}
-      <div className="p-6 border-b border-white/10">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="w-12 h-12 rounded-lg shadow-lg bg-gradient-to-br from-orange-500 to-pink-600 flex items-center justify-center text-white font-bold text-xl">
-            FPT
+    <aside className="sticky top-0 flex h-screen w-64 flex-col border-r border-gray-200 bg-white">
+      <div className="border-b border-gray-200 p-6">
+        <button
+          type="button"
+          onClick={() => navigate("/home")}
+          className="flex items-center gap-3 text-left"
+        >
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-600 to-emerald-800 text-white shadow-md">
+            <Coffee size={24} fill="currentColor" strokeWidth={0} />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-white">FPT Store</h2>
-            <p className="text-xs text-purple-200 font-medium">
-              {isAdmin ? 'Admin Panel' : 'Loyalty Program'}
-            </p>
+            <h2 className="font-bold text-gray-900">Capital Coffee</h2>
+            <p className="text-xs text-gray-500">{roleLabel[userRole]}</p>
           </div>
-        </div>
-        
-        {/* User Profile for non-admin */}
-        {!isAdmin && (
-          <div className="bg-white/10 backdrop-blur-sm rounded-xl p-3 mt-4">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-pink-400 to-orange-500 flex items-center justify-center text-white font-bold text-lg shadow-lg">
-                AJ
-              </div>
-              <div className="flex-1">
-                <p className="text-sm font-semibold text-white">Alex Johnson</p>
-                <p className="text-xs text-purple-200">Gold Member</p>
-              </div>
-            </div>
-          </div>
-        )}
+        </button>
       </div>
 
-      {/* Navigation Menu */}
-      <nav className="flex-1 p-4 overflow-y-auto">
-        <div className="mb-4">
-          <p className="text-xs font-semibold text-purple-300 uppercase tracking-wider px-4 mb-3">
-            Menu chính
-          </p>
-          <ul className="space-y-2">
-            {menuItems.map((item) => {
-              const isActive = location.pathname === item.path;
-              
-              return (
-                <li key={item.id}>
-                  <Link
-                    to={item.path || '#'}
-                    className={`
-                      group flex items-center justify-between px-4 py-3 rounded-xl
-                      transition-all duration-300 ease-in-out
-                      ${
-                        isActive
-                          ? 'bg-white/20 text-white shadow-lg backdrop-blur-sm'
-                          : 'text-purple-200 hover:bg-white/10 hover:text-white'
-                      }
-                    `}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={`
-                        p-2 rounded-lg transition-colors
-                        ${
-                          isActive
-                            ? 'bg-white/20'
-                            : 'bg-white/5 group-hover:bg-white/10'
-                        }
-                      `}>
-                        {item.icon}
-                      </div>
-                      <span className="font-medium text-sm">
-                        {item.label}
-                      </span>
-                    </div>
-                    
-                    {isActive && (
-                      <ChevronRight 
-                        size={18} 
-                        className="animate-pulse" 
-                      />
-                    )}
-                    
-                    {item.badge && !isActive && (
-                      <span className="bg-pink-500 text-white text-xs font-bold px-2 py-1 rounded-full shadow-lg">
-                        {item.badge}
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+      <div className="flex-1 overflow-y-auto p-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+        <nav className="space-y-2">
+          {menuItems.map((item) => {
+            const active = isActive(item.path);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigate(item.path)}
+                className={`flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-all ${
+                  active
+                    ? "bg-emerald-600 text-white shadow-md"
+                    : "text-gray-700 hover:bg-gray-100"
+                }`}
+              >
+                <span className={active ? "text-white" : "text-gray-500"}>{item.icon}</span>
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
 
-        {/* Settings for User */}
-        {!isAdmin && (
-          <div className="mt-8 mb-4">
-            <Link
-              to="/settings"
-              className={`
-                group flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300
-                ${
-                  location.pathname === '/settings'
-                    ? 'bg-white/20 text-white shadow-lg backdrop-blur-sm'
-                    : 'text-purple-200 hover:bg-white/10 hover:text-white'
-                }
-              `}
-            >
-              <div className={`
-                p-2 rounded-lg transition-colors
-                ${
-                  location.pathname === '/settings'
-                    ? 'bg-white/20'
-                    : 'bg-white/5 group-hover:bg-white/10'
-                }
-              `}>
-                <Settings size={20} />
-              </div>
-              <span className="font-medium text-sm">
-                Cài đặt
-              </span>
-            </Link>
-          </div>
-        )}
-
-        {/* Quick Actions for Admin */}
-        {isAdmin && (
-          <div className="mt-8 mb-4">
-            <p className="text-xs font-semibold text-purple-300 uppercase tracking-wider px-4 mb-3">
-              Truy cập nhanh
-            </p>
-            <Link
-              to="/"
-              className="group flex items-center gap-3 px-4 py-3 rounded-xl text-purple-200 hover:bg-white/10 hover:text-white transition-all duration-300"
-            >
-              <div className="p-2 rounded-lg bg-white/5 group-hover:bg-white/10 transition-colors">
-                <Home size={20} />
-              </div>
-              <span className="font-medium text-sm">
-                Về trang chủ
-              </span>
-            </Link>
-          </div>
-        )}
-      </nav>
-
-      {/* Logout Button */}
-      {!isAdmin && (
-        <div className="p-4 border-t border-white/10">
-          <button className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-all duration-300 font-medium text-sm backdrop-blur-sm">
-            <LogOut size={18} />
-            Đăng xuất
-          </button>
-        </div>
-      )}
+      <div className="border-t border-gray-200 bg-white p-4 text-center text-xs text-gray-500">
+        <p>Capital Coffee Management</p>
+        <p className="mt-1">(c) 2026 Capital Coffee</p>
+      </div>
     </aside>
   );
 };
 
-export default Sidebar;
+export default SideBar;

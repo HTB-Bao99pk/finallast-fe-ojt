@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import type { InventoryLog } from "@/types/inventory";
-import { getInventoryLogs } from "@/services/inventoryService";
-import InventoryTabs from "./components/InventoryTabs";
+import type { InventoryLog } from "../../../types/inventory";
+import { getInventoryLogs } from "../../../services/inventoryService";
+import InventoryTabs from "../../../components/inventory/InventoryTabs";
 import "@/assets/css/inventoryPage.css";
 
 const StockRequestHistoryPage = () => {

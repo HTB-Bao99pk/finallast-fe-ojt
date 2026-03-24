@@ -1,50 +1,57 @@
-import type { OrderStatsPayload } from "@/services/orderService";
+import type { OrderStatsPayload } from "../../services/OrderService";
 
 type OrderStatsProps = {
   stats: OrderStatsPayload;
-  loading?: boolean;
+  loading: boolean;
 };
 
-export default function OrderStats({ stats, loading = false }: OrderStatsProps) {
-  const display = loading
-    ? { totalOrders: "...", preparing: "...", delivered: "..." }
-    : {
-        totalOrders: String(stats.totalOrders),
-        preparing: String(stats.preparing),
-        delivered: String(stats.delivered),
-      };
+export default function OrderStats({ stats, loading }: OrderStatsProps) {
+  if (loading) {
+    return (
+      <div className="grid grid-cols-3 gap-4">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="p-6 bg-gray-100 rounded-lg shadow-md animate-pulse">
+            <div className="h-8 bg-gray-300 rounded w-3/4 mb-2"></div>
+            <div className="h-10 bg-gray-300 rounded w-1/2"></div>
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="grid grid-cols-3 gap-4">
-      <div className="rounded-lg border border-orange-200 bg-gradient-to-br from-orange-50 to-orange-100 p-6 shadow-md transition-shadow hover:shadow-lg">
+
+      <div className="p-6 bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg shadow-md border border-orange-200 hover:shadow-lg transition-shadow">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-orange-600">Total COD</p>
-            <h2 className="mt-2 text-3xl font-bold text-orange-900">{display.totalOrders}</h2>
+            <p className="text-orange-600 text-xs font-semibold uppercase tracking-wide">Total COD Today</p>
+            <h2 className="text-3xl font-bold text-orange-900 mt-2">{stats.totalOrders}</h2>
           </div>
-          <div className="text-3xl font-bold text-orange-400">ORD</div>
+          <div className="text-4xl">📦</div>
         </div>
       </div>
 
-      <div className="rounded-lg border border-yellow-200 bg-gradient-to-br from-yellow-50 to-yellow-100 p-6 shadow-md transition-shadow hover:shadow-lg">
+      <div className="p-6 bg-gradient-to-br from-yellow-50 to-yellow-100 rounded-lg shadow-md border border-yellow-200 hover:shadow-lg transition-shadow">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-yellow-600">Preparing</p>
-            <h2 className="mt-2 text-3xl font-bold text-yellow-900">{display.preparing}</h2>
+            <p className="text-yellow-600 text-xs font-semibold uppercase tracking-wide">Preparing</p>
+            <h2 className="text-3xl font-bold text-yellow-900 mt-2">{stats.preparing}</h2>
           </div>
-          <div className="text-3xl font-bold text-yellow-400">PREP</div>
+          <div className="text-4xl">⏳</div>
         </div>
       </div>
 
-      <div className="rounded-lg border border-green-200 bg-gradient-to-br from-green-50 to-green-100 p-6 shadow-md transition-shadow hover:shadow-lg">
+      <div className="p-6 bg-gradient-to-br from-green-50 to-green-100 rounded-lg shadow-md border border-green-200 hover:shadow-lg transition-shadow">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-green-600">Delivered</p>
-            <h2 className="mt-2 text-3xl font-bold text-green-900">{display.delivered}</h2>
+            <p className="text-green-600 text-xs font-semibold uppercase tracking-wide">Delivered</p>
+            <h2 className="text-3xl font-bold text-green-900 mt-2">{stats.delivered}</h2>
           </div>
-          <div className="text-3xl font-bold text-green-400">DONE</div>
+          <div className="text-4xl">✅</div>
         </div>
       </div>
+
     </div>
   );
 }

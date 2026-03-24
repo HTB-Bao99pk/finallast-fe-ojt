@@ -1,37 +1,44 @@
-import React, { useEffect, useState } from "react";
+ï»¿import React, { useEffect, useState } from "react";
 import { Calendar, Clock, MapPin, UserPlus, CheckCircle2, UserCheck, CalendarDays } from "lucide-react";
-import { getShiftsByDate as getShiftsByDateService, fetchStaffByShift as fetchStaffByShiftService, assignStaffToShift as assignStaffToShiftService } from "../../../services/shiftService";
-import { getAllStaffs as getAllStaffsService } from "../../../services/staffService";
+import { http } from "../../../utils/axiosClient";
+import { getLoggedInBranchId } from "../../../utils/branch";
 
 async function getShiftsByDate(date) {
-    return getShiftsByDateService(date);
+    return http(`/shifts?date=${date}`);
 }
 
 async function fetchStaffByShift(shiftId) {
-    return fetchStaffByShiftService(shiftId);
+    return http(`/shifts/${shiftId}/staff`);
 }
 
 async function assignStaffToShift(shiftId, staffId) {
-    return assignStaffToShiftService(shiftId, { staffId });
+    return http(`/shifts/${shiftId}/assign`, {
+        method: 'POST',
+        body: JSON.stringify({ staffId }),
+    });
 }
 
 async function getAllStaffs(page = 0, size = 10) {
-    return getAllStaffsService(page, size);
+    const branchId = getLoggedInBranchId();
+    const q = new URLSearchParams({ page: String(page), size: String(size) });
+    if (branchId) q.set("branchId", branchId);
+    return http(`/shift-service/staffs?${q.toString()}`);
 }
+
 const getTodayDate = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
 const formatTime = (time) => {
-    if (!time) return "—";
+    if (!time) return "â€”";
     if (typeof time === "string") return time.substring(0, 5);
     if (Array.isArray(time)) return `${String(time[0]).padStart(2, '0')}:${String(time[1] || 0).padStart(2, '0')}`;
-    return "—";
+    return "â€”";
 };
 
 const formatDateUI = (d) => {
-    if (!d) return "—";
+    if (!d) return "â€”";
     let year, month, day;
     if (Array.isArray(d)) { year = d[0]; month = String(d[1]).padStart(2, '0'); day = String(d[2]).padStart(2, '0'); }
     else if (typeof d === "string") {
@@ -181,6 +188,3 @@ export default function AssignStaff() {
         </div>
     );
 }
-
-
-

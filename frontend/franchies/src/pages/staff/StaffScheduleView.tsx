@@ -1,10 +1,14 @@
 ﻿import { useState, useEffect } from "react";
 import { CalendarDays, Clock, MapPin, Loader2, Calendar, RefreshCw } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { getSchedulesByStaff as getSchedulesByStaffService } from "../../services/staffService";
 
 async function getSchedulesByStaff(staffId) {
-    return getSchedulesByStaffService(staffId);
+    const res = await fetch(`/api/staff/${staffId}/schedules`, {
+        headers: { 'Content-Type': 'application/json' },
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+    return data.result ?? data;
 }
 
 export default function StaffScheduleView() {
@@ -92,7 +96,7 @@ export default function StaffScheduleView() {
                             </div>
                             <div className="flex items-center gap-2 text-sm font-bold text-gray-700 bg-gray-50 px-4 py-2 rounded-xl border border-gray-100">
                                 <MapPin size={16} className="text-gray-400" />
-                                {shift.branchId || "BR-001"}
+                                {shift.branchId || "N/A"}
                             </div>
                         </div>
                     ))}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Trophy, Medal, Package, Clock, DollarSign, Star } from 'lucide-react';
-import { compareSuppliers } from '../../api/supplierApi';
+import { compareSuppliers } from '../../services/supplierService';
 
 export default function CompareSuppliers() {
     const { productId } = useParams();

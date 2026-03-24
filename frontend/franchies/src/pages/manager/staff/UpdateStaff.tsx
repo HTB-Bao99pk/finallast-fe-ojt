@@ -2,19 +2,28 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, UserPlus, Phone, MapPin, Calendar, Users, Mail } from "lucide-react";
 import { toast } from "sonner";
-import { getStaffById as getStaffByIdService, updateStaff as updateStaffService, updateStaffStatus as updateStaffStatusService } from "../../../services/staffService";
+import { http } from "../../../utils/axiosClient";
+import { getLoggedInBranchId } from "../../../utils/branch";
 
 async function getStaffById(id) {
-    return getStaffByIdService(id);
+    return http(`/staffs/${id}`);
 }
 
 async function updateStaff(id, payload) {
-    return updateStaffService(id, { ...payload, branchId: 'BR-001' });
+    const branchId = getLoggedInBranchId();
+    return http(`/staffs/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...payload, ...(branchId ? { branchId } : {}) }),
+    });
 }
 
 async function updateStaffStatus(id, status) {
-    return updateStaffStatusService(id, status);
+    return http(`/staffs/${id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+    });
 }
+
 const BRANCHES = [
     { value: "BR-001", label: "Ho Chi Minh Branch (BR-001)" },
     { value: "BR-002", label: "Da Nang Branch (BR-002)" },
@@ -224,7 +233,4 @@ export default function UpdateStaff() {
         </div>
     );
 }
-
-
-
 

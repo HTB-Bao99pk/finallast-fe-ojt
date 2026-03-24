@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { X, Star, TrendingUp, Award, CheckCircle } from 'lucide-react';
-import type { PointsBalanceResponse } from '../types/reward';
+import type { PointsBalanceResponse } from '../types/Reward';
 import pointsBalanceService from '../services/PointsBalanceService';
 import './PointsBalanceModal.css';
 

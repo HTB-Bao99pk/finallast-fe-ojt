@@ -1,10 +1,18 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import { FileBarChart, TrendingUp, Clock, AlertTriangle, Loader2, Calendar, RefreshCw } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { getStaffAttendanceHistory as getStaffAttendanceHistoryService } from "../../services/attendanceService";
 
 async function getStaffAttendanceHistory(staffId, month, year, date) {
-    return getStaffAttendanceHistoryService(staffId, month, year, date);
+    const q = new URLSearchParams();
+    if (month) q.append('month', parseInt(month, 10));
+    if (year) q.append('year', parseInt(year, 10));
+    if (date) q.append('exactDate', date);
+    const res = await fetch(`/api/attendance-reports/staff/${staffId}?${q.toString()}`, {
+        headers: { 'Content-Type': 'application/json', 'X-User-Id': 'admin_01', 'USER': 'admin_01' },
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+    return data.result ?? data;
 }
 
 export default function StaffReportView() {
@@ -121,5 +129,3 @@ function ProgressItem({ label, count, total, colorClass, textColor, icon }) {
         </div>
     );
 }
-
-

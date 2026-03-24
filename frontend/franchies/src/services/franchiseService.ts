@@ -48,22 +48,6 @@ export function OPENING_HOURS_URL(id) {
   return `/franchise-service/opening-hour/${id}/opening-hours`;
 }
 
-export default {
-  API_GATE_WAY,
-  MANAGER_FRANCHISE_URL,
-  ADMIN_FRANCHISE_URL,
-  FRANCHISE_DETAIL_URL,
-  FRANCHISE_ACTIVATE_URL,
-  FRANCHISE_DEACTIVATE_URL,
-  FRANCHISE_CONFIGURATION_URL,
-  FRANCHISE_SUSPEND_URL,
-  FRANCHISE_OWNER_URL,
-  FRANCHISE_CHANGE_OWNER_URL,
-  FRANCHISE_MENU_PROFILE_URL,
-  FRANCHISE_APPROVE_SUPPLIERS_URL,
-  OPENING_HOURS_URL,
-};
-
 export async function getAdminFranchises() {
   return http(ADMIN_FRANCHISE_URL);
 }
@@ -147,3 +131,39 @@ export async function updateOpeningHours(franchiseId, openingHours) {
     body: JSON.stringify(openingHours),
   });
 }
+
+const franchiseService = {
+  API_GATE_WAY,
+  MANAGER_FRANCHISE_URL,
+  ADMIN_FRANCHISE_URL,
+  FRANCHISE_DETAIL_URL,
+  FRANCHISE_ACTIVATE_URL,
+  FRANCHISE_DEACTIVATE_URL,
+  FRANCHISE_CONFIGURATION_URL,
+  FRANCHISE_SUSPEND_URL,
+  FRANCHISE_OWNER_URL,
+  FRANCHISE_CHANGE_OWNER_URL,
+  FRANCHISE_MENU_PROFILE_URL,
+  FRANCHISE_APPROVE_SUPPLIERS_URL,
+  OPENING_HOURS_URL,
+
+  // Backward-compatible aliases for existing pages
+  getAll: () => getAdminFranchises(),
+  create: (payload) => createFranchise(payload),
+  getById: (franchiseId) => getFranchiseDetail(franchiseId),
+  getConfiguration: (franchiseId) => getFranchiseConfiguration(franchiseId),
+  suspend: (franchiseId) => suspendFranchise(franchiseId),
+  activate: (franchiseId) => activateFranchise(franchiseId),
+  deactivate: (franchiseId) => deactivateFranchise(franchiseId),
+  attachOwner: (franchiseId, payload) => attachOwner(franchiseId, payload),
+  changeOwner: (franchiseId, payload) => changeOwner(franchiseId, payload),
+  assignMenuProfile: (franchiseId, menuProfileId) => assignMenuProfile(franchiseId, menuProfileId),
+  approveSuppliers: (franchiseId, supplierIds) => approveSuppliers(franchiseId, supplierIds),
+  getMenuProfiles: () => getMenuProfiles(),
+  getSuppliers: (page = 0, size = 200) => getSuppliers(page, size),
+  updateOpeningHours: (franchiseId, openingHours) => updateOpeningHours(franchiseId, openingHours),
+  getManagerFranchises: () => getManagerFranchises(),
+  getAdminFranchises: () => getAdminFranchises(),
+};
+
+export default franchiseService;

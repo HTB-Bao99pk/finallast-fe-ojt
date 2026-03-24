@@ -1,291 +1,236 @@
-import { createBrowserRouter } from "react-router-dom";
-
-import { GuestLayout } from "../components/layout/GuestLayout";
-import { Layout } from "../components/layout/Layout";
-import { CustomerLayout } from "../components/layout/CustomerLayout";
-import { ManagerLayout } from "../components/layout/ManagerLayout";
-import { StaffLayout } from "../components/layout/StaffLayout";
-import { SupplierLayout } from "../components/layout/SupplierLayout";
-
-import NotFound, { ErrorBoundary } from "../pages/NotFound";
-import { Profile } from "../components/Profile";
-import { Settings } from "../components/Settings";
-
-import { Login } from "../pages/auth/Login";
-import { Register } from "../pages/auth/Register";
-import { ForgotPassword } from "../pages/auth/ForgotPassword";
-import { ResetPassword } from "../pages/auth/ResetPassword";
-
-import GuestPage from "../pages/guest/GuestPage";
-import AboutPage from "../pages/guest/AboutPage";
-
-import { Dashboard } from "../pages/admin/Dashboard";
-import CouponManagement from "../pages/admin/Coupon/CouponManagement";
-import PromotionManagement from "../pages/admin/Promotion/PromotionManagement";
+import React from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import HomePage from "../pages/HomePage";
+import AboutPage from "../pages/AboutPage";
+import RedeemPoints from "../pages/customer/redeem/RedeemPoints";
+import Checkout from "../pages/customer/payment/Checkout";
+import Invoice from "../pages/customer/payment/Inovice";
+import CustomerDashboard from "../pages/customer/dashboardCustomer";
+import CODOrderDetails from "../pages/customer/CODOrderDetails";
+import MemberShip from "../pages/customer/MemberShip";
+import MyOrder from "../pages/customer/MyOrderPage";
+import NearbyStores from "../pages/customer/NerbyStores";
+import RewardOffer from "../pages/customer/RewardOffer";
+import CouponPage from "../pages/customer/coupon/CouponPage";
+import RedeemHistory from "../pages/customer/redeem/RedeemHistory";
+import TrackDelivery from "../pages/customer/TrackDelivery";
+import StaffScanPage from "../pages/staff/ScanQR/StaffScanQR";
+import ManagerCheckout from "../pages/manager/Payment/ManagerCheckout";
+import Dashboard from "../pages/admin/Dashboard";
+import { Notification } from "../pages/admin/Notification";
+import CouponManagement from "../pages/admin/coupon/CouponManagement";
+import PromotionManagement from "../pages/admin/promotion/PromotionManagement";
 import LoyaltyPage from "../pages/admin/LoyaltyPage";
-import RewardPage from "../pages/admin/Reward/RewardPage";
-import RedeemPage from "../pages/admin/Redeem/RedeemPage";
-import ReportsPage from "../pages/admin/Reports/ReportsPage";
-import InventoryItem from "../pages/admin/inventory/InventoryItem";
-import StockRequestHistoryPage from "../pages/admin/inventory/StockRequestHistoryPage";
-import { CustomerLoyalty } from "../pages/admin/CustomerLoyalty";
+import RewardPage from "../pages/admin/reward/RewardPage";
+import AdminCustomerListPage from "../pages/admin/customer/AdminCustomerListPage";
+import Forbidden from "../pages/Forbidden";
+import AdminLayout from "../layouts/admin/AdminLayout";
+import CustomerLayout from "../layouts/customer/CustomerLayout";
+import ProtectedRoute from "../components/auth/ProtectedRoute";
+import AuthRoute from "./AuthRoute";
+import UserRoute from "./UserRoute";
+import { Login } from "../pages/auth/Login";
+import { ForgotPassword } from "../pages/auth/ForgotPassword";
+import { Register } from "../pages/auth/Register";
+import ContractList from "../pages/admin/contract/ContractList";
+import { ContractDetail } from "../pages/admin/contract/ContractDetail";
 import { FranchiseList } from "../pages/admin/franchise/FranchiseList";
 import { FranchiseDetail } from "../pages/admin/franchise/FranchiseDetail";
 import { FranchiseStaffPage } from "../pages/admin/franchise/FranchiseStaffPage";
-import { ContractList } from "../pages/admin/contract/ContractList";
-import { ContractDetail } from "../pages/admin/contract/ContractDetail";
-import { OperationalConfig } from "../pages/admin/OperationalConfig";
 import { WarehouseMapping } from "../pages/admin/WarehouseMapping";
 import { SupplierMappingApproval } from "../pages/admin/SupplierMappingApproval";
-import { Notification } from "../pages/admin/Notification";
-import UserManagement from "../pages/admin/UserManagement";
-
 import WarehouseDashboard from "../pages/admin/warehouse/Dashboard";
-import Warehouse from "../pages/admin/warehouse/Warehouse";
-import Category from "../pages/admin/warehouse/Category";
-import Item from "../pages/admin/warehouse/Item";
-import Location from "../pages/admin/warehouse/Location";
-import RequestPage from "../pages/admin/warehouse/RequestPage";
-import RequestHistoryPage from "../pages/admin/warehouse/RequestHistoryPage";
-import WarehouseRequestPage from "../pages/admin/warehouse/WarehouseRequestPage";
-
+import WarehousePage from "../pages/admin/warehouse/Warehouse";
+import WarehouseCategory from "../pages/admin/warehouse/Category";
+import WarehouseItem from "../pages/admin/warehouse/Item";
+import WarehouseLocation from "../pages/admin/warehouse/Location";
+import WarehouseRequestPage from "../pages/admin/warehouse/RequestPage";
+import WarehouseRequestHistoryPage from "../pages/admin/warehouse/RequestHistoryPage";
+import SupplierList from "../pages/supplier/SupplierList";
 import CreateSupplier from "../pages/supplier/CreateSupplier";
 import SupplierDetail from "../pages/supplier/SupplierDetail";
 import UpdateSupplier from "../pages/supplier/UpdateSupplier";
 import SupplierAuditLogs from "../pages/supplier/SupplierAuditLogs";
 import ViewApprovedSupplier from "../pages/supplier/ViewApprovedSupplier";
 import CompareSuppliers from "../pages/supplier/CompareSuppliers";
-import SupplierList from "../pages/supplier/SupplierList";
-import SupplierDashboard from "../pages/supplier/SupplierDashboardPage";
 import ProductManagement from "../pages/supplier/ProductManagement";
-import WarehouseRequests from "../pages/supplier/WarehouseRequests";
-
-import { ManagerDashboard } from "../pages/manager/Dashboard";
-import ManagerCheckout from "../pages/manager/ManagerCheckout";
-import { StaffManagement } from "../pages/manager/StaffManagement";
-import { SalesReport } from "../pages/manager/SalesReport";
-import { StoreInventory } from "../pages/manager/StoreInventory";
-import { Schedule } from "../pages/manager/Schedule";
+import CreateSupplierProduct from "../pages/supplier/CreateSupplierProduct";
+import { ManagerDashboard } from "../pages/manager/ManagerDashboard";
 import { FranchiseView } from "../pages/manager/franchise/FranchiseView";
 import { FranchiseDetailView } from "../pages/manager/franchise/FranchiseDetailView";
 import { FranchiseConfigPage } from "../pages/manager/franchise/FranchiseConfigPage";
 import { ManagerFranchiseStaffPage } from "../pages/manager/franchise/ManagerFranchiseStaffPage";
 import { OpeningHoursPage } from "../pages/manager/franchise/OpeningHoursPage";
 import { SupplierRequestPage } from "../pages/manager/SupplierRequestPage";
-
-import ShiftDashboard from "../pages/manager/shift/ShiftDashboard";
 import ShiftList from "../pages/manager/shift/ShiftList";
 import CreateShift from "../pages/manager/shift/CreateShift";
 import UpdateShift from "../pages/manager/shift/UpdateShift";
 import AssignStaff from "../pages/manager/shift/AssignStaff";
-
 import Attendance from "../pages/manager/attendance/Attendance";
 import AttendanceReport from "../pages/manager/attendance/AttendanceReport";
 import ShiftAttendance from "../pages/manager/attendance/ShiftAttendance";
 import StaffAttendanceHistory from "../pages/manager/attendance/StaffAttendanceHistory";
-
 import StaffList from "../pages/manager/staff/StaffList";
 import CreateStaff from "../pages/manager/staff/CreateStaff";
 import UpdateStaff from "../pages/manager/staff/UpdateStaff";
 import StaffSchedules from "../pages/manager/staff/StaffSchedules";
-
 import StaffDashboard from "../pages/staff/StaffDashboard";
 import StaffScheduleView from "../pages/staff/StaffScheduleView";
 import StaffAttendanceView from "../pages/staff/StaffAttendanceView";
 import StaffReportView from "../pages/staff/StaffReportView";
 import OrderCODPage from "../pages/staff/OrderCODPage";
+import ProductPage from "../pages/admin/product/ProductPage";
+import ProductDetail from "../pages/admin/product/ProductDetail";
+import CreateProduct from "../pages/admin/product/CreateProduct";
+import UpdateProduct from "../pages/admin/product/UpdateProduct";
+import RedemptionHistory from "@/pages/admin/redemption/RedemptionHistory";
+import ReportManagerment from "@/pages/admin/report/ReportManagerment";
+import HomePageCustomer from "../pages/customer/HomePageCustomer";
+import CustomerPortalPage from "@/pages/customer/CustomerPortalPage";
+import MembershipPage from "../pages/customer/MemberShip";
+import NotificationPage from "../pages/customer/Notification";
+import Cart from "../pages/Guest/cart/GuestCartPage";
+import GuestCheckoutPage from "../pages/Guest/payment/GuestCheckoutPage";
+import MenuPage from "../pages/MenuPage";
 
-import CustomerHomePage from "../pages/customer/HomePage";
-import MyOrdersPage from "../pages/customer/MyOrdersPage";
-import TrackDeliveryPage from "../pages/customer/TrackDeliveryPage";
-import NearbyStoresPage from "../pages/customer/NearbyStoresPage";
-import RewardsPage from "../pages/customer/RewardsPage";
-import MembershipPage from "../pages/customer/MembershipPage";
-import NotificationPage from "../pages/customer/NotificationPage";
-import CustomerPortalPage from "../pages/customer/CustomerPortalPage";
-import Checkout from "../pages/customer/payment/Checkout";
-import Invoice from "../pages/customer/payment/Invoice";
-import PaymentSuccess from "../pages/PaymentSucess";
-import PaymentFailed from "../pages/PaymentFailed";
+const MainRoute: React.FC = () => {
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/home" replace />} />
 
-import CreateSupplierProduct from "@/pages/supplier/CreateSupplierProduct";
+      <Route element={<AuthRoute />}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+      </Route>
 
-export const router = createBrowserRouter([
-  {
-    path: "/",
-    Component: GuestLayout,
-    ErrorBoundary,
-    children: [
-      { index: true, Component: GuestPage },
-      { path: "about", Component: AboutPage },
-      { path: "register", Component: Register },
-      { path: "*", Component: NotFound },
-    ],
-  },
-  {
-    path: "/login",
-    Component: Login,
-    ErrorBoundary,
-  },
-  {
-    path: "/forgot-password",
-    Component: ForgotPassword,
-    ErrorBoundary,
-  },
-  {
-    path: "/reset-password",
-    Component: ResetPassword,
-    ErrorBoundary,
-  },
-  {
-    path: "/payment-success",
-    Component: PaymentSuccess,
-    ErrorBoundary,
-  },
-  {
-    path: "/payment-failed",
-    Component: PaymentFailed,
-    ErrorBoundary,
-  },
-  {
-    path: "/invoice",
-    Component: Invoice,
-    ErrorBoundary,
-  },
-  {
-    path: "/admin",
-    Component: Layout,
-    ErrorBoundary,
-    children: [
-      { index: true, Component: Dashboard },
-      { path: "coupons", Component: CouponManagement },
-      { path: "promotions", Component: PromotionManagement },
-      { path: "loyalty", Component: LoyaltyPage },
-      { path: "rewards", Component: RewardPage },
-      { path: "redeem", Component: RedeemPage },
-      { path: "reports", Component: ReportsPage },
-      { path: "profile", Component: Profile },
-      { path: "settings", Component: Settings },
-      { path: "inventory", Component: InventoryItem },
-      { path: "inventory/request-history", Component: StockRequestHistoryPage },
-      { path: "customer-loyalty", Component: CustomerLoyalty },
-      { path: "franchises", Component: FranchiseList },
-      { path: "franchise-detail", Component: FranchiseDetail },
-      { path: "franchise-staff/:id", Component: FranchiseStaffPage },
-      { path: "contracts", Component: ContractList },
-      { path: "contract-detail", Component: ContractDetail },
-      { path: "op-config", Component: OperationalConfig },
-      { path: "warehouse-mapping", Component: WarehouseMapping },
-      { path: "supplier-approval", Component: SupplierMappingApproval },
-      { path: "notification", Component: Notification },
-      { path: "users", Component: UserManagement },
-      { path: "warehouse", Component: WarehouseDashboard },
-      { path: "warehouse/list", Component: Warehouse },
-      { path: "warehouse/category", Component: Category },
-      { path: "warehouse/item", Component: Item },
-      { path: "warehouse/location", Component: Location },
-      { path: "warehouse/request", Component: RequestPage },
-      { path: "warehouse/request-history", Component: RequestHistoryPage },
-      { path: "warehouse/warehouse-request", Component: WarehouseRequestPage },
-      { path: "suppliers", Component: SupplierList },
-      { path: "suppliers/dashboard", Component: SupplierDashboard },
-      { path: "suppliers/create", Component: CreateSupplier },
-      { path: "suppliers/approved", Component: ViewApprovedSupplier },
-      { path: "suppliers/:id", Component: SupplierDetail },
-      { path: "suppliers/update/:id", Component: UpdateSupplier },
-      { path: "suppliers/:id/audit", Component: SupplierAuditLogs },
-      { path: "suppliers/compare/:productId", Component: CompareSuppliers },
-      { path: "products", Component: ProductManagement },
-      { path: "*", Component: NotFound },
-    ],
-  },
-  {
-    path: "/customer",
-    Component: CustomerLayout,
-    ErrorBoundary,
-    children: [
-      { index: true, Component: CustomerHomePage },
-      { path: "orders", Component: MyOrdersPage },
-      { path: "tracking", Component: TrackDeliveryPage },
-      { path: "stores", Component: NearbyStoresPage },
-      { path: "rewards", Component: RewardsPage },
-      { path: "membership", Component: MembershipPage },
-      { path: "portal", Component: CustomerPortalPage },
-      { path: "notification", Component: NotificationPage },
-      { path: "checkout", Component: Checkout },
-      { path: "invoice", Component: Invoice },
-      { path: "profile", Component: Profile },
-      { path: "settings", Component: Settings },
-      { path: "*", Component: NotFound },
-    ],
-  },
-  {
-    path: "/manager",
-    Component: ManagerLayout,
-    ErrorBoundary,
-    children: [
-      { index: true, Component: ManagerDashboard },
-      { path: "checkout", Component: ManagerCheckout },
-      { path: "staff", Component: StaffList },
-      { path: "staff/overview", Component: StaffManagement },
-      /* DailyOperations page removed */
-      { path: "sales", Component: SalesReport },
-      { path: "inventory", Component: StoreInventory },
-      { path: "schedule", Component: Schedule },
-      { path: "profile", Component: Profile },
-      { path: "settings", Component: Settings },
-      { path: "franchises", Component: FranchiseView },
-      { path: "franchise-detail", Component: FranchiseDetailView },
-      { path: "franchise-config", Component: FranchiseConfigPage },
-      { path: "franchise-staff/:id", Component: ManagerFranchiseStaffPage },
-      { path: "opening-hours", Component: OpeningHoursPage },
-      { path: "supplier-request", Component: SupplierRequestPage },
-      { path: "shifts", Component: ShiftList },
-      { path: "shifts/dashboard", Component: ShiftDashboard },
-      { path: "shifts/create", Component: CreateShift },
-      { path: "shifts/update/:id", Component: UpdateShift },
-      { path: "shifts/:id/assign", Component: AssignStaff },
-      { path: "attendance", Component: Attendance },
-      { path: "attendance/report", Component: AttendanceReport },
-      { path: "attendance/history", Component: StaffAttendanceHistory },
-      { path: "attendance/:shiftId", Component: ShiftAttendance },
-      { path: "staff/list", Component: StaffList },
-      { path: "staff/create", Component: CreateStaff },
-      { path: "staff/update/:id", Component: UpdateStaff },
-      { path: "staff/schedules", Component: StaffSchedules },
-      { path: "*", Component: NotFound },
-    ],
-  },
-  {
-    path: "/staff",
-    Component: StaffLayout,
-    ErrorBoundary,
-    children: [
-      { index: true, Component: StaffDashboard },
-      { path: "schedule", Component: StaffScheduleView },
-      { path: "attendance", Component: StaffAttendanceView },
-      { path: "report", Component: StaffReportView },
-      { path: "orders", Component: OrderCODPage },
-      { path: "profile", Component: Profile },
-      { path: "settings", Component: Settings },
-      { path: "*", Component: NotFound },
-    ],
-  },
-  {
-    path: "/supplier",
-    Component: SupplierLayout,
-    ErrorBoundary,
-    children: [
-      { index: true, Component: ProductManagement },
-      { path: "products", Component: ProductManagement },
-      { path: "warehouse-requests", Component: WarehouseRequests },
-      { path: "products/create", Component: CreateSupplierProduct },
-      { path: ":supplierId/products", Component: ProductManagement },
-      { path: ":supplierId/products/create", Component: CreateSupplierProduct },
-      { path: "compare/:productId", Component: CompareSuppliers },
-      { path: "profile", Component: Profile },
-      { path: "settings", Component: Settings },
-      { path: "*", Component: NotFound },
-    ],
-  },
-]);
+      <Route path="/403" element={<Forbidden />} />
+
+      <Route element={<UserRoute />}>
+        <Route path="/home" element={<HomePage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/menu" element={<MenuPage />} />
+        <Route path="/checkout" element={<GuestCheckoutPage />} />
+      </Route>
+
+      <Route element={<ProtectedRoute role={["customer"]} />}>
+        {/* Customer menu page - standalone without sidebar */}
+        <Route path="/customer" element={<HomePageCustomer />} />
+
+        {/* Customer portal with sidebar */}
+        <Route path="/customer/portal" element={<CustomerLayout />}>
+          <Route index element={<CustomerDashboard />} />
+          <Route path="dashboard" element={<CustomerDashboard />} />
+          <Route path="my-portal" element={<CustomerPortalPage />} />
+          <Route path="cart" element={<Cart />} />
+          <Route path="my-orders" element={<MyOrder />} />
+          <Route path="cod-orders-details" element={<CODOrderDetails />} />
+          <Route path="track-delivery" element={<TrackDelivery />} />
+          <Route path="nearby-stores" element={<NearbyStores />} />
+          <Route path="reward-offers" element={<RewardOffer />} />
+          <Route path="coupons" element={<CouponPage />} />
+          <Route path="membership" element={<MemberShip />} />
+          <Route path="redeem-history" element={<RedeemHistory />} />
+          <Route path="notifications" element={<NotificationPage />} />
+        </Route>
+
+        {/* Other customer routes without sidebar */}
+        <Route path="/customer/checkout" element={<Checkout />} />
+        <Route path="/invoice" element={<Invoice />} />
+        <Route path="/redeem" element={<RedeemPoints />} />
+      </Route>
+
+      <Route element={<ProtectedRoute role={["admin"]} />}>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<Dashboard />} />
+          <Route path="dashboard" element={<Dashboard />} />
+          <Route path="franchises" element={<FranchiseList />} />
+          <Route path="franchise-detail" element={<FranchiseDetail />} />
+          <Route path="franchise-staff/:id" element={<FranchiseStaffPage />} />
+          <Route path="contracts" element={<ContractList />} />
+          <Route path="contract-detail" element={<ContractDetail />} />
+          <Route path="warehouse-mapping" element={<WarehouseMapping />} />
+          <Route path="supplier-approval" element={<SupplierMappingApproval />} />
+          <Route path="warehouse" element={<WarehouseDashboard />} />
+          <Route path="warehouse/list" element={<WarehousePage />} />
+          <Route path="warehouse/category" element={<WarehouseCategory />} />
+          <Route path="warehouse/item" element={<WarehouseItem />} />
+          <Route path="warehouse/location" element={<WarehouseLocation />} />
+          <Route path="warehouse/request" element={<WarehouseRequestPage />} />
+          <Route path="warehouse/request-history" element={<WarehouseRequestHistoryPage />} />
+          <Route path="suppliers" element={<SupplierList />} />
+          <Route path="suppliers/create" element={<CreateSupplier />} />
+          <Route path="suppliers/approved" element={<ViewApprovedSupplier />} />
+          <Route path="suppliers/:id" element={<SupplierDetail />} />
+          <Route path="suppliers/update/:id" element={<UpdateSupplier />} />
+          <Route path="suppliers/:id/audit" element={<SupplierAuditLogs />} />
+          <Route path="suppliers/compare/:productId" element={<CompareSuppliers />} />
+          <Route path="suppliers/:supplierId/products" element={<ProductManagement />} />
+          <Route path="suppliers/:supplierId/products/create" element={<CreateSupplierProduct />} />
+          <Route path="products" element={<ProductPage />} />
+          <Route path="products/:id" element={<ProductDetail />} />
+          <Route path="products/update/:id" element={<UpdateProduct />} />
+          <Route path="products/create" element={<CreateProduct />} />
+          <Route path="coupons" element={<CouponManagement />} />
+          <Route path="promotions" element={<PromotionManagement />} />
+          <Route path="loyalty" element={<LoyaltyPage />} />
+          <Route path="rewards" element={<RewardPage />} />
+          <Route path="redeem" element={<RedemptionHistory />} />
+          <Route path="users" element={<AdminCustomerListPage />} />
+          <Route path="reports" element={<ReportManagerment />} />
+          <Route path="notification" element={<Notification />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute role={["staff"]} />}>
+        <Route path="/staff" element={<AdminLayout />}>
+          <Route index element={<StaffDashboard />} />
+          <Route path="scan" element={<StaffScanPage />} />
+          <Route path="schedule" element={<StaffScheduleView />} />
+          <Route path="attendance" element={<StaffAttendanceView />} />
+          <Route path="report" element={<StaffReportView />} />
+          <Route path="orders" element={<OrderCODPage />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute role={["manager"]} />}>
+        <Route path="/manager" element={<AdminLayout />}>
+          <Route index element={<ManagerDashboard />} />
+          <Route path="dashboard" element={<ManagerDashboard />} />
+          <Route path="franchises" element={<FranchiseView />} />
+          <Route path="franchise-detail" element={<FranchiseDetailView />} />
+          <Route path="franchise-config" element={<FranchiseConfigPage />} />
+          <Route path="franchise-staff/:id" element={<ManagerFranchiseStaffPage />} />
+          <Route path="opening-hours" element={<OpeningHoursPage />} />
+          <Route path="supplier-request" element={<SupplierRequestPage />} />
+          <Route path="shifts" element={<ShiftList />} />
+          <Route path="shifts/create" element={<CreateShift />} />
+          <Route path="shifts/update/:id" element={<UpdateShift />} />
+          <Route path="shifts/:id/assign" element={<AssignStaff />} />
+          <Route path="attendance" element={<Attendance />} />
+          <Route path="attendance/report" element={<AttendanceReport />} />
+          <Route path="attendance/history" element={<StaffAttendanceHistory />} />
+          <Route path="attendance/:shiftId" element={<ShiftAttendance />} />
+          <Route path="staff" element={<StaffList />} />
+          <Route path="staff/list" element={<StaffList />} />
+          <Route path="staff/create" element={<CreateStaff />} />
+          <Route path="staff/update/:id" element={<UpdateStaff />} />
+          <Route path="staff/schedules" element={<StaffSchedules />} />
+          <Route path="checkout" element={<ManagerCheckout />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute role={["supplier"]} />}>
+        <Route path="/supplier" element={<AdminLayout />}>
+          <Route index element={<ProductManagement />} />
+          <Route path=":supplierId/products" element={<ProductManagement />} />
+          <Route path=":supplierId/products/create" element={<CreateSupplierProduct />} />
+          <Route path="compare/:productId" element={<CompareSuppliers />} />
+          <Route path="checkout" element={<ManagerCheckout />} />
+        </Route>
+      </Route>
+    </Routes>
+  );
+};
+
+export default MainRoute;

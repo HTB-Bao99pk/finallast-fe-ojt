@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Plus } from "lucide-react";
-import { getProductsBySupplierId, searchSupplierProducts, updateSupplierProduct } from "../../api/supplierApi";
+import { searchSupplierProducts, updateSupplierProduct } from "../../services/supplierService";
 import { useAuth } from "../../context/AuthContext";
 import "./ProductManagement.css";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 5;
 
 interface ProductFilterState {
   keyword: string;
@@ -40,11 +40,7 @@ export default function ProductManagement() {
   const { supplierId: supplierIdParam } = useParams<{ supplierId: string }>();
   const { currentUser } = useAuth();
 
-  const normalizedRole = String(currentUser?.role || "").trim().toUpperCase().replace(/^ROLE_/, "");
-  const isAdminView = normalizedRole === "ADMIN" && !supplierIdParam;
-  const supplierId =
-    supplierIdParam ||
-    (normalizedRole === "SUPPLIER" ? currentUser?.supplierId || currentUser?.id : undefined);
+  const supplierId = supplierIdParam || currentUser?.id;
 
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -99,29 +95,9 @@ export default function ProductManagement() {
         const sortDir = String(sortDirRaw).toLowerCase() === "asc" ? "asc" : "desc";
         const normalizedKeyword = selectedFilters.keyword.trim();
 
-        const hasAdvancedFilters =
-          normalizedKeyword !== "" ||
-          selectedFilters.minPrice !== "" ||
-          selectedFilters.maxPrice !== "" ||
-          selectedFilters.deliveryDateTimes !== "" ||
-          selectedFilters.isActive !== "" ||
-          selectedFilters.sort !== DEFAULT_FILTERS.sort;
-
-        if (!isAdminView && supplierId && !hasAdvancedFilters) {
-          const result = await getProductsBySupplierId(supplierId, {
-            page: pageNumber,
-            size: PAGE_SIZE,
-          });
-
-          setProducts(Array.isArray(result?.content) ? result.content : []);
-          setTotalPages(typeof result?.totalPages === "number" ? result.totalPages : 0);
-          setPage(typeof result?.number === "number" ? result.number : pageNumber);
-          return;
-        }
-
         const result = await searchSupplierProducts({
           productId: normalizedKeyword !== "" ? normalizedKeyword : undefined,
-          supplierId: supplierId ?? undefined,
+          supplierId,
           minPrice: selectedFilters.minPrice !== "" ? selectedFilters.minPrice : undefined,
           maxPrice: selectedFilters.maxPrice !== "" ? selectedFilters.maxPrice : undefined,
           deliveryDateTimes:
@@ -152,7 +128,7 @@ export default function ProductManagement() {
         setLoading(false);
       }
     },
-    [isAdminView, supplierId]
+    [supplierId]
   );
 
   useEffect(() => {

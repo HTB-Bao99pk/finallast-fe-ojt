@@ -1,4 +1,4 @@
-import { createReward, updateReward } from "../services/rewardService";
+import { createReward, updateReward } from "../services/RewardService";
 import { useState, useEffect } from "react";
 
 interface RewardDetailModalProps {
@@ -67,7 +67,7 @@ export default function RewardDetailModal({
       // Loại bỏ imageUrl nếu nó là string (URL cũ)
       const submitData = {
         ...formData,
-        franchiseId: Number(formData.franchiseId),
+        franchiseId: formData.franchiseId,
         requiredPoints: Number(formData.requiredPoints)
       };
       

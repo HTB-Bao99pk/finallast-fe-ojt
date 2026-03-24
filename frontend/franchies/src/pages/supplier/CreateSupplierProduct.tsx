@@ -7,7 +7,7 @@ import {
   TimerReset,
 } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { createSupplierProduct } from "../../api/supplierApi";
+import { createSupplierProduct } from "../../services/supplierService";
 import { useAuth } from "../../context/AuthContext";
 import "./ProductManagement.css";
 import "./CreateSupplierProduct.css";

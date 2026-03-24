@@ -16,7 +16,7 @@ import {
   Loader,
 } from 'lucide-react';
 import contractService, { type Contract, type CreateContractRequest, type RenewContractRequest, type TerminateContractRequest } from '../../../services/ContractService';
-import { getAdminFranchises } from '../../../services/franchiseService';
+import api from '../../../api/axios';
 
 const STATUS_CFG: Record<string, { label: string; cls: string }> = {
   ACTIVE: { label: 'Active', cls: 'bg-green-100 text-green-700' },
@@ -37,9 +37,6 @@ type SortKey =
   | 'endDate'
   | 'createdAt';
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 // ── Helper ───────────────────────────────────────────────────────────────────
 function getErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error) return err.message;
@@ -47,22 +44,11 @@ function getErrorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
-function isUuid(value: string): boolean {
-  return UUID_REGEX.test(value);
-}
-
 // ── Create Contract Modal ─────────────────────────────────────────────────────
-interface Franchise {
-  id: string;
-  code: string;
-  name: string;
-}
-
 function CreateContractModal({
   onClose,
   onSuccess,
-  franchises = [],
-}: Readonly<{ onClose: () => void; onSuccess: () => void; franchises?: Franchise[] }>) {
+}: Readonly<{ onClose: () => void; onSuccess: () => void }>) {
   const [form, setForm] = useState({
     franchiseId: '',
     contractNumber: '',
@@ -74,6 +60,8 @@ function CreateContractModal({
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [franchises, setFranchises] = useState<Array<any>>([]);
+  const [franchiseLoading, setFranchiseLoading] = useState(false);
 
   const getEndDateError = (): string => {
     if (!submitted) return '';
@@ -104,6 +92,33 @@ function CreateContractModal({
 
   const hasErrors = Object.values(errors).some(Boolean);
 
+  useEffect(() => {
+    let mounted = true;
+    async function loadFranchises() {
+      setFranchiseLoading(true);
+      try {
+        const res = await api.get('/api/franchise-service/franchises');
+        // Support both paginated and plain-array responses
+        const data = res?.data ?? res;
+        let items = [];
+        if (Array.isArray(data)) items = data;
+        else if (data?.content && Array.isArray(data.content)) items = data.content;
+        else if (data?.data && Array.isArray(data.data)) items = data.data;
+
+        if (mounted) setFranchises(items);
+      } catch (err) {
+        console.error('Failed to load franchises for contract dropdown', err);
+      } finally {
+        if (mounted) setFranchiseLoading(false);
+      }
+    }
+
+    loadFranchises();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   const handleSubmit = async () => {
     setSubmitted(true);
     setError('');
@@ -118,16 +133,8 @@ function CreateContractModal({
     ) {
       setLoading(true);
       try {
-        const selectedFranchise = franchises.find((f) => f.id === form.franchiseId);
-        const franchiseUUID = selectedFranchise?.id ?? form.franchiseId;
-
-        if (!isUuid(franchiseUUID)) {
-          setError('Selected franchise does not have a valid UUID. Please refresh and try again.');
-          return;
-        }
-
         const payload: CreateContractRequest = {
-          franchiseId: franchiseUUID,
+          franchiseId: form.franchiseId,
           contractNumber: form.contractNumber,
           startDate: form.startDate,
           endDate: form.endDate,
@@ -184,24 +191,30 @@ function CreateContractModal({
             >
               Franchise <span className="text-red-500">*</span>
             </label>
-            <select
-              id="cc-franchise"
-              value={form.franchiseId}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, franchiseId: e.target.value }))
-              }
-              className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 ${
-                errors.franchiseId ? 'border-red-400 bg-red-50' : 'border-gray-200'
-              }`}
-            >
-              <option value="">Select franchise...</option>
-              {franchises.map((fc) => (
-                <option key={fc.id} value={fc.id}>
-                  {fc.code}
-                  {fc.name ? ` - ${fc.name}` : ''}
-                </option>
-              ))}
-            </select>
+            <div>
+              <select
+                id="cc-franchise"
+                value={form.franchiseId}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, franchiseId: e.target.value }))
+                }
+                className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 ${
+                  errors.franchiseId ? 'border-red-400 bg-red-50' : 'border-gray-200'
+                }`}
+              >
+                <option value="">Select franchise...</option>
+                {franchiseLoading && <option>Loading franchises...</option>}
+                {!franchiseLoading && franchises.map((f: any) => {
+                  const id = f.franchiseId ?? f.id ?? f.franchise_id ?? f.franchiseId;
+                  const name = f.franchiseName ?? f.name ?? f.franchiseCode ?? f.code ?? String(id);
+                  return (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
             {errors.franchiseId && (
               <p className="mt-1 text-xs text-red-600">{errors.franchiseId}</p>
             )}
@@ -735,7 +748,6 @@ export function ContractList() {
   const navigate = useNavigate();
 
   const [contracts, setContracts] = useState<Contract[]>([]);
-  const [franchises, setFranchises] = useState<Franchise[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -750,32 +762,6 @@ export function ContractList() {
   const [activateTarget, setActivateTarget] = useState<Contract | null>(null);
   const [renewTarget, setRenewTarget] = useState<Contract | null>(null);
   const [terminateTarget, setTerminateTarget] = useState<Contract | null>(null);
-
-  const fetchFranchises = async () => {
-    try {
-      const response = await getAdminFranchises();
-      const data =
-        Array.isArray(response)
-          ? response
-          : Array.isArray((response as any)?.data)
-            ? (response as any).data
-            : Array.isArray((response as any)?.data?.data)
-              ? (response as any).data.data
-              : [];
-
-      const mapped = data
-        .map((f: any) => ({
-          id: String(f.franchiseId ?? f.id ?? f.uuid ?? ''),
-          code: String(f.franchiseCode ?? f.code ?? ''),
-          name: String(f.franchiseName ?? f.name ?? ''),
-        }))
-        .filter((f: Franchise) => Boolean(f.id) && Boolean(f.code) && isUuid(f.id));
-
-      setFranchises(mapped);
-    } catch (err: unknown) {
-      console.error('Failed to load franchises:', err);
-    }
-  };
 
   const fetchContracts = async () => {
     setLoading(true);
@@ -801,7 +787,6 @@ export function ContractList() {
   };
 
   useEffect(() => {
-    fetchFranchises();
     fetchContracts();
   }, []);
 
@@ -1139,7 +1124,6 @@ export function ContractList() {
             setShowCreate(false);
             handleRefresh();
           }}
-          franchises={franchises}
         />
       )}
 

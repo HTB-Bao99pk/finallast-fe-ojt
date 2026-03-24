@@ -1,8 +1,13 @@
 export type Warehouse = {
-  id?: string;
+  id?: string | number;
   name: string;
   address?: string;
   image?: string;
+  status?: string;
+  location?: {
+    id?: string | number;
+    name?: string;
+  };
 };
 
 export type Category = {
@@ -17,8 +22,9 @@ export type Item = {
 };
 
 export type Location = {
-  id?: string;
+  id?: string | number;
   name: string;
+  status?: string;
 };
 
 export type Request = {
@@ -28,3 +34,10 @@ export type Request = {
   quantity: number;
   status?: string;
 };
+
+export interface WarehouseServiceEnvelope<T> {
+  data?: T;
+  metadata?: unknown;
+  errors?: unknown;
+  status?: string;
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { getProductById } from "../../api/productService";
+import { getProductById } from "../../services/productService";
 import { ArrowLeft, Package, CheckCircle, Ban, DollarSign, Clock } from "lucide-react";
 
 export default function ProductDetail() {

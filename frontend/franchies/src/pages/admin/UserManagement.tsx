@@ -5,8 +5,8 @@ import {
   deactivateUser,
   deleteUser,
   getCurrentUser,
-} from "@/services/userManagementService";
-import type { CurrentUserProfile, CreateAccountRequest } from "@/types/user.types";
+} from "../../services/UserManagementService";
+import type { CurrentUserProfile, CreateAccountRequest } from "../../types/user";
 
 const DEFAULT_CREATE_PAYLOAD: CreateAccountRequest = {
   email: "",

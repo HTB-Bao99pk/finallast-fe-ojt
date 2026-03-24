@@ -1,8 +1,11 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Building2, Eye, Edit2, FileText, Settings, Globe, ChevronUp, ChevronDown, X, AlertTriangle, Power, Ban, CheckCircle, Users, } from 'lucide-react';
-import { createFranchise, getAdminFranchises } from '../../../services/franchiseService';
-import { FranchiseStatusBadge, OnboardingStatusBadge } from '../../../components/franchise/FranchiseBadges';
+import franchiseService from '@/services/franchiseService';
+import { FranchiseStatusBadge, OnboardingStatusBadge } from '@/components/franchise/FranchiseBadges';
+// ── Mock Data ─────────────────────────────────────────────────────────────────
+// Removed specific mock entries per request; keep an empty MOCK placeholder
+const MOCK: any[] = [];
 const TIMEZONES = ['Asia/Ho_Chi_Minh', 'Asia/Bangkok', 'Asia/Singapore', 'Asia/Tokyo', 'Europe/London', 'America/New_York'];
 const REGIONS = ['North', 'Central', 'South'];
 // ── Pre-activation checklist ───────────────────────────────────────────────────
@@ -19,7 +22,7 @@ function SortIcon({ col, sortKey, sortDir }) {
     return sortDir === 'asc' ? <ChevronUp className="w-3 h-3 ml-1 text-amber-600"/> : <ChevronDown className="w-3 h-3 ml-1 text-amber-600"/>;
 }
 // ── Create Franchise Modal ─────────────────────────────────────────────────────
-function CreateFranchiseModal({ onClose, existingCodes }: { onClose: () => void; existingCodes: string[]; }) {
+function CreateFranchiseModal({ onClose }) {
     const [form, setForm] = useState({ name: '', code: '', address: '', region: 'North', timezone: 'Asia/Ho_Chi_Minh', ownerId: '', contactInfo: '' });
     const [submitted, setSubmitted] = useState(false);
     const [success, setSuccess] = useState(false);
@@ -27,7 +30,7 @@ function CreateFranchiseModal({ onClose, existingCodes }: { onClose: () => void;
     const [formError, setFormError] = useState('');
     const errors = {
         name: submitted && !form.name ? 'Franchise name is required' : '',
-        code: submitted && !form.code ? 'Franchise code is required' : submitted && existingCodes.includes(form.code) ? 'Code already exists' : '',
+        code: submitted && !form.code ? 'Franchise code is required' : submitted && MOCK.some(f => f.franchiseCode === form.code) ? 'Code already exists' : '',
         address: submitted && !form.address ? 'Address is required' : '',
     };
     const handleSubmit = async () => {
@@ -45,7 +48,7 @@ function CreateFranchiseModal({ onClose, existingCodes }: { onClose: () => void;
             ownerId: form.ownerId || undefined,
             contactInfo: form.contactInfo || ''
           };
-          const resp = await createFranchise(payload);
+          const resp = await franchiseService.create(payload);
           if (resp && (resp.success === true || resp.data)) {
             setSuccess(true);
           } else {
@@ -233,8 +236,8 @@ export function FranchiseList() {
     const navigate = useNavigate();
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('ALL');
-    const [sortKey, setSortKey] = useState('franchiseCode');
-    const [sortDir, setSortDir] = useState('asc');
+    const [sortKey, setSortKey] = useState('updatedAt');
+    const [sortDir, setSortDir] = useState('desc');
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 7;
     const [franchises, setFranchises] = useState([]);
@@ -258,7 +261,7 @@ export function FranchiseList() {
         setLoading(true);
         setError('');
         try {
-            const resp = await getAdminFranchises();
+            const resp = await franchiseService.getAll();
             const list = resp?.data ?? resp;
             if (mounted && Array.isArray(list)) setFranchises(list);
           } catch (err) {
@@ -271,7 +274,8 @@ export function FranchiseList() {
       return () => { mounted = false; };
     }, []);
     const filtered = useMemo(() => {
-      let list = [...franchises];
+      const source = franchises.length ? franchises : MOCK;
+      let list = [...source];
       if (search)
         list = list.filter(f => f.franchiseName.toLowerCase().includes(search.toLowerCase()) || f.franchiseCode.toLowerCase().includes(search.toLowerCase()));
       if (statusFilter !== 'ALL')
@@ -286,18 +290,15 @@ export function FranchiseList() {
     const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
     const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     const statusCounts = useMemo(() => {
+      const source = franchises.length ? franchises : MOCK;
       return {
-        ALL: franchises.length,
-        ACTIVE: franchises.filter(f => f.status === 'ACTIVE').length,
-        PENDING: franchises.filter(f => f.status === 'PENDING').length,
-        SUSPENDED: franchises.filter(f => f.status === 'SUSPENDED').length,
-        INACTIVE: franchises.filter(f => f.status === 'INACTIVE').length,
+        ALL: source.length,
+        ACTIVE: source.filter(f => f.status === 'ACTIVE').length,
+        PENDING: source.filter(f => f.status === 'PENDING').length,
+        SUSPENDED: source.filter(f => f.status === 'SUSPENDED').length,
+        INACTIVE: source.filter(f => f.status === 'INACTIVE').length,
       };
     }, [franchises]);
-    const existingCodes = useMemo(
-      () => franchises.map((f: any) => String(f.franchiseCode || '').toUpperCase()).filter(Boolean),
-      [franchises]
-    );
     return (<div className="space-y-6">
       {loading && (<div className="p-3 text-sm text-gray-600">Loading franchises…</div>)}
       {error && (<div className="p-3 text-sm text-red-600">{error}</div>)}
@@ -339,6 +340,7 @@ export function FranchiseList() {
             { key: 'franchiseName', label: 'Franchise Name' },
             { key: 'region', label: 'Region' },
             { key: 'status', label: 'Status' },
+            { key: 'updatedAt', label: 'Updated At' },
         ]).map(col => (<th key={col.key} onClick={() => handleSort(col.key)} className="text-left py-3 px-4 text-gray-600 font-medium cursor-pointer hover:text-amber-700 select-none">
                     <span className="flex items-center gap-1">{col.label}<SortIcon col={col.key} sortKey={sortKey} sortDir={sortDir}/></span>
                   </th>))}
@@ -364,6 +366,7 @@ export function FranchiseList() {
                     <td className="py-3 px-4">
                       <FranchiseStatusBadge status={fr.status} />
                     </td>
+                    <td className="py-3 px-4 text-gray-500 text-xs">{fr.updatedAt}</td>
                     <td className="py-3 px-4">
                       <OnboardingStatusBadge status={fr.onboardingStatus} />
                     </td>
@@ -394,7 +397,7 @@ export function FranchiseList() {
                     </td>
                   </tr>);
         })}
-              {paged.length === 0 && (<tr><td colSpan={6} className="py-12 text-center text-gray-500">
+              {paged.length === 0 && (<tr><td colSpan={7} className="py-12 text-center text-gray-500">
                   <Building2 className="w-10 h-10 mx-auto mb-2 text-gray-300"/><p>No franchises found.</p>
                 </td></tr>)}
             </tbody>
@@ -413,10 +416,9 @@ export function FranchiseList() {
       </div>
 
       {/* Modals */}
-      {showCreate && <CreateFranchiseModal onClose={() => setShowCreate(false)} existingCodes={existingCodes} />}
+      {showCreate && <CreateFranchiseModal onClose={() => setShowCreate(false)}/>}
       {activateTarget && <ActivateDialog franchise={activateTarget} onClose={() => setActivateTarget(null)}/>}
       {suspendTarget && <SuspendDialog franchise={suspendTarget} onClose={() => setSuspendTarget(null)}/>}
     </div>);
 }
-
 

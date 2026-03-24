@@ -1,5 +1,6 @@
 import { apiUtils } from "../api/axios";
 import {
+  PROMOTION_BASE_URL,
   PROMOTION_GET_ALL,
   PROMOTION_CREATE,
   PROMOTION_ACTIVE_URL,
@@ -11,12 +12,16 @@ import {
   PROMOTION_BY_STATUS_URL,
   PROMOTION_COUPONS_URL,
   PROMOTION_STATS_URL,
-  PROMOTION_DASHBOARD_URL,
-} from "../constants/apiEndPoint";
+  PROMOTION_DASHBOARD_URL
+} from "../constants/apiEndPoints";
+import type { ApiResponse } from "../types/ApiResponse";
 
+/**
+ * Promotion entity từ backend
+ */
 export interface Promotion {
   id: number;
-  franchiseId: number;
+  franchiseId: string;
   name: string;
   description: string;
   status: "DRAFT" | "ACTIVE" | "INACTIVE" | "EXPIRED";
@@ -27,8 +32,11 @@ export interface Promotion {
   updatedAt?: string;
 }
 
+/**
+ * Request để tạo promotion mới
+ */
 export interface CreatePromotionRequest {
-  franchiseId: number;
+  franchiseId: string;
   name: string;
   description?: string;
   discountType?: string;
@@ -36,94 +44,128 @@ export interface CreatePromotionRequest {
   endDate: string;
 }
 
-const unwrap = <T>(raw: any): T => {
-  if (raw?.data !== undefined) return raw.data as T;
-  if (raw?.payload !== undefined) return raw.payload as T;
-  if (raw?.result !== undefined) return raw.result as T;
-  if (raw?.content !== undefined) return raw.content as T;
-  return raw as T;
-};
-
-const unwrapArray = <T>(raw: any): T[] => {
-  const value = unwrap<unknown>(raw);
-  return Array.isArray(value) ? (value as T[]) : [];
-};
-
-type PromotionStatus = "DRAFT" | "ACTIVE" | "INACTIVE" | "EXPIRED";
-
+/**
+ * Promotion Service - Xử lý các request liên quan đến promotions
+ */
 const promotionService = {
-  async getAllPromotions(): Promise<Promotion[]> {
-    const data = await apiUtils.get<any>(PROMOTION_GET_ALL);
-    return unwrapArray<Promotion>(data);
+  /**
+   * GET /api/engagement-service/promotions/get-All
+   * Lấy tất cả promotions
+   */
+  async getAllPromotions(): Promise<ApiResponse<Promotion[]>> {
+    return await apiUtils.get<ApiResponse<Promotion[]>>(PROMOTION_GET_ALL);
   },
 
-  async getActivePromotions(franchiseId?: number): Promise<Promotion[]> {
+  /**
+   * GET /api/engagement/promotions/active?franchiseId=1
+   * Lấy các promotions đang active (có thể filter theo franchiseId)
+   */
+  async getActivePromotions(
+    franchiseId?: string
+  ): Promise<ApiResponse<Promotion[]>> {
     const params = franchiseId ? { franchiseId } : undefined;
-    const data = await apiUtils.get<any>(PROMOTION_ACTIVE_URL, params);
-    return unwrapArray<Promotion>(data);
+    return await apiUtils.get<ApiResponse<Promotion[]>>(
+      PROMOTION_ACTIVE_URL,
+      params
+    );
   },
 
-  async getPromotionById(id: number): Promise<Promotion | null> {
-    const data = await apiUtils.get<any>(PROMOTION_BY_ID_URL(id));
-    const promotion = unwrap<Promotion | null>(data);
-    return promotion ?? null;
+  /**
+   * GET /api/engagement/promotions/{id}
+   * Lấy chi tiết 1 promotion
+   */
+  async getPromotionById(
+    id: number
+  ): Promise<ApiResponse<Promotion>> {
+    return await apiUtils.get<ApiResponse<Promotion>>(PROMOTION_BY_ID_URL(id));
   },
 
-  async createPromotion(data: CreatePromotionRequest): Promise<Promotion | null> {
-    const response = await apiUtils.post<any>(PROMOTION_CREATE, data);
-    const created = unwrap<Promotion | null>(response);
-    return created ?? null;
+  /**
+   * POST /api/engagement-service/create
+   * Tạo promotion mới
+   */
+  async createPromotion(
+    data: CreatePromotionRequest
+  ): Promise<ApiResponse<Promotion>> {
+    return await apiUtils.post<ApiResponse<Promotion>>(PROMOTION_CREATE, data);
   },
 
+  /**
+   * PATCH /api/engagement/promotions/{id}/status?status=ACTIVE
+   * Cập nhật status của promotion
+   */
   async updatePromotionStatus(
     id: number,
-    status: PromotionStatus
-  ): Promise<Promotion | null> {
-    const response = await apiUtils.patch<any>(
+    status: "DRAFT" | "ACTIVE" | "INACTIVE" | "EXPIRED"
+  ): Promise<ApiResponse<Promotion>> {
+    return await apiUtils.patch<ApiResponse<Promotion>>(
       PROMOTION_UPDATE_STATUS_URL(id),
       null,
       { params: { status } }
     );
-    const updated = unwrap<Promotion | null>(response);
-    return updated ?? null;
   },
 
+  /**
+   * PUT /api/engagement/promotions/{id}
+   * Cập nhật toàn bộ promotion
+   */
   async updatePromotion(
     id: number,
     data: CreatePromotionRequest
-  ): Promise<Promotion | null> {
-    const response = await apiUtils.put<any>(PROMOTION_UPDATE_URL(id), data);
-    const updated = unwrap<Promotion | null>(response);
-    return updated ?? null;
+  ): Promise<ApiResponse<Promotion>> {
+    return await apiUtils.put<ApiResponse<Promotion>>(PROMOTION_UPDATE_URL(id), data);
   },
 
+  /**
+   * DELETE /api/engagement/promotions/{id}
+   * Xóa promotion
+   */
   async deletePromotion(id: number): Promise<void> {
-    await apiUtils.delete<void>(PROMOTION_DELETE_URL(id));
+    return await apiUtils.delete<void>(PROMOTION_DELETE_URL(id));
   },
 
-  async getPromotionsByFranchise(franchiseId: number): Promise<Promotion[]> {
-    const data = await apiUtils.get<any>(PROMOTION_BY_FRANCHISE_URL(franchiseId));
-    return unwrapArray<Promotion>(data);
+  /**
+   * GET /api/engagement/promotions/franchise/{franchiseId}
+   * Lấy promotions theo franchise
+   */
+  async getPromotionsByFranchise(
+    franchiseId: string
+  ): Promise<ApiResponse<Promotion[]>> {
+    return await apiUtils.get<ApiResponse<Promotion[]>>(PROMOTION_BY_FRANCHISE_URL(franchiseId));
   },
 
-  async getPromotionsByStatus(status: PromotionStatus): Promise<Promotion[]> {
-    const data = await apiUtils.get<any>(PROMOTION_BY_STATUS_URL(status));
-    return unwrapArray<Promotion>(data);
+  /**
+   * GET /api/engagement/promotions/status/{status}
+   * Lấy promotions theo status
+   */
+  async getPromotionsByStatus(
+    status: "DRAFT" | "ACTIVE" | "INACTIVE" | "EXPIRED"
+  ): Promise<ApiResponse<Promotion[]>> {
+    return await apiUtils.get<ApiResponse<Promotion[]>>(PROMOTION_BY_STATUS_URL(status));
   },
 
-  async getPromotionCoupons(id: number): Promise<any[]> {
-    const data = await apiUtils.get<any>(PROMOTION_COUPONS_URL(id));
-    return unwrapArray<any>(data);
+  /**
+   * GET /api/engagement/promotions/{id}/coupons
+   * Lấy danh sách coupons của promotion
+   */
+  async getPromotionCoupons(id: number): Promise<any> {
+    return await apiUtils.get<any>(PROMOTION_COUPONS_URL(id));
   },
 
-  async getPromotionStats(id: number): Promise<Record<string, any>> {
-    const data = await apiUtils.get<any>(PROMOTION_STATS_URL(id));
-    return unwrap<Record<string, any>>(data) ?? {};
+  /**
+   * GET /api/engagement/promotions/{id}/stats
+   * Lấy thống kê promotion
+   */
+  async getPromotionStats(id: number): Promise<any> {
+    return await apiUtils.get<any>(PROMOTION_STATS_URL(id));
   },
 
-  async getPromotionDashboard(): Promise<Record<string, any>> {
-    const data = await apiUtils.get<any>(PROMOTION_DASHBOARD_URL);
-    return unwrap<Record<string, any>>(data) ?? {};
+  /**
+   * GET /api/engagement/promotions/dashboard
+   * Lấy dashboard tổng quan
+   */
+  async getPromotionDashboard(): Promise<any> {
+    return await apiUtils.get<any>(PROMOTION_DASHBOARD_URL);
   },
 };
 

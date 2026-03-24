@@ -1,5 +1,5 @@
 import api from "../api/axios";
-import { MOMO_CREATE_URL, MOMO_URL } from "../constants/apiEndPoint";
+import { MOMO_CREATE_URL, MOMO_URL } from "../constants/apiEndPoints";
 import type { ApiResponse } from "../types/ApiResponse";
 import type { postMomoIpnRequest, createMomoRequest } from "../types/Momo";
 

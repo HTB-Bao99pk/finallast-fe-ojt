@@ -25,6 +25,29 @@ export const MOMO_RETURN_URL = "/api/momo/return";
 
 export const NOTIFICATION_URL = "/api/notifications";
 
+// ============================================================
+// Notification Service APIs
+// ============================================================
+export const NOTIFICATION_BASE_URL = "/api/notification-service";
+
+// Templates
+export const NOTIFICATION_TEMPLATES_URL =
+  "/api/notification-service/templates";
+export const NOTIFICATION_TEMPLATE_BY_ID_URL = (id: number) =>
+  `/api/notification-service/templates/${id}`;
+
+// Logs
+export const NOTIFICATION_LOGS_URL =
+  "/api/notification-service/logs";
+export const NOTIFICATION_LOGS_STATS_URL =
+  "/api/notification-service/logs/statistics";
+export const NOTIFICATION_LOGS_BY_STATUS_URL =
+  "/api/notification-service/logs/by-status";
+export const NOTIFICATION_LOGS_BY_TYPE_URL =
+  "/api/notification-service/logs/by-type";
+export const NOTIFICATION_LOGS_BY_EMAIL_URL =
+  "/api/notification-service/logs/by-email";
+
 // Engagement Service - Promotion APIs
 export const PROMOTION_BASE_URL = `${API_ENDPOINT.ENGAGEMENT}/promotions`;
 export const PROMOTION_ACTIVE_URL = `${PROMOTION_BASE_URL}/active`;

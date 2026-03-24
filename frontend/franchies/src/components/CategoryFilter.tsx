@@ -1,5 +1,5 @@
-import { RewardCategory } from '../types/reward';
-import type { PointRange } from '../types/reward';
+import { RewardCategory } from '../types/Reward';
+import type { PointRange } from '../types/Reward';
 import './CategoryFilter.css';
 
 interface CategoryFilterProps {

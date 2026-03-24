@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import StaffSidebar from "./StaffSidebar";
+import StaffSidebar from "../staff/StaffSideBar";
 import "./StaffLayout.css";
 
 interface Props {

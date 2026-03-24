@@ -1,16 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  getFranchiseDetail,
-  getFranchiseConfiguration,
-  suspendFranchise,
-  changeOwner,
-  attachOwner,
-  assignMenuProfile,
-  approveSuppliers,
-  getMenuProfiles,
-  getSuppliers,
-} from '../../../services/franchiseService';
+import franchiseService from '@/services/franchiseService';
 import { ArrowLeft, Building2, MapPin, Clock, Users } from 'lucide-react';
 import {
   Dialog,
@@ -20,7 +10,7 @@ import {
   DialogFooter,
   DialogDescription,
 } from '../../../components/ui/dialog';
-import { FranchiseStatusBadge } from '../../../components/franchise/FranchiseBadges';
+import { FranchiseStatusBadge } from '@/components/franchise/FranchiseBadges';
 
 type Owner = {
   name?: string;
@@ -167,7 +157,7 @@ export function FranchiseDetailView() {
       setError('');
 
       try {
-        const resp = await getFranchiseDetail(id);
+        const resp = await franchiseService.getById(id);
         const obj = (resp?.data ?? resp) as Franchise | null;
 
         if (mounted && obj) {
@@ -202,7 +192,7 @@ export function FranchiseDetailView() {
     if (!id) return;
 
     try {
-      const resp = await getFranchiseDetail(id);
+      const resp = await franchiseService.getById(id);
       const obj = (resp?.data ?? resp) as Franchise | null;
 
       if (obj) {
@@ -228,7 +218,7 @@ export function FranchiseDetailView() {
 
     try {
       setLoading(true);
-      const resp = await suspendFranchise(id);
+      const resp = await franchiseService.suspend(id);
 
       if (resp && (resp.success === true || resp.message || resp.data)) {
         globalThis.alert('Suspend successful');
@@ -264,7 +254,7 @@ export function FranchiseDetailView() {
     try {
       setLoading(true);
       const payload = { newOwnerId, role, effectiveDate };
-      const resp = await changeOwner(id, payload);
+      const resp = await franchiseService.changeOwner(id, payload);
 
       if (resp && (resp.success === true || resp.message || resp.data)) {
         globalThis.alert('Change owner successful');
@@ -300,7 +290,7 @@ export function FranchiseDetailView() {
     try {
       setLoading(true);
       const payload = { ownerId, role, effectiveDate };
-      const resp = await attachOwner(id, payload);
+      const resp = await franchiseService.attachOwner(id, payload);
 
       if (resp && (resp.success === true || resp.message || resp.data)) {
         globalThis.alert('Attach owner successful');
@@ -330,7 +320,7 @@ export function FranchiseDetailView() {
       setConfigError('');
 
       try {
-        const resp = await getFranchiseConfiguration(id);
+        const resp = await franchiseService.getConfiguration(id);
         const obj = (resp?.data ?? resp) as FranchiseConfiguration | null;
 
         if (mounted) {
@@ -361,7 +351,7 @@ export function FranchiseDetailView() {
 
     async function loadAux() {
       try {
-        const mp = await getMenuProfiles().catch(() => null);
+        const mp = await http('/menu-profiles').catch(() => null);
         let normalized: MenuProfile[] = [];
         if (Array.isArray(mp)) {
           normalized = mp as MenuProfile[];
@@ -374,7 +364,7 @@ export function FranchiseDetailView() {
       }
 
       try {
-        const sp = await getSuppliers(0, 200).catch(() => null);
+        const sp = await http('/suppliers?page=0&size=200').catch(() => null);
         let normalized: Supplier[] = [];
         if (Array.isArray(sp?.content)) {
           normalized = sp.content as Supplier[];
@@ -498,7 +488,7 @@ export function FranchiseDetailView() {
 
     try {
       setLoading(true);
-      const resp = await assignMenuProfile(id, selectedMenuProfile);
+      const resp = await franchiseService.assignMenuProfile(id, selectedMenuProfile);
 
       if (resp && (resp.success === true || resp.data)) {
         globalThis.alert('Assign menu profile successful');
@@ -530,7 +520,7 @@ export function FranchiseDetailView() {
 
     try {
       setLoading(true);
-      const resp = await approveSuppliers(id, ids);
+      const resp = await franchiseService.approveSuppliers(id, ids);
 
       if (resp && (resp.success === true || resp.data)) {
         globalThis.alert('Approve suppliers successful');

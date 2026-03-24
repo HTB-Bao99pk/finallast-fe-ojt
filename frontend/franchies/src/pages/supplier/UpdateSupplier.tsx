@@ -1,7 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Save, Activity, Loader } from 'lucide-react';
-import { getSupplierById, updateSupplier } from '../../api/supplierApi';
+import { getSupplierById, updateSupplier } from '../../services/supplierService';
 import { useAuth } from '../../context/AuthContext';
 import './SupplierForm.css';
 
@@ -99,15 +99,6 @@ export default function UpdateSupplier() {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
-    const handleBackNavigation = () => {
-        if (window.history.length > 1) {
-            navigate(-1);
-            return;
-        }
-
-        navigate('/admin/suppliers');
-    };
-
     if (loading) {
         return (
             <div className="supplier-form-loading">
@@ -131,13 +122,12 @@ export default function UpdateSupplier() {
     return (
         <div className="supplier-form-page">
             <div className="supplier-form-header">
-                <button
-                    type="button"
-                    onClick={handleBackNavigation}
+                <Link
+                    to={`/admin/suppliers`}
                     className="supplier-form-back-btn"
                 >
                     <ArrowLeft size={18} />
-                </button>
+                </Link>
                 <div className="supplier-form-title-wrap">
                     <h1 className="supplier-form-title">Update Supplier</h1>
                     <p className="supplier-form-subtitle">Edit supplier information</p>
