@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Coffee, Loader2, ShoppingCart, Tag, X, Minus, Plus } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   getProductById,
@@ -74,6 +74,7 @@ function ProductModal({
   onClose: () => void;
 }>) {
   const navigate = useNavigate();
+  const routerLocation = useLocation();
   const { user } = useAuth();
   const [quantity, setQuantity] = useState(1);
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
@@ -89,7 +90,7 @@ function ProductModal({
 
   const handleOrderNow = async () => {
     if (!user) {
-      navigate('/login', { state: { from: location } });
+      navigate('/login', { state: { from: routerLocation } });
       return;
     }
 

@@ -3,8 +3,21 @@ import { http } from "../utils/axiosClient"; // Lưu ý: Chỉnh sửa lại đ�
 /* =========================
    GET ALL (pagination)
 ========================= */
-export const getAllSuppliers = async (page: number = 0, size: number = 10): Promise<any> => {
-    return http(`/suppliers?page=${page}&size=${size}`);
+export const getAllSuppliers = async (
+    page: number = 0,
+    size: number = 10,
+    sort?: string
+): Promise<any> => {
+    const query = new URLSearchParams({
+        page: String(page),
+        size: String(size),
+    });
+
+    if (sort && sort.trim() !== "") {
+        query.append("sort", sort);
+    }
+
+    return http(`/suppliers?${query.toString()}`);
 };
 
 export const getAllSuppliersInDashboard = async (page: number = 0, size: number = 10): Promise<any> => {

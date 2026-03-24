@@ -47,6 +47,7 @@ import Item from "../pages/admin/warehouse/Item";
 import Location from "../pages/admin/warehouse/Location";
 import RequestPage from "../pages/admin/warehouse/RequestPage";
 import RequestHistoryPage from "../pages/admin/warehouse/RequestHistoryPage";
+import WarehouseRequestPage from "../pages/admin/warehouse/WarehouseRequestPage";
 
 import CreateSupplier from "../pages/supplier/CreateSupplier";
 import SupplierDetail from "../pages/supplier/SupplierDetail";
@@ -101,6 +102,10 @@ import RewardsPage from "../pages/customer/RewardsPage";
 import MembershipPage from "../pages/customer/MembershipPage";
 import NotificationPage from "../pages/customer/NotificationPage";
 import CustomerPortalPage from "../pages/customer/CustomerPortalPage";
+import Checkout from "../pages/customer/payment/Checkout";
+import Invoice from "../pages/customer/payment/Invoice";
+import PaymentSuccess from "../pages/PaymentSucess";
+import PaymentFailed from "../pages/PaymentFailed";
 
 import CreateSupplierProduct from "@/pages/supplier/CreateSupplierProduct";
 
@@ -129,6 +134,21 @@ export const router = createBrowserRouter([
   {
     path: "/reset-password",
     Component: ResetPassword,
+    ErrorBoundary,
+  },
+  {
+    path: "/payment-success",
+    Component: PaymentSuccess,
+    ErrorBoundary,
+  },
+  {
+    path: "/payment-failed",
+    Component: PaymentFailed,
+    ErrorBoundary,
+  },
+  {
+    path: "/invoice",
+    Component: Invoice,
     ErrorBoundary,
   },
   {
@@ -165,6 +185,7 @@ export const router = createBrowserRouter([
       { path: "warehouse/location", Component: Location },
       { path: "warehouse/request", Component: RequestPage },
       { path: "warehouse/request-history", Component: RequestHistoryPage },
+      { path: "warehouse/warehouse-request", Component: WarehouseRequestPage },
       { path: "suppliers", Component: SupplierList },
       { path: "suppliers/dashboard", Component: SupplierDashboard },
       { path: "suppliers/create", Component: CreateSupplier },
@@ -190,6 +211,8 @@ export const router = createBrowserRouter([
       { path: "membership", Component: MembershipPage },
       { path: "portal", Component: CustomerPortalPage },
       { path: "notification", Component: NotificationPage },
+      { path: "checkout", Component: Checkout },
+      { path: "invoice", Component: Invoice },
       { path: "profile", Component: Profile },
       { path: "settings", Component: Settings },
       { path: "*", Component: NotFound },

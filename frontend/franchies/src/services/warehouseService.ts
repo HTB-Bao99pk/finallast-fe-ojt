@@ -100,15 +100,14 @@ export const deleteLocation = (id: number) =>
   apiUtils.delete(`${BASE}/locations/${id}`);
 
 export const getRequests = (query: any = {}) => {
-  const pageValue = query.page || 1; 
-  
-  return apiUtils.get(`${BASE}/requests`, { 
-    params: { 
-      page: pageValue, 
+  return apiUtils.get(`${BASE}/requests`, {
+    params: {
+      page: query.page || 1,
       size: query.size || 10,
       type: query.type || undefined,
-      status: query.status || undefined
-    } 
+      status: query.status || undefined,
+      warehouseId: query.warehouseId ? Number(query.warehouseId) : undefined,
+    },
   });
 };
 
@@ -120,6 +119,8 @@ export const createRequest = (data: any) => {
     status: data.status || "PENDING",
     franchiseId: data.franchiseId ? Number(data.franchiseId) : null,
     supplierId: data.supplierId ? Number(data.supplierId) : null,
+    warehouseId: data.warehouseId ? Number(data.warehouseId) : null,
+    categoryId: data.categoryId ? Number(data.categoryId) : null,
     rejectReason: null,
     handledBy: null
   };
@@ -129,12 +130,12 @@ export const createRequest = (data: any) => {
 export const updateRequestStatus = (
   id: string | number,
   status: string,
-  reason: any = ""
+  reason: string = ""
 ) => {
   const cleanId = String(id).replace(/[^\d]/g, '');
 
   const finalReason =
-    typeof reason === "string" && reason.trim() !== ""
+    reason.trim() !== ""
       ? reason
       : status === "ACCEPTED"
       ? "Approved"
