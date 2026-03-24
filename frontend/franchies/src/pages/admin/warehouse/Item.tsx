@@ -126,11 +126,17 @@ const Item = () => {
 
       <div className="item-tab-header">
         <button className="tab-btn active">Items</button>
-        <button 
-          className="tab-btn" 
+        <button
+          className="tab-btn"
           onClick={() => navigate(`/admin/warehouse/category?warehouseId=${warehouseId}`)}
         >
           Categories
+        </button>
+        <button
+          className="tab-btn"
+          onClick={() => navigate(`/admin/warehouse/warehouse-request?warehouseId=${warehouseId}`)}
+        >
+          Requests
         </button>
       </div>
 

@@ -47,6 +47,7 @@ import Item from "../../pages/admin/warehouse/Item";
 import Location from "../../pages/admin/warehouse/Location";
 import RequestPage from "../../pages/admin/warehouse/RequestPage";
 import RequestHistoryPage from "../../pages/admin/warehouse/RequestHistoryPage";
+import WarehouseRequestPage from "../../pages/admin/warehouse/Warehouserequestpage";
 
 // Admin — Supplier feature pages
 import CreateSupplier from "../../pages/supplier/CreateSupplier";
@@ -177,6 +178,7 @@ export const router = createBrowserRouter([
       { path: "warehouse/location", Component: Location },
       { path: "warehouse/request", Component: RequestPage },
       { path: "warehouse/request-history", Component: RequestHistoryPage },
+      { path: "warehouse/warehouse-request", Component: WarehouseRequestPage },
       
       // Customer Management routes
       { path: "customers", Component: AdminCustomerListPage },
