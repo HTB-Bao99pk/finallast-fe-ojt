@@ -20,13 +20,15 @@ import GuestPage from "../pages/guest/GuestPage";
 import AboutPage from "../pages/guest/AboutPage";
 
 import { Dashboard } from "../pages/admin/Dashboard";
-import { OrderManagement } from "../pages/admin/OrderManagement";
+import CouponManagement from "../pages/admin/Coupon/CouponManagement";
+import PromotionManagement from "../pages/admin/Promotion/PromotionManagement";
+import LoyaltyPage from "../pages/admin/LoyaltyPage";
+import RewardPage from "../pages/admin/Reward/RewardPage";
+import RedeemPage from "../pages/admin/Redeem/RedeemPage";
+import ReportsPage from "../pages/admin/Reports/ReportsPage";
 import InventoryItem from "../pages/admin/inventory/InventoryItem";
 import StockRequestHistoryPage from "../pages/admin/inventory/StockRequestHistoryPage";
-import { FranchiseOperations } from "../pages/admin/franchise/FranchiseOperations";
 import { CustomerLoyalty } from "../pages/admin/CustomerLoyalty";
-import { ERPIntegration } from "../pages/admin/ERPIntegration";
-import { Compliance } from "../pages/admin/Compliance";
 import { FranchiseList } from "../pages/admin/franchise/FranchiseList";
 import { FranchiseDetail } from "../pages/admin/franchise/FranchiseDetail";
 import { FranchiseStaffPage } from "../pages/admin/franchise/FranchiseStaffPage";
@@ -45,6 +47,7 @@ import Item from "../pages/admin/warehouse/Item";
 import Location from "../pages/admin/warehouse/Location";
 import RequestPage from "../pages/admin/warehouse/RequestPage";
 import RequestHistoryPage from "../pages/admin/warehouse/RequestHistoryPage";
+import WarehouseRequestPage from "../pages/admin/warehouse/WarehouseRequestPage";
 
 import CreateSupplier from "../pages/supplier/CreateSupplier";
 import SupplierDetail from "../pages/supplier/SupplierDetail";
@@ -57,6 +60,7 @@ import SupplierDashboard from "../pages/supplier/SupplierDashboardPage";
 import ProductManagement from "../pages/supplier/ProductManagement";
 
 import { ManagerDashboard } from "../pages/manager/Dashboard";
+import ManagerCheckout from "../pages/manager/ManagerCheckout";
 import { StaffManagement } from "../pages/manager/StaffManagement";
 import { SalesReport } from "../pages/manager/SalesReport";
 import { StoreInventory } from "../pages/manager/StoreInventory";
@@ -98,6 +102,10 @@ import RewardsPage from "../pages/customer/RewardsPage";
 import MembershipPage from "../pages/customer/MembershipPage";
 import NotificationPage from "../pages/customer/NotificationPage";
 import CustomerPortalPage from "../pages/customer/CustomerPortalPage";
+import Checkout from "../pages/customer/payment/Checkout";
+import Invoice from "../pages/customer/payment/Invoice";
+import PaymentSuccess from "../pages/PaymentSucess";
+import PaymentFailed from "../pages/PaymentFailed";
 
 import CreateSupplierProduct from "@/pages/supplier/CreateSupplierProduct";
 
@@ -129,20 +137,37 @@ export const router = createBrowserRouter([
     ErrorBoundary,
   },
   {
+    path: "/payment-success",
+    Component: PaymentSuccess,
+    ErrorBoundary,
+  },
+  {
+    path: "/payment-failed",
+    Component: PaymentFailed,
+    ErrorBoundary,
+  },
+  {
+    path: "/invoice",
+    Component: Invoice,
+    ErrorBoundary,
+  },
+  {
     path: "/admin",
     Component: Layout,
     ErrorBoundary,
     children: [
       { index: true, Component: Dashboard },
+      { path: "coupons", Component: CouponManagement },
+      { path: "promotions", Component: PromotionManagement },
+      { path: "loyalty", Component: LoyaltyPage },
+      { path: "rewards", Component: RewardPage },
+      { path: "redeem", Component: RedeemPage },
+      { path: "reports", Component: ReportsPage },
       { path: "profile", Component: Profile },
       { path: "settings", Component: Settings },
-      { path: "orders", Component: OrderManagement },
       { path: "inventory", Component: InventoryItem },
       { path: "inventory/request-history", Component: StockRequestHistoryPage },
-      { path: "franchise", Component: FranchiseOperations },
-      { path: "loyalty", Component: CustomerLoyalty },
-      { path: "erp", Component: ERPIntegration },
-      { path: "compliance", Component: Compliance },
+      { path: "customer-loyalty", Component: CustomerLoyalty },
       { path: "franchises", Component: FranchiseList },
       { path: "franchise-detail", Component: FranchiseDetail },
       { path: "franchise-staff/:id", Component: FranchiseStaffPage },
@@ -160,6 +185,7 @@ export const router = createBrowserRouter([
       { path: "warehouse/location", Component: Location },
       { path: "warehouse/request", Component: RequestPage },
       { path: "warehouse/request-history", Component: RequestHistoryPage },
+      { path: "warehouse/warehouse-request", Component: WarehouseRequestPage },
       { path: "suppliers", Component: SupplierList },
       { path: "suppliers/dashboard", Component: SupplierDashboard },
       { path: "suppliers/create", Component: CreateSupplier },
@@ -185,6 +211,8 @@ export const router = createBrowserRouter([
       { path: "membership", Component: MembershipPage },
       { path: "portal", Component: CustomerPortalPage },
       { path: "notification", Component: NotificationPage },
+      { path: "checkout", Component: Checkout },
+      { path: "invoice", Component: Invoice },
       { path: "profile", Component: Profile },
       { path: "settings", Component: Settings },
       { path: "*", Component: NotFound },
@@ -196,6 +224,7 @@ export const router = createBrowserRouter([
     ErrorBoundary,
     children: [
       { index: true, Component: ManagerDashboard },
+      { path: "checkout", Component: ManagerCheckout },
       { path: "staff", Component: StaffList },
       { path: "staff/overview", Component: StaffManagement },
       /* DailyOperations page removed */

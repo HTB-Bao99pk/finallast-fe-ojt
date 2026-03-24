@@ -7,11 +7,6 @@ import {
   LOYALTY_RULE_BY_EVENT_URL,
   LOYALTY_RULE_ALL_URL,
 } from "../constants/apiEndPoint";
-import type { AxiosResponse } from "axios";
-
-// ============================================================
-// TYPES
-// ============================================================
 
 export type TierName = "BRONZE" | "SILVER" | "GOLD" | "PLATINUM";
 
@@ -19,7 +14,9 @@ export interface LoyaltyTierResponse {
   id: number;
   franchiseId: number;
   name: TierName;
-  totalEarnedPoint: number;
+  minPoints?: number;
+  tierMultiplier?: number;
+  totalEarnedPoint?: number;
   benefits: string;
   createdAt?: string;
   updatedAt?: string;
@@ -28,6 +25,7 @@ export interface LoyaltyTierResponse {
 export interface CreateLoyaltyTierRequest {
   franchiseId: number;
   name: TierName;
+  tierMultiplier?: number;
   benefits: string;
 }
 
@@ -55,90 +53,80 @@ export interface LoyaltyRuleRequest {
   endDate?: string;
 }
 
-// ============================================================
-// SERVICE
-// ============================================================
+const unwrap = <T>(raw: any): T => {
+  if (raw?.data !== undefined) return raw.data as T;
+  if (raw?.payload !== undefined) return raw.payload as T;
+  if (raw?.result !== undefined) return raw.result as T;
+  if (raw?.content !== undefined) return raw.content as T;
+  return raw as T;
+};
+
+const unwrapArray = <T>(raw: any): T[] => {
+  const value = unwrap<unknown>(raw);
+  return Array.isArray(value) ? (value as T[]) : [];
+};
 
 const loyaltyService = {
-  // ==================== TIER ====================
-
-  async createTier(
-    data: CreateLoyaltyTierRequest
-  ): Promise<AxiosResponse<LoyaltyTierResponse>> {
-    return await apiUtils.post<LoyaltyTierResponse>(LOYALTY_TIER_URL, data);
+  async createTier(data: CreateLoyaltyTierRequest): Promise<LoyaltyTierResponse | null> {
+    const response = await apiUtils.post<any>(LOYALTY_TIER_URL, data);
+    return unwrap<LoyaltyTierResponse | null>(response) ?? null;
   },
 
-  async getAllTiers(): Promise<AxiosResponse<LoyaltyTierResponse[]>> {
-    return await apiUtils.get<LoyaltyTierResponse[]>(LOYALTY_TIER_URL);
+  async getAllTiers(): Promise<LoyaltyTierResponse[]> {
+    const data = await apiUtils.get<any>(LOYALTY_TIER_URL);
+    return unwrapArray<LoyaltyTierResponse>(data);
   },
 
   async updateTier(
     franchiseId: number,
     tierName: TierName,
     data: CreateLoyaltyTierRequest
-  ): Promise<AxiosResponse<LoyaltyTierResponse>> {
-    return await apiUtils.put<LoyaltyTierResponse>(
+  ): Promise<LoyaltyTierResponse | null> {
+    const response = await apiUtils.put<any>(
       LOYALTY_TIER_UPDATE_URL(franchiseId, tierName),
       data
     );
+    return unwrap<LoyaltyTierResponse | null>(response) ?? null;
   },
 
-  async deleteTier(
-    franchiseId: number,
-    tierName: TierName
-  ): Promise<AxiosResponse<void>> {
-    return await apiUtils.delete<void>(LOYALTY_TIER_DELETE_URL, {
+  async deleteTier(franchiseId: number, tierName: TierName): Promise<void> {
+    await apiUtils.delete<void>(LOYALTY_TIER_DELETE_URL, {
       params: { franchiseId, tierName },
     });
   },
 
-  // ==================== RULES ====================
-
   async createRule(
     franchiseId: number,
     data: LoyaltyRuleRequest
-  ): Promise<AxiosResponse<LoyaltyRuleResponse>> {
-    return await apiUtils.post<LoyaltyRuleResponse>(
-      LOYALTY_RULE_URL(franchiseId),
-      data
-    );
+  ): Promise<LoyaltyRuleResponse | null> {
+    const response = await apiUtils.post<any>(LOYALTY_RULE_URL(franchiseId), data);
+    return unwrap<LoyaltyRuleResponse | null>(response) ?? null;
   },
 
-  /**
-   * GET /api/v1/engagement/admin/loyalty/rules
-   * Lấy TẤT CẢ rules của mọi franchise (không cần franchiseId)
-   * ✅ Bỏ param franchiseId - RewardPage phải gọi getAllRules() không có arg
-   */
-  async getAllRules(): Promise<AxiosResponse<LoyaltyRuleResponse[]>> {
-    return await apiUtils.get<LoyaltyRuleResponse[]>(LOYALTY_RULE_ALL_URL);
+  async getAllRules(): Promise<LoyaltyRuleResponse[]> {
+    const data = await apiUtils.get<any>(LOYALTY_RULE_ALL_URL);
+    return unwrapArray<LoyaltyRuleResponse>(data);
   },
 
-  async getRulesByFranchise(
-    franchiseId: number
-  ): Promise<AxiosResponse<LoyaltyRuleResponse[]>> {
-    return await apiUtils.get<LoyaltyRuleResponse[]>(
-      LOYALTY_RULE_URL(franchiseId)
-    );
+  async getRulesByFranchise(franchiseId: number): Promise<LoyaltyRuleResponse[]> {
+    const data = await apiUtils.get<any>(LOYALTY_RULE_URL(franchiseId));
+    return unwrapArray<LoyaltyRuleResponse>(data);
   },
 
   async updateRule(
     franchiseId: number,
     eventType: string,
     data: LoyaltyRuleRequest
-  ): Promise<AxiosResponse<LoyaltyRuleResponse>> {
-    return await apiUtils.put<LoyaltyRuleResponse>(
+  ): Promise<LoyaltyRuleResponse | null> {
+    const response = await apiUtils.put<any>(
       LOYALTY_RULE_BY_EVENT_URL(franchiseId, eventType),
       data
     );
+    return unwrap<LoyaltyRuleResponse | null>(response) ?? null;
   },
 
-  async deleteRule(
-    franchiseId: number,
-    eventType: string
-  ): Promise<AxiosResponse<void>> {
-    return await apiUtils.delete<void>(
-      LOYALTY_RULE_BY_EVENT_URL(franchiseId, eventType)
-    );
+  async deleteRule(franchiseId: number, eventType: string): Promise<void> {
+    await apiUtils.delete<void>(LOYALTY_RULE_BY_EVENT_URL(franchiseId, eventType));
   },
 };
 

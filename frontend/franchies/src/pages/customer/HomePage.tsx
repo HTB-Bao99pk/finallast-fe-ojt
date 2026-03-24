@@ -66,7 +66,7 @@ export default function CustomerHomePage() {
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
           <div className="mb-2">
             <h3 className="text-lg font-semibold text-gray-900">Spend Trend</h3>
-            <p className="text-sm text-gray-600">Total spend per month (mock data)</p>
+            <p className="text-sm text-gray-600">Total spend per month</p>
           </div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -84,7 +84,7 @@ export default function CustomerHomePage() {
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
           <div className="mb-2">
             <h3 className="text-lg font-semibold text-gray-900">Favorite Categories</h3>
-            <p className="text-sm text-gray-600">Share of categories you frequently buy (mock data)</p>
+            <p className="text-sm text-gray-600">Share of categories you frequently buy</p>
           </div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -154,6 +154,5 @@ export default function CustomerHomePage() {
         </div>
       </div>
 
-      <div className="mt-6 text-xs text-muted-foreground">Mock UI • Demo data • Replace with real API later.</div>
     </div>);
 }

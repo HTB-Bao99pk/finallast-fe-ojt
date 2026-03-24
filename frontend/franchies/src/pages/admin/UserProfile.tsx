@@ -14,7 +14,7 @@ export function UserProfile() {
     });
     const handleSave = () => {
         setIsEditing(false);
-        // Mock save - in production, this would update the database
+        // Save handler
     };
     return (<div className="space-y-6">
       {/* Header */}

@@ -3,32 +3,11 @@ import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { getFranchiseDetail, getFranchiseConfiguration, activateFranchise, deactivateFranchise } from '../../../services/franchiseService';
 import { ArrowLeft, Building2, Edit2, Power, Ban, FileText, Settings, CheckCircle, X, AlertTriangle, Clock, Globe, MapPin, Shield, RefreshCw, Plus, } from 'lucide-react';
 import { FranchiseStatusBadge } from '../../../components/franchise/FranchiseBadges';
-// ── Mock Data ─────────────────────────────────────────────────────────────────
-const MOCK_FRANCHISE = {
-    'fr-001': { franchiseId: 'fr-001', franchiseCode: 'CC-HN-001', franchiseName: 'Capital Coffee Hoàn Kiếm', address: '25 Đinh Tiên Hoàng, Hoàn Kiếm, Hà Nội', region: 'North', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', featureFlags: { loyaltyEnabled: true, onlineOrder: true, deliveryEnabled: false }, createdAt: '2025-01-10', updatedAt: '2026-02-28' },
-    'fr-003': { franchiseId: 'fr-003', franchiseCode: 'CC-HCM-001', franchiseName: 'Capital Coffee District 1', address: '45 Nguyễn Huệ, Quận 1, TP.HCM', region: 'South', timezone: 'Asia/Ho_Chi_Minh', status: 'PENDING', onboardingStatus: 'IN_PROGRESS', featureFlags: { loyaltyEnabled: false, onlineOrder: false, deliveryEnabled: false }, createdAt: '2026-01-20', updatedAt: '2026-03-05' },
-    'fr-005': { franchiseId: 'fr-005', franchiseCode: 'CC-DN-001', franchiseName: 'Capital Coffee Đà Nẵng', address: '12 Bạch Đằng, Hải Châu, Đà Nẵng', region: 'Central', timezone: 'Asia/Ho_Chi_Minh', status: 'SUSPENDED', onboardingStatus: 'COMPLETE', featureFlags: { loyaltyEnabled: true, onlineOrder: true, deliveryEnabled: true }, createdAt: '2024-11-01', updatedAt: '2026-01-15' },
-};
-const DEFAULT_FRANCHISE = { franchiseId: 'fr-001', franchiseCode: 'CC-HN-001', franchiseName: 'Capital Coffee Hoàn Kiếm', address: '25 Đinh Tiên Hoàng, Hoàn Kiếm, Hà Nội', region: 'North', timezone: 'Asia/Ho_Chi_Minh', status: 'ACTIVE', onboardingStatus: 'COMPLETE', featureFlags: { loyaltyEnabled: true, onlineOrder: true, deliveryEnabled: false }, createdAt: '2025-01-10', updatedAt: '2026-02-28' };
-const OWNERSHIP_HISTORY = [
-    { ownerId: 'user-101', name: 'Nguyễn Văn An', email: 'an.nguyen@capitalcoffee.com', role: 'Franchise Owner', startDate: '2025-01-10', status: 'ACTIVE' },
-    { ownerId: 'user-092', name: 'Trần Thị Bình', email: 'binh.tran@capitalcoffee.com', role: 'Franchise Owner', startDate: '2024-05-01', status: 'CLOSED' },
-];
-const CONTRACTS = [
-    { contractId: 'ct-001', contractNumber: 'CTR-2025-001', status: 'ACTIVE', startDate: '2025-01-10', endDate: '2027-01-09', royaltyRate: 5.5 },
-    { contractId: 'ct-000', contractNumber: 'CTR-2024-001', status: 'TERMINATED', startDate: '2024-05-01', endDate: '2024-12-31', royaltyRate: 5 },
-];
-const CONFIG_ITEMS = [
-    { key: 'opening_hours', label: 'Opening Hours', configured: true, value: 'Mon–Sun 07:00–22:00' },
-    { key: 'menu_profile', label: 'Menu Profile', configured: true, value: 'Standard Menu v2' },
-    { key: 'warehouse', label: 'Warehouse Mapping', configured: true, value: 'WH-HN-01 (Hà Nội Central)' },
-    { key: 'supplier', label: 'Approved Supplier List', configured: true, value: '3 suppliers approved' },
-];
-const AUDIT = [
-    { timestamp: '2026-02-28 14:32', action: 'STATUS_CHANGED', actor: 'admin@capitalcoffee.com', detail: 'Status changed from PENDING → ACTIVE' },
-    { timestamp: '2026-02-20 09:00', action: 'OWNER_ASSIGNED', actor: 'admin@capitalcoffee.com', detail: 'Owner assigned: Nguyễn Văn An (user-101)' },
-    { timestamp: '2025-01-10 08:00', action: 'FRANCHISE_CREATED', actor: 'system', detail: 'Franchise CC-HN-001 created' },
-];
+const DEFAULT_FRANCHISE = { franchiseId: '', franchiseCode: '', franchiseName: '', address: '', region: '', timezone: '', status: '', onboardingStatus: '', featureFlags: {} };
+const OWNERSHIP_HISTORY: any[] = [];
+const CONTRACTS: any[] = [];
+const CONFIG_ITEMS: any[] = [];
+const AUDIT: any[] = [];
 // ── Sub-components ─────────────────────────────────────────────────────────────
 function EditIdentityDrawer({ franchise, onClose }) {
     const [form, setForm] = useState({ name: franchise.franchiseName, address: franchise.address, region: franchise.region, timezone: franchise.timezone });
@@ -126,7 +105,7 @@ export function FranchiseDetail() {
   const navigate = useNavigate();
   const id = searchParams.get('id') ?? 'fr-001';
   const rawTab = searchParams.get('tab');
-  const [franchise, setFranchise] = useState(MOCK_FRANCHISE[id] ?? DEFAULT_FRANCHISE);
+  const [franchise, setFranchise] = useState(DEFAULT_FRANCHISE);
   const [activeTab, setActiveTab] = useState(rawTab !== null && rawTab !== void 0 ? rawTab : 'overview');
   const [showEdit, setShowEdit] = useState(false);
   const [showAssignOwner, setShowAssignOwner] = useState(null);

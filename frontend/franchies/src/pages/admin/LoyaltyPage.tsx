@@ -338,7 +338,7 @@ export default function LoyaltyPage() {
     setTierLoading(true); setTierError(null);
     try {
       const res = await loyaltyService.getAllTiers();
-      const raw = res.data as any;
+      const raw = res as any;
       setTiers(Array.isArray(raw) ? raw : (raw?.data ?? raw?.result ?? raw?.content ?? []));
     } catch (e: any) {
       setTierError(e?.message || "Lỗi khi tải danh sách Tier");
@@ -349,7 +349,7 @@ export default function LoyaltyPage() {
     setRulesLoading(true); setRulesError(null);
     try {
       const res = await loyaltyService.getAllRules();
-      const raw = res.data as any;
+      const raw = res as any;
       setRules(Array.isArray(raw) ? raw : (raw?.data ?? raw?.result ?? raw?.content ?? []));
     } catch (e: any) {
       setRulesError(e?.message || "Lỗi khi tải danh sách Rules");
@@ -436,6 +436,10 @@ export default function LoyaltyPage() {
                   <div style={styles.cardGrid}>
                     {franchiseTiers.map(tier => {
                       const color = TIER_COLORS[tier.name] || TIER_COLORS.BRONZE;
+                      const minPoints =
+                        typeof tier.minPoints === "number" && Number.isFinite(tier.minPoints)
+                          ? tier.minPoints
+                          : TIER_POINTS[tier.name] ?? 0;
                       return (
                         <div key={tier.id} style={{ ...styles.card, borderTop: `4px solid ${color.border}`, background: color.bg }}>
                           <div style={styles.cardHeader}>
@@ -448,7 +452,7 @@ export default function LoyaltyPage() {
                           <div style={styles.cardBody}>
                             <div style={styles.statRow}>
                               <span style={styles.statLabel}>Min Points</span>
-                              <span style={{ ...styles.statValue, color: color.badge }}>{tier.minPoints.toLocaleString()} pts</span>
+                              <span style={{ ...styles.statValue, color: color.badge }}>{minPoints.toLocaleString()} pts</span>
                             </div>
                             <div style={styles.statRow}>
                               <span style={styles.statLabel}>Multiplier</span>
@@ -603,3 +607,4 @@ const styles: Record<string, React.CSSProperties> = {
   btnEdit: { background: "#eff6ff", color: "#2563eb", border: "none", borderRadius: 5, padding: "5px 12px", fontSize: 13, fontWeight: 600, cursor: "pointer" },
   btnDelete: { background: "#fef2f2", color: "#ef4444", border: "none", borderRadius: 5, padding: "5px 12px", fontSize: 13, fontWeight: 600, cursor: "pointer" },
 };
+

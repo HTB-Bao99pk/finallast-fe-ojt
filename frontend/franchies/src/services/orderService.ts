@@ -98,6 +98,13 @@ export const getOrderById = (id: string) => {
   return http(`/orders/${id}`);
 };
 
+export const createOrder = (payload: Record<string, any>) => {
+  return http(`/orders`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+};
+
 export const updateOrderStatus = (id: string, status: string) => {
   return http(`/orders/${id}/status`, {
     method: "PUT",
@@ -111,3 +118,9 @@ export const getOrderStats = async (): Promise<OrderStatsPayload> => {
   return normalizeStats(payload);
 };
 
+// Aliases for cross-source compatibility.
+export const getCODOrders = getOrdersCOD;
+export const getById = getOrderById;
+export const create = createOrder;
+export const updateStatus = updateOrderStatus;
+export const getStats = getOrderStats;

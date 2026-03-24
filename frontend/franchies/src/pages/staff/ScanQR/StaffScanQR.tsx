@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { Html5QrcodeScanner } from "html5-qrcode";
 import { checkRedemption } from "../../../services/redemptionService";
 import type { QRCheckResponse } from "../../../types/redemption";
+import { useAuth } from "../../../context/AuthContext";
 import "./StaffScanQR.css";
 
 type OrderInfo = {
   orderCode: string
   rewardName: string
   points: number
+  customerName?: string
 }
 
 type PopupState = {
@@ -18,18 +20,10 @@ type PopupState = {
 }
 
 export default function StaffScanQR() {
-
-  /* MOCK STAFF */
-  const staff = {
-    name: "Sarah Jenkins",
-    role: "Barista",
-    avatar: "https://i.pravatar.cc/100?img=5"
-  };
-
-  /* MOCK CUSTOMER */
-  const mockCustomer = {
-    name: "Michael Chen"
-  };
+  const { user } = useAuth();
+  const staffName = String(user?.username || "Staff");
+  const staffRole = String(user?.role || "STAFF");
+  const staffAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(staffName)}&background=ff4d00&color=fff`;
 
   const [manualCode, setManualCode] = useState("");
 
@@ -65,7 +59,8 @@ export default function StaffScanQR() {
         order: {
           orderCode: result.redemptionCode,
           rewardName: result.rewardName,
-          points: result.redemptionPoints
+          points: result.redemptionPoints,
+          customerName: (result as any)?.customerName
         }
       });
 
@@ -140,10 +135,10 @@ export default function StaffScanQR() {
           </div>
 
           <div className="staff-info">
-            <img src={staff.avatar} alt="staff" />
+            <img src={staffAvatar} alt="staff" />
             <div>
-              <div className="staff-name">{staff.name}</div>
-              <div className="staff-role">{staff.role}</div>
+              <div className="staff-name">{staffName}</div>
+              <div className="staff-role">{staffRole}</div>
             </div>
           </div>
 
@@ -217,7 +212,7 @@ export default function StaffScanQR() {
 
               <div className="order-row">
                 <span>Khách hàng:   </span>
-                <span>{mockCustomer.name}</span>
+                <span>{popup.order.customerName || "N/A"}</span>
               </div>
 
               <div className="order-row">

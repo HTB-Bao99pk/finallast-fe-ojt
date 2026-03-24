@@ -1,6 +1,15 @@
 import { useState, useEffect } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Bell, Search, LogOut, Menu, X, Coffee, Settings, User, } from 'lucide-react';
+import notificationService from '../../services/NotificationService';
+
+type LayoutNotification = {
+    id: number;
+    title: string;
+    message: string;
+    time: string;
+    unread: boolean;
+};
 // ── Component ─────────────────────────────────────────────────────────────────
 export function MainLayout({ navItems, portalLabel, user, searchPlaceholder = 'Search...', profilePath, settingsPath, }) {
     const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -9,55 +18,102 @@ export function MainLayout({ navItems, portalLabel, user, searchPlaceholder = 'S
     const navigate = useNavigate();
     const location = useLocation();
 
-    // -- State quản lý Notifications --
-    const [notifications, setNotifications] = useState<any[]>([]);
+    const [notifications, setNotifications] = useState<LayoutNotification[]>([]);
     const [unreadCount, setUnreadCount] = useState(0);
+    const [notificationsLoading, setNotificationsLoading] = useState(false);
 
-    // Mock notifications data
-    const mockNotifications = [
-        { id: 1, title: 'Order Shipped', message: 'Your order #ORD-001 has been shipped.', time: '2 hours ago', unread: true },
-        { id: 2, title: 'New Promotion', message: 'Get 20% off on all espresso drinks today!', time: '5 hours ago', unread: true },
-        { id: 3, title: 'Points Claimed', message: 'You have successfully claimed 50 points.', time: '1 day ago', unread: false },
-        { id: 4, title: 'Store Alert', message: 'The nearby store is closing early today.', time: '2 days ago', unread: false },
-        { id: 5, title: 'Welcome!', message: 'Welcome to Capital Coffee!', time: '1 week ago', unread: false },
-    ];
+    const toRelativeTime = (rawTime?: string) => {
+        if (!rawTime) return '';
+        const timestamp = new Date(rawTime).getTime();
+        if (Number.isNaN(timestamp)) return rawTime;
+        const diffMs = Date.now() - timestamp;
+        const diffMin = Math.floor(diffMs / 60000);
+        if (diffMin < 1) return 'Just now';
+        if (diffMin < 60) return `${diffMin} min ago`;
+        const diffHour = Math.floor(diffMin / 60);
+        if (diffHour < 24) return `${diffHour} hour${diffHour > 1 ? 's' : ''} ago`;
+        const diffDay = Math.floor(diffHour / 24);
+        if (diffDay < 7) return `${diffDay} day${diffDay > 1 ? 's' : ''} ago`;
+        return new Date(rawTime).toLocaleDateString('vi-VN');
+    };
 
-    // Hàm gọi API thực tế
+    const unwrap = <T,>(value: any): T => {
+        if (value?.data !== undefined) return value.data as T;
+        if (value?.payload !== undefined) return value.payload as T;
+        return value as T;
+    };
+
+    const normalizeNotifications = (raw: any): LayoutNotification[] => {
+        const resolved = unwrap<any>(raw);
+        const list = Array.isArray(resolved)
+            ? resolved
+            : Array.isArray(resolved?.data)
+                ? resolved.data
+                : Array.isArray(resolved?.items)
+                    ? resolved.items
+                    : [];
+        return list.map((item: any) => ({
+            id: Number(item.id ?? 0),
+            title: String(item.title ?? item.type ?? 'Notification'),
+            message: String(item.content ?? item.message ?? ''),
+            time: toRelativeTime(item.createdAt ?? item.timestamp),
+            unread: Boolean(item.isRead === false || item.unread === true),
+        }));
+    };
+
+    const parseUnreadCount = (raw: any) => {
+        const resolved = unwrap<any>(raw);
+        if (typeof resolved?.unreadCount === 'number') return resolved.unreadCount;
+        if (typeof resolved === 'number') return resolved;
+        return 0;
+    };
+
     const fetchNotifications = async () => {
+        setNotificationsLoading(true);
         try {
-            // Mẫu để dùng API từ class userNotificationService khi backend sẵn sàng:
-            // const data = await userNotificationService.getRecent(5);
-            // setNotifications(data.items || []);
-            // setUnreadCount(data.unreadCount || 0); // Phụ thuộc vào response BE
-
-            // Tạm thời mình map mảng mock vào state
-            setNotifications(mockNotifications);
-            setUnreadCount(mockNotifications.filter(n => n.unread).length);
+            const listResponse = await notificationService.getNotifications({ page: 1, limit: 5 });
+            const items = normalizeNotifications(listResponse);
+            setNotifications(items);
         } catch (error) {
-            console.error('Lỗi khi tải thông báo:', error);
+            console.error('Failed to fetch notifications:', error);
+            setNotifications([]);
+        } finally {
+            setNotificationsLoading(false);
         }
     };
 
-    // Hàm đánh dấu đã đọc một Notification
-    const handleReadNotification = async (notif: any) => {
+    const fetchUnreadCount = async () => {
         try {
-            // Uncomment dòng dưới khi nối API thực
-            // await userNotificationService.markAsRead(notif.id);
+            const unreadResponse = await notificationService.getUnreadCount();
+            const unread = parseUnreadCount(unreadResponse);
+            setUnreadCount(unread);
+        } catch (error) {
+            console.error('Failed to fetch unread count:', error);
+            setUnreadCount(0);
+        }
+    };
+
+    const handleReadNotification = async (notif: LayoutNotification) => {
+        try {
+            if (!notif.unread) return;
+            await notificationService.markAsRead(notif.id);
             setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, unread: false } : n));
             setUnreadCount(prev => Math.max(0, prev - 1));
         } catch (error) {
-            console.error('Không thể đổi trạng thái thông báo', error);
+            console.error('Failed to mark notification as read', error);
         }
     };
 
-    // Tự động tải Noti khi component mount
     useEffect(() => {
-        fetchNotifications();
-
-        // Bạn có thể dùng setInterval để lấy thông báo mới theo định kỳ
-        // const intervalId = setInterval(fetchNotifications, 30000); // 30s
-        // return () => clearInterval(intervalId);
+        fetchUnreadCount();
+        const interval = setInterval(fetchUnreadCount, 30000);
+        return () => clearInterval(interval);
     }, []);
+
+    useEffect(() => {
+        if (!notificationsOpen) return;
+        fetchNotifications();
+    }, [notificationsOpen]);
 
     const isActive = (path) => {
         // root-level portals need exact match, everything else prefix-match
@@ -136,7 +192,11 @@ export function MainLayout({ navItems, portalLabel, user, searchPlaceholder = 'S
                     <span className="text-xs text-amber-600 bg-amber-50 px-2 py-1 rounded-full font-medium">{unreadCount} New</span>
                   </div>
                   <div className="max-h-[320px] overflow-y-auto">
-                    {notifications.length > 0 ? (
+                    {notificationsLoading ? (
+                      <div className="px-4 py-6 text-center text-gray-500 text-sm">
+                        Loading notifications...
+                      </div>
+                    ) : notifications.length > 0 ? (
                       notifications.map(notification => (
                         <div
                           key={notification.id}

@@ -1,7 +1,6 @@
 import { apiUtils } from "../api/axios";
 import { NOTIFICATION_URL } from "../constants/apiEndPoint";
 import type { ApiResponse } from "../types/ApiResponse";
-import type { AxiosResponse } from "axios";
 import type {
   Notification,
   NotificationListResponse,
@@ -36,9 +35,9 @@ const notificationService = {
    */
   async registerSubscription(
     data: SubscriptionRequest
-  ): Promise<AxiosResponse<ApiResponse<SubscriptionResponse>>> {
+  ): Promise<ApiResponse<SubscriptionResponse>> {
     return await apiUtils.post<ApiResponse<SubscriptionResponse>>(
-      `${NOTIFICATION_URL}subscriptions`,
+      `${NOTIFICATION_URL}/subscriptions`,
       data
     );
   },
@@ -50,7 +49,7 @@ const notificationService = {
    */
   async getNotifications(
     params?: NotificationQueryParams
-  ): Promise<AxiosResponse<ApiResponse<NotificationListResponse>>> {
+  ): Promise<ApiResponse<NotificationListResponse>> {
     const queryParams = new URLSearchParams();
 
     if (params?.page) queryParams.append("page", params.page.toString());
@@ -72,10 +71,10 @@ const notificationService = {
    * @returns Promise với response chứa số lượng unreadCount
    */
   async getUnreadCount(): Promise<
-    AxiosResponse<ApiResponse<UnreadCountResponse>>
+    ApiResponse<UnreadCountResponse>
   > {
     return await apiUtils.get<ApiResponse<UnreadCountResponse>>(
-      `${NOTIFICATION_URL}unread-count`
+      `${NOTIFICATION_URL}/unread-count`
     );
   },
 
@@ -86,9 +85,9 @@ const notificationService = {
    */
   async markAsRead(
     id: number
-  ): Promise<AxiosResponse<ApiResponse<Notification>>> {
+  ): Promise<ApiResponse<Notification>> {
     return await apiUtils.patch<ApiResponse<Notification>>(
-      `${NOTIFICATION_URL}${id}/read`
+      `${NOTIFICATION_URL}/${id}/read`
     );
   },
 
@@ -97,10 +96,10 @@ const notificationService = {
    * @returns Promise với response chứa message và count
    */
   async markAllAsRead(): Promise<
-    AxiosResponse<ApiResponse<MarkAllReadResponse>>
+    ApiResponse<MarkAllReadResponse>
   > {
     return await apiUtils.patch<ApiResponse<MarkAllReadResponse>>(
-      `${NOTIFICATION_URL}read-all`
+      `${NOTIFICATION_URL}/read-all`
     );
   },
 };

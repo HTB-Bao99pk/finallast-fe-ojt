@@ -132,6 +132,12 @@ const Item = () => {
         >
           Categories
         </button>
+        <button
+          className="tab-btn"
+          onClick={() => navigate(`/admin/warehouse/warehouse-request?warehouseId=${warehouseId}`)}
+        >
+          Requests
+        </button>
       </div>
 
       <div className="item-page-content">

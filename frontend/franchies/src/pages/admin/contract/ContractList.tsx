@@ -16,17 +16,7 @@ import {
   Loader,
 } from 'lucide-react';
 import contractService, { type Contract, type CreateContractRequest, type RenewContractRequest, type TerminateContractRequest } from '../../../services/ContractService';
-
-const FRANCHISE_LIST = [
-  'CC-HN-001',
-  'CC-HN-002',
-  'CC-HCM-001',
-  'CC-HCM-002',
-  'CC-DN-001',
-  'CC-HP-001',
-  'CC-BD-001',
-  'CC-HUE-001',
-];
+import { getAdminFranchises } from '../../../services/franchiseService';
 
 const STATUS_CFG: Record<string, { label: string; cls: string }> = {
   ACTIVE: { label: 'Active', cls: 'bg-green-100 text-green-700' },
@@ -47,6 +37,9 @@ type SortKey =
   | 'endDate'
   | 'createdAt';
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 // ── Helper ───────────────────────────────────────────────────────────────────
 function getErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error) return err.message;
@@ -54,11 +47,22 @@ function getErrorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
+function isUuid(value: string): boolean {
+  return UUID_REGEX.test(value);
+}
+
 // ── Create Contract Modal ─────────────────────────────────────────────────────
+interface Franchise {
+  id: string;
+  code: string;
+  name: string;
+}
+
 function CreateContractModal({
   onClose,
   onSuccess,
-}: Readonly<{ onClose: () => void; onSuccess: () => void }>) {
+  franchises = [],
+}: Readonly<{ onClose: () => void; onSuccess: () => void; franchises?: Franchise[] }>) {
   const [form, setForm] = useState({
     franchiseId: '',
     contractNumber: '',
@@ -114,8 +118,16 @@ function CreateContractModal({
     ) {
       setLoading(true);
       try {
+        const selectedFranchise = franchises.find((f) => f.id === form.franchiseId);
+        const franchiseUUID = selectedFranchise?.id ?? form.franchiseId;
+
+        if (!isUuid(franchiseUUID)) {
+          setError('Selected franchise does not have a valid UUID. Please refresh and try again.');
+          return;
+        }
+
         const payload: CreateContractRequest = {
-          franchiseId: form.franchiseId,
+          franchiseId: franchiseUUID,
           contractNumber: form.contractNumber,
           startDate: form.startDate,
           endDate: form.endDate,
@@ -183,9 +195,10 @@ function CreateContractModal({
               }`}
             >
               <option value="">Select franchise...</option>
-              {FRANCHISE_LIST.map((fc) => (
-                <option key={fc} value={fc}>
-                  {fc}
+              {franchises.map((fc) => (
+                <option key={fc.id} value={fc.id}>
+                  {fc.code}
+                  {fc.name ? ` - ${fc.name}` : ''}
                 </option>
               ))}
             </select>
@@ -722,6 +735,7 @@ export function ContractList() {
   const navigate = useNavigate();
 
   const [contracts, setContracts] = useState<Contract[]>([]);
+  const [franchises, setFranchises] = useState<Franchise[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -736,6 +750,32 @@ export function ContractList() {
   const [activateTarget, setActivateTarget] = useState<Contract | null>(null);
   const [renewTarget, setRenewTarget] = useState<Contract | null>(null);
   const [terminateTarget, setTerminateTarget] = useState<Contract | null>(null);
+
+  const fetchFranchises = async () => {
+    try {
+      const response = await getAdminFranchises();
+      const data =
+        Array.isArray(response)
+          ? response
+          : Array.isArray((response as any)?.data)
+            ? (response as any).data
+            : Array.isArray((response as any)?.data?.data)
+              ? (response as any).data.data
+              : [];
+
+      const mapped = data
+        .map((f: any) => ({
+          id: String(f.franchiseId ?? f.id ?? f.uuid ?? ''),
+          code: String(f.franchiseCode ?? f.code ?? ''),
+          name: String(f.franchiseName ?? f.name ?? ''),
+        }))
+        .filter((f: Franchise) => Boolean(f.id) && Boolean(f.code) && isUuid(f.id));
+
+      setFranchises(mapped);
+    } catch (err: unknown) {
+      console.error('Failed to load franchises:', err);
+    }
+  };
 
   const fetchContracts = async () => {
     setLoading(true);
@@ -761,6 +801,7 @@ export function ContractList() {
   };
 
   useEffect(() => {
+    fetchFranchises();
     fetchContracts();
   }, []);
 
@@ -1098,6 +1139,7 @@ export function ContractList() {
             setShowCreate(false);
             handleRefresh();
           }}
+          franchises={franchises}
         />
       )}
 

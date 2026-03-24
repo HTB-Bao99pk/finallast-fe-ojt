@@ -1,7 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import './CouponManagement.css';
 import api from '../../../api/axios';
-import { COUPON_BASE_URL, COUPON_BY_ID_URL, PROMOTION_BASE_URL, LOYALTY_TIERS_URL } from '../../../constants/apiEndPoint';
+import {
+  COUPON_BY_ID_URL,
+  COUPON_GET_ALL,
+  COUPON_CREATE,
+  PROMOTION_GET_ALL,
+  LOYALTY_TIERS_URL,
+} from '../../../constants/apiEndPoint';
 
 interface PromotionOption {
   id: number;
@@ -56,6 +62,29 @@ const emptyForm: CouponRequest = {
   isPublic: true,
 };
 
+const unwrapArray = <T,>(raw: unknown): T[] => {
+  if (Array.isArray(raw)) return raw as T[];
+  if (raw && typeof raw === "object") {
+    const data = (raw as { data?: unknown; payload?: unknown; result?: unknown }).data
+      ?? (raw as { data?: unknown; payload?: unknown; result?: unknown }).payload
+      ?? (raw as { data?: unknown; payload?: unknown; result?: unknown }).result;
+    if (Array.isArray(data)) return data as T[];
+  }
+  return [];
+};
+
+const unwrapObject = <T,>(raw: unknown): T | null => {
+  if (raw && typeof raw === "object") {
+    const value =
+      (raw as { data?: unknown; payload?: unknown; result?: unknown }).data
+      ?? (raw as { data?: unknown; payload?: unknown; result?: unknown }).payload
+      ?? (raw as { data?: unknown; payload?: unknown; result?: unknown }).result
+      ?? raw;
+    if (value && typeof value === "object") return value as T;
+  }
+  return null;
+};
+
 const CouponManagement: React.FC = () => {
   const [coupons, setCoupons] = useState<CouponResponse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,9 +102,9 @@ const CouponManagement: React.FC = () => {
     const load = async () => {
       try {
         setLoading(true);
-        const res = await api.get<CouponResponse[]>(COUPON_BASE_URL);
+        const res = await api.get(COUPON_GET_ALL);
         if (!cancelled) {
-          setCoupons(res.data);
+          setCoupons(unwrapArray<CouponResponse>(res.data));
           setError(null);
         }
       } catch (err: unknown) {
@@ -94,11 +123,11 @@ const CouponManagement: React.FC = () => {
   const loadDropdownData = async () => {
     try {
       const [promoRes, tierRes] = await Promise.all([
-        api.get<PromotionOption[]>(PROMOTION_BASE_URL),
-        api.get<TierOption[]>(LOYALTY_TIERS_URL),
+        api.get(PROMOTION_GET_ALL),
+        api.get(LOYALTY_TIERS_URL),
       ]);
-      setPromotions(promoRes.data);
-      setTiers(tierRes.data);
+      setPromotions(unwrapArray<PromotionOption>(promoRes.data));
+      setTiers(unwrapArray<TierOption>(tierRes.data));
     } catch {
       // keep empty arrays
     }
@@ -171,14 +200,20 @@ const CouponManagement: React.FC = () => {
           minTier: form.minTierId ? { id: form.minTierId } : null,
           isPublic: form.isPublic,
         };
-        const res = await api.put<CouponResponse>(COUPON_BY_ID_URL(editingId), updatePayload);
+        const res = await api.put(COUPON_BY_ID_URL(editingId), updatePayload);
+        const updated = unwrapObject<CouponResponse>(res.data);
         setShowModal(false);
-        setCoupons(prev => prev.map(c => c.id === editingId ? res.data : c));
+        if (updated) {
+          setCoupons(prev => prev.map(c => c.id === editingId ? updated : c));
+        }
       } else {
         const createPayload = { ...form, discountValue, minOrderValue, maxDiscount, usageLimit, userLimit };
-        const res = await api.post<CouponResponse>(COUPON_BASE_URL, createPayload);
+        const res = await api.post(COUPON_CREATE, createPayload);
+        const created = unwrapObject<CouponResponse>(res.data);
         setShowModal(false);
-        setCoupons(prev => [...prev, res.data]);
+        if (created) {
+          setCoupons(prev => [...prev, created]);
+        }
       }
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;

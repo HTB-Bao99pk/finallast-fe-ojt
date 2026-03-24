@@ -2,16 +2,48 @@ import axios from 'axios';
 import type {
   AxiosRequestConfig,
   InternalAxiosRequestConfig,
+  AxiosError,
 } from 'axios';
 
-// 👉 baseURL chuẩn cho dev + production
+// Base URL for dev and production
+const runtimeApiBase =
+  import.meta.env.VITE_API_BASE_URL ||
+  import.meta.env.VITE_API_URL ||
+  '/api';
+
 const apiUrl = import.meta.env.DEV
   ? '/api'
-  : import.meta.env.VITE_API_BASE_URL;
+  : runtimeApiBase;
 
 type CustomAxiosRequestConfig = InternalAxiosRequestConfig & {
   skipAuth?: boolean;
+  __pathFallbackRetried?: boolean;
 };
+
+function resolveFallbackPath(url: string): string | null {
+  const replacements: Array<[string, string]> = [
+    ['/api/engagement-service/', '/api/v1/engagement/'],
+    ['/api/v1/engagement/', '/api/engagement-service/'],
+    ['/engagement-service/', '/v1/engagement/'],
+    ['/v1/engagement/', '/engagement-service/'],
+    ['/api/reports-service/', '/api/report-service/'],
+    ['/api/report-service/', '/api/reports-service/'],
+    ['/api/notifications', '/api/notification-service/notifications'],
+    ['/api/notification-service/notifications', '/api/notifications'],
+    ['/api/v1/engagement/', '/api/v1/api/engagement/'],
+    ['/api/v1/api/engagement/', '/api/v1/engagement/'],
+    ['/v1/engagement/', '/v1/api/engagement/'],
+    ['/v1/api/engagement/', '/v1/engagement/'],
+  ];
+
+  for (const [from, to] of replacements) {
+    if (url.includes(from)) {
+      return url.replace(from, to);
+    }
+  }
+
+  return null;
+}
 
 // 👉 lấy token
 function getStoredToken(): string | null {
@@ -55,9 +87,14 @@ const api = axios.create({
 api.interceptors.request.use(
   (config: CustomAxiosRequestConfig) => {
 
-    // 👉 fix double /api khi dev
+    // Avoid duplicate /api when baseURL already ends with /api
+    const normalizedBase =
+      typeof config.baseURL === 'string'
+        ? config.baseURL.replace(/\/+$/, '')
+        : '';
+
     if (
-      config.baseURL === '/api' &&
+      normalizedBase.endsWith('/api') &&
       typeof config.url === 'string' &&
       config.url.startsWith('/api/')
     ) {
@@ -89,7 +126,25 @@ api.interceptors.request.use(
 // ================= RESPONSE =================
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error: AxiosError) => {
+    const requestConfig = error.config as CustomAxiosRequestConfig | undefined;
+
+    if (
+      error.response?.status === 404 &&
+      requestConfig &&
+      !requestConfig.__pathFallbackRetried &&
+      typeof requestConfig.url === 'string'
+    ) {
+      const fallbackUrl = resolveFallbackPath(requestConfig.url);
+      if (fallbackUrl && fallbackUrl !== requestConfig.url) {
+        return api.request({
+          ...requestConfig,
+          url: fallbackUrl,
+          __pathFallbackRetried: true,
+        });
+      }
+    }
+
     if (error.response?.status === 401) {
       const keys = [
         'token',

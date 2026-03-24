@@ -105,6 +105,12 @@ const Category = () => {
       <div className="item-tab-header">
         <button className="tab-btn" onClick={() => navigate(`/admin/warehouse/item?warehouseId=${warehouseId}`)}>Items</button>
         <button className="tab-btn active">Categories</button>
+        <button
+          className="tab-btn"
+          onClick={() => navigate(`/admin/warehouse/warehouse-request?warehouseId=${warehouseId}`)}
+        >
+          Requests
+        </button>
       </div>
 
       <div className="category-page-content">

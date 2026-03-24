@@ -5,7 +5,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
 } from 'recharts';
 import { Link } from 'react-router-dom';
-import { getDashboardSummary } from '../../api/supplierApi';
+import { getAllSuppliersInDashboard, getDashboardSummary } from '../../api/supplierApi';
 
 interface SupplierDashboardStats {
   total: number;
@@ -34,16 +34,93 @@ interface TopSupplier {
   rating: number;
 }
 
+const emptyStats: SupplierDashboardStats = {
+  total: 0,
+  approved: 0,
+  pending: 0,
+  suspended: 0,
+  deleted: 0,
+  rejected: 0,
+};
+
+const buildGrowthData = (activities: RecentActivity[]): GrowthDataPoint[] => {
+  const sortedActivities = [...activities].sort(
+    (a, b) => new Date(a.performedAt).getTime() - new Date(b.performedAt).getTime()
+  );
+  const activityByDay: Record<string, number> = {};
+  sortedActivities.forEach((item) => {
+    const date = new Date(item.performedAt);
+    if (Number.isNaN(date.getTime())) {
+      return;
+    }
+    const label = date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    activityByDay[label] = (activityByDay[label] || 0) + 1;
+  });
+
+  return Object.entries(activityByDay)
+    .map(([label, activitiesCount]) => ({ label, activities: activitiesCount }))
+    .slice(-7);
+};
+
+const normalizeSupplierList = (payload: any): any[] => {
+  if (Array.isArray(payload?.content)) return payload.content;
+  if (Array.isArray(payload?.data?.content)) return payload.data.content;
+  if (Array.isArray(payload?.result?.content)) return payload.result.content;
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.result)) return payload.result;
+  return [];
+};
+
+const deriveStatsFromSupplierList = (suppliers: any[]): SupplierDashboardStats => {
+  return suppliers.reduce<SupplierDashboardStats>(
+    (acc, supplier) => {
+      const status = String(supplier?.status ?? '').toUpperCase();
+      acc.total += 1;
+      if (status === 'APPROVED') acc.approved += 1;
+      else if (status === 'PENDING') acc.pending += 1;
+      else if (status === 'SUSPENDED') acc.suspended += 1;
+      else if (status === 'DELETED') acc.deleted += 1;
+      else if (status === 'REJECTED') acc.rejected += 1;
+      return acc;
+    },
+    { ...emptyStats }
+  );
+};
+
+const deriveRecentActivitiesFromSupplierList = (suppliers: any[]): RecentActivity[] => {
+  return [...suppliers]
+    .sort((a, b) => {
+      const aTime = new Date(a?.updateAt ?? a?.createdAt ?? 0).getTime();
+      const bTime = new Date(b?.updateAt ?? b?.createdAt ?? 0).getTime();
+      return bTime - aTime;
+    })
+    .slice(0, 10)
+    .map((supplier) => ({
+      action:
+        String(supplier?.status ?? '').toUpperCase() === 'PENDING'
+          ? 'PENDING'
+          : 'UPDATE',
+      performedAt: supplier?.updateAt ?? supplier?.createdAt ?? new Date().toISOString(),
+      performedBy: supplier?.updatedBy ?? supplier?.createdBy ?? 'system',
+      supplierName: supplier?.name ?? `Supplier #${supplier?.id ?? '-'}`,
+    }));
+};
+
+const deriveTopSuppliersFromSupplierList = (suppliers: any[]): TopSupplier[] => {
+  return [...suppliers]
+    .map((supplier) => ({
+      id: String(supplier?.id ?? ''),
+      name: String(supplier?.name ?? 'Unknown supplier'),
+      rating: Number(supplier?.rating ?? supplier?.score ?? 0),
+    }))
+    .sort((a, b) => b.rating - a.rating)
+    .slice(0, 5);
+};
+
 export default function SupplierDashboard() {
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState<SupplierDashboardStats>({
-    total: 0,
-    approved: 0,
-    pending: 0,
-    suspended: 0,
-    deleted: 0,
-    rejected: 0,
-  });
+  const [stats, setStats] = useState<SupplierDashboardStats>({ ...emptyStats });
   const [topSuppliers, setTopSuppliers] = useState<TopSupplier[]>([]);
   const [recentActivities, setRecentActivities] = useState<RecentActivity[]>([]);
   const [growthData, setGrowthData] = useState<GrowthDataPoint[]>([]);
@@ -51,55 +128,48 @@ export default function SupplierDashboard() {
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        const summary = await getDashboardSummary();
+        try {
+          const summary = await getDashboardSummary();
+          const hasMetrics = summary?.supplierMetrics && typeof summary.supplierMetrics === 'object';
 
-        const supplierMetrics: SupplierDashboardStats = {
-          total: Number(summary?.supplierMetrics?.total ?? 0),
-          approved: Number(summary?.supplierMetrics?.approved ?? 0),
-          pending: Number(summary?.supplierMetrics?.pending ?? 0),
-          suspended: Number(summary?.supplierMetrics?.suspended ?? 0),
-          deleted: Number(summary?.supplierMetrics?.deleted ?? 0),
-          rejected: Number(summary?.supplierMetrics?.rejected ?? 0),
-        };
+          if (hasMetrics) {
+            const supplierMetrics: SupplierDashboardStats = {
+              total: Number(summary?.supplierMetrics?.total ?? 0),
+              approved: Number(summary?.supplierMetrics?.approved ?? 0),
+              pending: Number(summary?.supplierMetrics?.pending ?? 0),
+              suspended: Number(summary?.supplierMetrics?.suspended ?? 0),
+              deleted: Number(summary?.supplierMetrics?.deleted ?? 0),
+              rejected: Number(summary?.supplierMetrics?.rejected ?? 0),
+            };
 
-        const activities: RecentActivity[] = Array.isArray(summary?.recentActivities)
-          ? summary.recentActivities
-          : [];
-        const bestSuppliers: TopSupplier[] = Array.isArray(summary?.topSuppliers)
-          ? summary.topSuppliers
-          : [];
+            const activities: RecentActivity[] = Array.isArray(summary?.recentActivities)
+              ? summary.recentActivities
+              : [];
+            const bestSuppliers: TopSupplier[] = Array.isArray(summary?.topSuppliers)
+              ? summary.topSuppliers
+              : [];
 
-        setStats(supplierMetrics);
-        setRecentActivities(activities.slice(0, 10));
-        setTopSuppliers(bestSuppliers.slice(0, 5));
-
-        const sortedActivities = [...activities].sort(
-          (a, b) => new Date(a.performedAt).getTime() - new Date(b.performedAt).getTime()
-        );
-        const activityByDay: Record<string, number> = {};
-        sortedActivities.forEach((item) => {
-          const date = new Date(item.performedAt);
-          if (Number.isNaN(date.getTime())) {
+            setStats(supplierMetrics);
+            setRecentActivities(activities.slice(0, 10));
+            setTopSuppliers(bestSuppliers.slice(0, 5));
+            setGrowthData(buildGrowthData(activities));
             return;
           }
-          const label = date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
-          activityByDay[label] = (activityByDay[label] || 0) + 1;
-        });
+        } catch {
+          // Fallback below for environments without dashboard-summary endpoint.
+        }
 
-        const chartData: GrowthDataPoint[] = Object.entries(activityByDay)
-          .map(([label, activitiesCount]) => ({ label, activities: activitiesCount }))
-          .slice(-7);
-        setGrowthData(chartData);
+        const dashboardListPayload = await getAllSuppliersInDashboard(0, 100);
+        const suppliers = normalizeSupplierList(dashboardListPayload);
+        const nextActivities = deriveRecentActivitiesFromSupplierList(suppliers);
+
+        setStats(deriveStatsFromSupplierList(suppliers));
+        setRecentActivities(nextActivities);
+        setTopSuppliers(deriveTopSuppliersFromSupplierList(suppliers));
+        setGrowthData(buildGrowthData(nextActivities));
       } catch (error) {
         console.error("Failed to fetch dashboard stats", error);
-        setStats({
-          total: 0,
-          approved: 0,
-          pending: 0,
-          suspended: 0,
-          deleted: 0,
-          rejected: 0,
-        });
+        setStats({ ...emptyStats });
         setTopSuppliers([]);
         setRecentActivities([]);
         setGrowthData([]);
@@ -143,6 +213,7 @@ export default function SupplierDashboard() {
     if (action === 'APPROVE') return 'bg-green-100 text-green-700';
     if (action === 'CREATE') return 'bg-blue-100 text-blue-700';
     if (action === 'UPDATE') return 'bg-amber-100 text-amber-700';
+    if (action === 'PENDING') return 'bg-yellow-100 text-yellow-700';
     if (action === 'DELETE') return 'bg-red-100 text-red-700';
     return 'bg-gray-100 text-gray-700';
   };

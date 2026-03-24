@@ -1,53 +1,94 @@
-import React, { useState, useEffect } from 'react';
-import { Check, Trash2, Bell } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Check, Bell } from 'lucide-react';
+import notificationService from '../../services/NotificationService';
+
+type UINotification = {
+  id: number;
+  title: string;
+  message: string;
+  time: string;
+  date: string;
+  unread: boolean;
+};
+
+const unwrap = <T,>(value: any): T => {
+  if (value?.data !== undefined) return value.data as T;
+  if (value?.payload !== undefined) return value.payload as T;
+  return value as T;
+};
+
+const toDateTime = (rawTime?: string) => {
+  if (!rawTime) {
+    return { time: '', date: '' };
+  }
+  const date = new Date(rawTime);
+  if (Number.isNaN(date.getTime())) {
+    return { time: rawTime, date: '' };
+  }
+  return {
+    time: date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+    date: date.toLocaleDateString('vi-VN'),
+  };
+};
+
+const normalizeNotifications = (response: any): UINotification[] => {
+  const resolved = unwrap<any>(response);
+  const list = Array.isArray(resolved)
+    ? resolved
+    : Array.isArray(resolved?.data)
+      ? resolved.data
+      : Array.isArray(resolved?.items)
+        ? resolved.items
+        : [];
+
+  return list.map((item: any) => {
+    const dateTime = toDateTime(item.createdAt ?? item.timestamp);
+    return {
+      id: Number(item.id ?? 0),
+      title: String(item.title ?? item.type ?? 'Notification'),
+      message: String(item.content ?? item.message ?? ''),
+      time: dateTime.time,
+      date: dateTime.date,
+      unread: Boolean(item.isRead === false || item.unread === true),
+    };
+  });
+};
 
 export default function NotificationPage() {
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const [notifications, setNotifications] = useState<UINotification[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('all'); // all, unread
+  const [filter, setFilter] = useState('all');
 
-  // Mock data mẫu khi API chưa có
-  const mockNotifications = [
-    { id: 1, title: 'Order Shipped', message: 'Your order #ORD-001 has been shipped. Track your delivery online.', time: '2 hours ago', unread: true, date: '2023-11-20' },
-    { id: 2, title: 'New Promotion', message: 'Get 20% off on all espresso drinks today! Drop by to your nearest store.', time: '5 hours ago', unread: true, date: '2023-11-20' },
-    { id: 3, title: 'Points Claimed', message: 'You have successfully claimed 50 points. Check your updated balance.', time: '1 day ago', unread: false, date: '2023-11-19' },
-    { id: 4, title: 'Store Alert', message: 'The nearby store is closing early today for maintenance.', time: '2 days ago', unread: false, date: '2023-11-18' },
-    { id: 5, title: 'Welcome!', message: 'Welcome to Capital Coffee! Get started by placing your first order.', time: '1 week ago', unread: false, date: '2023-11-12' },
-  ];
-
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     try {
       setLoading(true);
-      // Khi API Backend sẵn sàng:
-      // const params = { page: 0, size: 20, unreadOnly: filter === 'unread' };
-      // const res = await userNotificationService.getPaginatedNotifications(params);
-      // setNotifications(res.items || []);
-      
-      // Dùng mock data tam:
-      let data = mockNotifications;
+      const res = await notificationService.getNotifications({
+        page: 1,
+        limit: 50,
+        isRead: filter === 'unread' ? false : undefined,
+      });
+      let items = normalizeNotifications(res);
       if (filter === 'unread') {
-        data = data.filter(n => n.unread);
+        items = items.filter((n) => n.unread);
       }
-      setNotifications(data);
-
+      setNotifications(items);
     } catch (error) {
       console.error('Failed to fetch notifications:', error);
+      setNotifications([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [filter]);
 
   useEffect(() => {
     fetchNotifications();
-  }, [filter]);
+  }, [fetchNotifications]);
 
   const handleMarkAsRead = async (id: number) => {
     try {
-      // Khi API Backend sẵn sàng:
-      // await userNotificationService.markAsRead(id);
-      
-      setNotifications(prev => 
-        prev.map(n => n.id === id ? { ...n, unread: false } : n)
+      await notificationService.markAsRead(id);
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, unread: false } : n))
       );
     } catch (error) {
       console.error('Error marking as read', error);
@@ -56,12 +97,8 @@ export default function NotificationPage() {
 
   const handleMarkAllAsRead = async () => {
     try {
-      // Khi API Backend sẵn sàng:
-      // await userNotificationService.markAllAsRead();
-      
-      setNotifications(prev => 
-        prev.map(n => ({ ...n, unread: false }))
-      );
+      await notificationService.markAllAsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
     } catch (error) {
       console.error('Error marking all as read', error);
     }
@@ -77,9 +114,9 @@ export default function NotificationPage() {
           </h1>
           <p className="text-gray-500 mt-1">Stay updated with your orders and special offers</p>
         </div>
-        
+
         <div className="flex items-center gap-3">
-          <select 
+          <select
             className="border-gray-300 rounded-lg text-sm bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer border"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
@@ -87,8 +124,8 @@ export default function NotificationPage() {
             <option value="all">All Notifications</option>
             <option value="unread">Unread Only</option>
           </select>
-          
-          <button 
+
+          <button
             onClick={handleMarkAllAsRead}
             className="flex items-center gap-2 px-4 py-2 bg-amber-50 text-amber-600 rounded-lg hover:bg-amber-100 transition-colors text-sm font-medium whitespace-nowrap"
           >
@@ -111,24 +148,29 @@ export default function NotificationPage() {
           </div>
         ) : (
           <div className="divide-y divide-gray-100">
-            {notifications.map(notification => (
-              <div 
-                key={notification.id} 
+            {notifications.map((notification) => (
+              <div
+                key={notification.id}
                 className={`p-6 flex items-start gap-4 transition-colors hover:bg-gray-50 ${notification.unread ? 'bg-amber-50/20' : ''}`}
               >
-                <div className={`mt-1 flex-shrink-0 w-2.5 h-2.5 rounded-full ${notification.unread ? 'bg-amber-500' : 'bg-transparent'}`}></div>
-                
+                <div
+                  className={`mt-1 flex-shrink-0 w-2.5 h-2.5 rounded-full ${notification.unread ? 'bg-amber-500' : 'bg-transparent'}`}
+                ></div>
+
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-1 mb-1">
                     <h4 className={`text-base ${notification.unread ? 'font-semibold text-gray-900' : 'font-medium text-gray-700'}`}>
                       {notification.title}
                     </h4>
-                    <span className="text-xs text-gray-400 whitespace-nowrap">{notification.time} ({notification.date})</span>
+                    <span className="text-xs text-gray-400 whitespace-nowrap">
+                      {notification.time}
+                      {notification.date ? ` (${notification.date})` : ''}
+                    </span>
                   </div>
                   <p className="text-gray-600 text-sm mt-1">{notification.message}</p>
-                  
+
                   {notification.unread && (
-                    <button 
+                    <button
                       onClick={() => handleMarkAsRead(notification.id)}
                       className="mt-3 text-sm text-amber-600 font-medium hover:text-amber-700 hover:underline"
                     >
@@ -140,7 +182,6 @@ export default function NotificationPage() {
             ))}
           </div>
         )}
-
       </div>
     </div>
   );
