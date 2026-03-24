@@ -1,6 +1,6 @@
 // Đường dẫn file: src/pages/supplier/ProductManagement.tsx
 
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { searchSupplierProducts, updateSupplierProduct } from "../../api/supplierApi";
@@ -45,7 +45,9 @@ export default function ProductManagement() {
   const { supplierId: supplierIdParam } = useParams<{ supplierId: string }>();
   const { currentUser } = useAuth();
 
-  const supplierId = supplierIdParam || currentUser?.id;
+  const normalizedRole = String(currentUser?.role || "").trim().toUpperCase().replace(/^ROLE_/, "");
+  const isAdminView = normalizedRole === "ADMIN" && !supplierIdParam;
+  const supplierId = supplierIdParam || (normalizedRole === "SUPPLIER" ? currentUser?.id : undefined);
 
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -62,20 +64,6 @@ export default function ProductManagement() {
   const [editIsActive, setEditIsActive] = useState(true);
   const [savingEdit, setSavingEdit] = useState(false);
 
-  const userName = currentUser?.username || "Supplier Portal";
-  const userRole = currentUser?.role || "Supplier";
-
-  const avatarText = useMemo(() => {
-    const text = String(userName || "SP")
-      .split(" ")
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((item) => item.charAt(0).toUpperCase())
-      .join("");
-
-    return text || "SP";
-  }, [userName]);
-
   const formatPrice = (value: number | string | null | undefined) =>
     new Intl.NumberFormat("vi-VN", {
       style: "currency",
@@ -84,7 +72,7 @@ export default function ProductManagement() {
 
   const loadProducts = useCallback(
     async (pageNumber = 0, selectedFilters: ProductFilterState = DEFAULT_FILTERS) => {
-      if (!supplierId) {
+      if (!isAdminView && !supplierId) {
         setErrorMessage("Missing supplierId. Please open this page with /supplier/products/:supplierId");
         setProducts([]);
         setPage(0);
@@ -102,7 +90,7 @@ export default function ProductManagement() {
 
         const result = await searchSupplierProducts({
           productId: normalizedKeyword !== "" ? normalizedKeyword : undefined,
-          supplierId,
+          supplierId: supplierId ?? undefined,
           minPrice: selectedFilters.minPrice !== "" ? selectedFilters.minPrice : undefined,
           maxPrice: selectedFilters.maxPrice !== "" ? selectedFilters.maxPrice : undefined,
           deliveryDateTimes:
@@ -133,7 +121,7 @@ export default function ProductManagement() {
         setLoading(false);
       }
     },
-    [supplierId]
+    [isAdminView, supplierId]
   );
 
   useEffect(() => {
@@ -155,7 +143,8 @@ export default function ProductManagement() {
   };
 
   const handleToggleStatus = async (product: ProductItem) => {
-    if (!supplierId) return;
+    const targetSupplierId = supplierId ?? product.supplierId;
+    if (!targetSupplierId) return;
 
     const nextStatus = !product.isActive;
     const actionText = nextStatus ? "enable" : "disable";
@@ -166,7 +155,7 @@ export default function ProductManagement() {
 
     try {
       // Gọi API với dataBody gửi lên cho Update (sửa lại theo DTO backend nếu backend mong đợi tên biến khác, mặc định DTO đang lấy price và deliveryDateTimes trong request update)
-      await updateSupplierProduct(supplierId, product.productId, {
+      await updateSupplierProduct(targetSupplierId, product.productId, {
         price: Number(product.pricePerUnit),
         deliveryDateTimes: Number(product.leadTimeDays),
         isActive: nextStatus,
@@ -193,7 +182,13 @@ export default function ProductManagement() {
   const handleEditSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!supplierId || !editingProduct) {
+    if (!editingProduct) {
+      return;
+    }
+
+    const targetSupplierId = supplierId ?? editingProduct.supplierId;
+    if (!targetSupplierId) {
+      setErrorMessage("Missing supplierId for this product.");
       return;
     }
 
@@ -214,7 +209,7 @@ export default function ProductManagement() {
       setSavingEdit(true);
       setErrorMessage("");
 
-      await updateSupplierProduct(supplierId, editingProduct.productId, {
+      await updateSupplierProduct(targetSupplierId, editingProduct.productId, {
         price: nextPrice,
         deliveryDateTimes: nextDeliveryDateTimes,
         isActive: editIsActive,
@@ -241,6 +236,11 @@ export default function ProductManagement() {
   };
 
   const handleAddProduct = () => {
+    if (isAdminView) {
+      setErrorMessage("Admin global view has no single supplier context. Open a supplier detail page to add product.");
+      return;
+    }
+
     if (!supplierId) {
       setErrorMessage("Missing supplierId. Please open this page with /supplier/:supplierId/products");
       return;
@@ -272,7 +272,7 @@ export default function ProductManagement() {
               type="text"
               value={filters.keyword}
               onChange={(event) => setFilters({ ...filters, keyword: event.target.value })}
-              placeholder="Search by productId or supplierId..."
+              placeholder={isAdminView ? "Search by productId (all suppliers)..." : "Search by productId or supplierId..."}
             />
             <button type="button" onClick={handleSearch}>Search</button>
           </section>
