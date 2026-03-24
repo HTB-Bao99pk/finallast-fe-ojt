@@ -22,14 +22,24 @@
 //   AUTH_SERVICE_URL,
 // };
 
-// Central API gateway constant used across the frontend
-// Allow override via Vite env var `VITE_API_GATEWAY` (set in .env)
-export const API_GATE_WAY =  'https://api-gate-way.onrender.com';
+const normalizeUrl = (value: string) => value.replace(/\/+$/, "");
+
+// Central API gateway constant used across the frontend.
+// DEV: requests should go through Vite proxy (/api) to avoid CORS.
+export const API_GATE_WAY = normalizeUrl(
+  import.meta.env.VITE_API_GATEWAY || "https://api-gate-way.onrender.com"
+);
 export const API_GATEWAY = API_GATE_WAY;
 
-// Auth Service URL - Real backend for authentication
-// Allow override via Vite env var `VITE_AUTH_SERVICE_URL` (set in .env)
-export const AUTH_SERVICE_URL = import.meta.env.VITE_AUTH_SERVICE_URL || 'https://auth-service-wq2a.onrender.com';
+// Auth service base.
+// DEV: keep empty so `${AUTH_SERVICE_URL}/api/...` becomes `/api/...` and uses Vite proxy.
+export const AUTH_SERVICE_URL = import.meta.env.DEV
+  ? ""
+  : normalizeUrl(
+      import.meta.env.VITE_AUTH_SERVICE_URL ||
+        import.meta.env.VITE_API_GATEWAY ||
+        "https://api-gate-way.onrender.com"
+    );
 
 // Service endpoint prefixes
 export const API_ENDPOINT = {
