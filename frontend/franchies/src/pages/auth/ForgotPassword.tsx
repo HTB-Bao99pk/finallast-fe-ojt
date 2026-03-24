@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Coffee, Mail, ArrowLeft, CheckCircle, Loader } from 'lucide-react';
-import forgotPasswordService from '../../services/ForgotPasswordService';
+import forgotPasswordService from '../../services/ForgotPassword';
 
 export function ForgotPassword() {
   const [email, setEmail] = useState<string>('');

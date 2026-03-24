@@ -1,14 +1,20 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { http } from "../../../utils/axiosClient";
+import { getShiftsByDate as getShiftsByDateService } from "../../../services/shiftService";
 
 async function fetchShiftsByDate(date) {
-    return http(`/shifts?date=${date}`);
+    return getShiftsByDateService(date);
 }
-
 const getTodayDateLocal = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const getInitialAttendanceDate = () => {
+    try {
+        const dateFromQuery = new URLSearchParams(window.location.search).get("date");
+        if (dateFromQuery) return dateFromQuery;
+    } catch (e) { /* ignore */ }
+    return getTodayDateLocal();
 };
 
 const formatTime = (time) => {
@@ -101,7 +107,7 @@ function ShiftCard({ shift, onClick, highlight = false, innerRef = null }) {
 
 export default function Attendance() {
     const navigate = useNavigate();
-    const [date, setDate] = useState(getTodayDateLocal());
+    const [date, setDate] = useState(getInitialAttendanceDate());
     const [shifts, setShifts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -119,9 +125,7 @@ export default function Attendance() {
         try {
             const params = new URLSearchParams(window.location.search);
             const sid = params.get("shiftId");
-            const d = params.get("date");
             if (sid) setTargetShiftId(sid);
-            if (d) setDate(d);
         } catch (e) { /* ignore */ }
     }, []);
 
@@ -176,4 +180,7 @@ export default function Attendance() {
         </div>
     );
 }
+
+
+
 

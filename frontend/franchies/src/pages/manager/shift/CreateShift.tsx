@@ -2,14 +2,19 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, CalendarPlus, Clock, MapPin, Layers, PlusCircle, Trash2, CalendarDays } from "lucide-react";
 import { http } from "../../../utils/axiosClient";
+import { getLoggedInBranchId } from "../../../utils/branch";
 
 async function createShift(dataBody, user = 'admin_01') {
-    const payload = { ...dataBody, branchId: 'BR-001' };
+    const branchId = getLoggedInBranchId();
+    const payload = { ...dataBody, ...(branchId ? { branchId } : {}) };
     return http('/shifts', {
         method: 'POST',
         body: JSON.stringify(payload),
     });
 }
+
+const CURRENT_BRANCH_ID = getLoggedInBranchId() || "";
+const CURRENT_BRANCH_LABEL = CURRENT_BRANCH_ID ? `${CURRENT_BRANCH_ID} (Current Manager Branch)` : "Current manager branch";
 
 export default function CreateShift() {
     const navigate = useNavigate();
@@ -21,13 +26,13 @@ export default function CreateShift() {
         date: "",
         startTime: "",
         endTime: "",
-        branchId: "BR-001"
+        branchId: CURRENT_BRANCH_ID
     });
 
     const [bulkData, setBulkData] = useState({
         startDate: "",
         endDate: "",
-        branchId: "BR-001",
+        branchId: CURRENT_BRANCH_ID,
         shifts: [{ startTime: "07:00", endTime: "12:00" }]
     });
 
@@ -43,7 +48,7 @@ export default function CreateShift() {
                 date: singleData.date,
                 startTime: singleData.startTime + ":00",
                 endTime: singleData.endTime + ":00",
-                branchId: "BR-001"
+                branchId: CURRENT_BRANCH_ID
             });
             alert("Shift created successfully!");
             navigate("/manager/shifts");
@@ -95,7 +100,7 @@ export default function CreateShift() {
             for (const date of dates) {
                 for (const shift of bulkData.shifts) {
                     if (shift.startTime && shift.endTime) {
-                        promises.push(createShift({ date, startTime: shift.startTime + ":00", endTime: shift.endTime + ":00", branchId: "BR-001" }));
+                        promises.push(createShift({ date, startTime: shift.startTime + ":00", endTime: shift.endTime + ":00", branchId: CURRENT_BRANCH_ID }));
                     }
                 }
             }
@@ -162,7 +167,7 @@ export default function CreateShift() {
                             <label className="block text-sm font-bold text-gray-700 mb-2">Branch <span className="text-red-500">*</span></label>
                             <div className="relative">
                                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><MapPin className="h-5 w-5 text-gray-400" /></div>
-                                <input type="text" value="BR-001 (Ho Chi Minh Central)" disabled className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-500 cursor-not-allowed outline-none font-medium" />
+                                <input type="text" value={CURRENT_BRANCH_LABEL} disabled className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-500 cursor-not-allowed outline-none font-medium" />
                             </div>
                         </div>
                         <div className="pt-4 border-t border-gray-100 flex justify-end">
@@ -195,7 +200,7 @@ export default function CreateShift() {
                             <label className="block text-sm font-bold text-gray-700 mb-2">Branch <span className="text-red-500">*</span></label>
                             <div className="relative">
                                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><MapPin className="h-5 w-5 text-gray-400" /></div>
-                                <input type="text" value="BR-001 (Ho Chi Minh Central)" disabled className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-500 cursor-not-allowed outline-none font-medium" />
+                                <input type="text" value={CURRENT_BRANCH_LABEL} disabled className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-500 cursor-not-allowed outline-none font-medium" />
                             </div>
                         </div>
                         <div className="space-y-4">

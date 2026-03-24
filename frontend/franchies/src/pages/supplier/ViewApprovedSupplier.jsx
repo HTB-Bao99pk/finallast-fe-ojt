@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye } from "lucide-react";
-import { getApprovedSuppliers } from "../../api/supplierApi";
+import { getApprovedSuppliers } from "../../services/supplierService";
 
 export default function ViewApprovedSupplier() {
     const navigate = useNavigate();

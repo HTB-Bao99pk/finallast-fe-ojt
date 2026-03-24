@@ -4,11 +4,8 @@ import { useAuth } from "../../../context/AuthContext";
 import {
   Search,
   Plus,
-  Edit2,
-  Eye,
   ChevronLeft,
   ChevronRight,
-  Filter,
 } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -25,12 +22,12 @@ import {
   getAllCustomerProfiles,
   lockCustomerAccount,
   unlockCustomerAccount
-} from "../../../features/customer/api/customerApi";
+} from "../../../services/CustomerService";
 import {
   changeUserRole,
   deactivateUser,
   deleteUser,
-} from "../../../features/auth/api/userManagementApi";
+} from "../../../services/UserManagementService";
 import api from "../../../api/axios";
 import { CreateCustomerModal } from "./CreateCustomerModal";
 import { ChangeRoleModal } from "./ChangeRoleModal";
@@ -491,7 +488,7 @@ export default function AdminCustomerListPage() {
           className="flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white"
         >
           <Plus className="w-4 h-4" />
-          Add Role
+          Create Account
         </Button>
       </div>
 
@@ -610,7 +607,6 @@ export default function AdminCustomerListPage() {
                   <TableHead>Phone</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Joined</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -656,43 +652,29 @@ export default function AdminCustomerListPage() {
                         {getStatusLabel(customer.status)}
                       </span>
                     </TableCell>
-                    <TableCell className="text-sm text-gray-600">
-                      {customer.memberSince
-                        ? new Date(customer.memberSince).toLocaleDateString(
-                            "en-US"
-                          )
-                        : "-"}
-                    </TableCell>
                     <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            navigate(
-                              `/admin/customers/${customer.id}/view`,
-                              { state: { customer } }
-                            )
-                          }
-                          title="View details"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            navigate(
-                              `/admin/customers/${customer.id}/edit`,
-                              { state: { customer } }
-                            )
-                          }
-                          title="Edit"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </Button>
-                        <ActionDropdown
+                      <ActionDropdown
                           actions={[
+                            {
+                              label: "View",
+                              onClick: () =>
+                                navigate(
+                                  `/admin/customers/${customer.id}/view`,
+                                  { state: { customer } }
+                                ),
+                              type: "detail",
+                              disabled: isActionLoading,
+                            },
+                            {
+                              label: "Edit",
+                              onClick: () =>
+                                navigate(
+                                  `/admin/customers/${customer.id}/edit`,
+                                  { state: { customer } }
+                                ),
+                              type: "detail",
+                              disabled: isActionLoading,
+                            },
                             {
                               label: "Change Role",
                               onClick: () => {
@@ -730,15 +712,6 @@ export default function AdminCustomerListPage() {
                                 disabled: isActionLoading,
                               },
                             ] : []),
-                            // ✅ DEACTIVATE ACTION - Available only for active accounts
-                            ...(customer.status === "ACTIVE" ? [
-                              {
-                                label: "Deactivate",
-                                onClick: () => handleDeactivateClick(customer.id),
-                                type: "danger",
-                                disabled: isActionLoading,
-                              },
-                            ] : []),
                             {
                               label: "Delete",
                               onClick: () => handleDeleteClick(customer.id),
@@ -747,7 +720,6 @@ export default function AdminCustomerListPage() {
                             },
                           ]}
                         />
-                      </div>
                     </TableCell>
                   </TableRow>
                   );

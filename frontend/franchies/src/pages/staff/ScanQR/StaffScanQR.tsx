@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Html5QrcodeScanner } from "html5-qrcode";
-import { checkRedemption } from "../../../services/redemptionService";
-import type { QRCheckResponse } from "../../../types/redemption";
+import { checkRedemption } from "../../../services/RedemptionService";
+import type { QRCheckResponse } from "../../../types/Redemption";
 import "./StaffScanQR.css";
 
 type OrderInfo = {
@@ -18,6 +18,7 @@ type PopupState = {
 }
 
 export default function StaffScanQR() {
+  const scannerRef = useRef<Html5QrcodeScanner | null>(null);
 
   /* MOCK STAFF */
   const staff = {
@@ -87,29 +88,54 @@ export default function StaffScanQR() {
   /* CAMERA SCANNER */
 
   useEffect(() => {
+    let disposed = false;
 
-    const scanner = new Html5QrcodeScanner(
-      "reader",
-      { fps: 10, qrbox: 300 },
-      false
-    );
+    const initTimer = window.setTimeout(async () => {
+      if (disposed) return;
 
-    scanner.render(
+      const readerElement = document.getElementById("reader");
+      if (!readerElement) return;
 
-      async (decodedText) => {
+      // Always tear down any stale scanner instance before creating a new one.
+      if (scannerRef.current) {
+        await scannerRef.current.clear().catch(() => {});
+        scannerRef.current = null;
+      }
 
-        const code = decodedText.replace("REDEEM:", "");
+      // Reset scanner container to avoid duplicated layers after hot reload/strict re-mount.
+      readerElement.innerHTML = "";
 
-        verifyCode(code);
+      const scanner = new Html5QrcodeScanner(
+        "reader",
+        { fps: 10, qrbox: { width: 280, height: 280 } },
+        false
+      );
 
-      },
+      scannerRef.current = scanner;
 
-      () => {}
-
-    );
+      scanner.render(
+        async (decodedText) => {
+          const code = decodedText.replace("REDEEM:", "");
+          verifyCode(code);
+        },
+        () => {}
+      );
+    }, 0);
 
     return () => {
-      scanner.clear().catch(() => {});
+      disposed = true;
+      window.clearTimeout(initTimer);
+
+      const currentScanner = scannerRef.current;
+      scannerRef.current = null;
+      if (currentScanner) {
+        currentScanner.clear().catch(() => {});
+      }
+
+      const cleanupReader = document.getElementById("reader");
+      if (cleanupReader) {
+        cleanupReader.innerHTML = "";
+      }
     };
 
   }, []);

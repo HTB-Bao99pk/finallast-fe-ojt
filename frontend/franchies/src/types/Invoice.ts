@@ -14,7 +14,8 @@ export interface postCheckoutRequest {
 }
 
 export interface postCreateInvoiceRequest {
-    customerId: number;
+    customerId: string | number;
+    items?: any[]; // Cart items for guest checkout
 }
 
 export interface InvoiceItemDetail {

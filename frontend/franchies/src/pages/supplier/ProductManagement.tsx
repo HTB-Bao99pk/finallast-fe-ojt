@@ -1,13 +1,11 @@
-// Đường dẫn file: src/pages/supplier/ProductManagement.tsx
-
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Plus } from "lucide-react";
-import { getProductsBySupplierId, searchSupplierProducts, updateSupplierProduct } from "../../api/supplierApi";
+import { searchSupplierProducts, updateSupplierProduct } from "../../services/supplierService";
 import { useAuth } from "../../context/AuthContext";
 import "./ProductManagement.css";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 5;
 
 interface ProductFilterState {
   keyword: string;
@@ -22,11 +20,8 @@ interface ProductItem {
   id: string | number;
   productId: string | number;
   supplierId: string | number;
-  name: string;
-  unit: string;
-  pricePerUnit: number | string;
-  leadTimeDays: number | string | null;
-  minOrderQuantity: number | string;
+  price: number | string;
+  deliveryDateTimes: number | string | null;
   isActive: boolean;
 }
 
@@ -45,9 +40,7 @@ export default function ProductManagement() {
   const { supplierId: supplierIdParam } = useParams<{ supplierId: string }>();
   const { currentUser } = useAuth();
 
-  const normalizedRole = String(currentUser?.role || "").trim().toUpperCase().replace(/^ROLE_/, "");
-  const isAdminView = normalizedRole === "ADMIN" && !supplierIdParam;
-  const supplierId = supplierIdParam || (normalizedRole === "SUPPLIER" ? (currentUser?.supplierId || currentUser?.id) : undefined);
+  const supplierId = supplierIdParam || currentUser?.id;
 
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -64,6 +57,20 @@ export default function ProductManagement() {
   const [editIsActive, setEditIsActive] = useState(true);
   const [savingEdit, setSavingEdit] = useState(false);
 
+  const userName = currentUser?.username || "Supplier Portal";
+  const userRole = currentUser?.role || "Supplier";
+
+  const avatarText = useMemo(() => {
+    const text = String(userName || "SP")
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((item) => item.charAt(0).toUpperCase())
+      .join("");
+
+    return text || "SP";
+  }, [userName]);
+
   const formatPrice = (value: number | string | null | undefined) =>
     new Intl.NumberFormat("vi-VN", {
       style: "currency",
@@ -72,7 +79,7 @@ export default function ProductManagement() {
 
   const loadProducts = useCallback(
     async (pageNumber = 0, selectedFilters: ProductFilterState = DEFAULT_FILTERS) => {
-      if (!isAdminView && !supplierId) {
+      if (!supplierId) {
         setErrorMessage("Missing supplierId. Please open this page with /supplier/products/:supplierId");
         setProducts([]);
         setPage(0);
@@ -88,29 +95,9 @@ export default function ProductManagement() {
         const sortDir = String(sortDirRaw).toLowerCase() === "asc" ? "asc" : "desc";
         const normalizedKeyword = selectedFilters.keyword.trim();
 
-        const hasAdvancedFilters =
-          normalizedKeyword !== "" ||
-          selectedFilters.minPrice !== "" ||
-          selectedFilters.maxPrice !== "" ||
-          selectedFilters.deliveryDateTimes !== "" ||
-          selectedFilters.isActive !== "" ||
-          selectedFilters.sort !== DEFAULT_FILTERS.sort;
-
-        if (!isAdminView && supplierId && !hasAdvancedFilters) {
-          const result = await getProductsBySupplierId(supplierId, {
-            page: pageNumber,
-            size: PAGE_SIZE,
-          });
-
-          setProducts(Array.isArray(result?.content) ? result.content : []);
-          setTotalPages(typeof result?.totalPages === "number" ? result.totalPages : 0);
-          setPage(typeof result?.number === "number" ? result.number : pageNumber);
-          return;
-        }
-
         const result = await searchSupplierProducts({
           productId: normalizedKeyword !== "" ? normalizedKeyword : undefined,
-          supplierId: supplierId ?? undefined,
+          supplierId,
           minPrice: selectedFilters.minPrice !== "" ? selectedFilters.minPrice : undefined,
           maxPrice: selectedFilters.maxPrice !== "" ? selectedFilters.maxPrice : undefined,
           deliveryDateTimes:
@@ -141,7 +128,7 @@ export default function ProductManagement() {
         setLoading(false);
       }
     },
-    [isAdminView, supplierId]
+    [supplierId]
   );
 
   useEffect(() => {
@@ -163,8 +150,7 @@ export default function ProductManagement() {
   };
 
   const handleToggleStatus = async (product: ProductItem) => {
-    const targetSupplierId = supplierId ?? product.supplierId;
-    if (!targetSupplierId) return;
+    if (!supplierId) return;
 
     const nextStatus = !product.isActive;
     const actionText = nextStatus ? "enable" : "disable";
@@ -174,10 +160,9 @@ export default function ProductManagement() {
     }
 
     try {
-      // Gọi API với dataBody gửi lên cho Update (sửa lại theo DTO backend nếu backend mong đợi tên biến khác, mặc định DTO đang lấy price và deliveryDateTimes trong request update)
-      await updateSupplierProduct(targetSupplierId, product.productId, {
-        price: Number(product.pricePerUnit),
-        deliveryDateTimes: Number(product.leadTimeDays),
+      await updateSupplierProduct(supplierId, product.productId, {
+        price: Number(product.price),
+        deliveryDateTimes: Number(product.deliveryDateTimes),
         isActive: nextStatus,
       });
 
@@ -189,8 +174,8 @@ export default function ProductManagement() {
 
   const openEditModal = (product: ProductItem) => {
     setEditingProduct(product);
-    setEditPrice(String(product.pricePerUnit ?? ""));
-    setEditDeliveryDateTimes(String(product.leadTimeDays ?? 1));
+    setEditPrice(String(product.price ?? ""));
+    setEditDeliveryDateTimes(String(product.deliveryDateTimes ?? 1));
     setEditIsActive(Boolean(product.isActive));
   };
 
@@ -202,13 +187,7 @@ export default function ProductManagement() {
   const handleEditSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!editingProduct) {
-      return;
-    }
-
-    const targetSupplierId = supplierId ?? editingProduct.supplierId;
-    if (!targetSupplierId) {
-      setErrorMessage("Missing supplierId for this product.");
+    if (!supplierId || !editingProduct) {
       return;
     }
 
@@ -229,7 +208,7 @@ export default function ProductManagement() {
       setSavingEdit(true);
       setErrorMessage("");
 
-      await updateSupplierProduct(targetSupplierId, editingProduct.productId, {
+      await updateSupplierProduct(supplierId, editingProduct.productId, {
         price: nextPrice,
         deliveryDateTimes: nextDeliveryDateTimes,
         isActive: editIsActive,
@@ -256,11 +235,6 @@ export default function ProductManagement() {
   };
 
   const handleAddProduct = () => {
-    if (isAdminView) {
-      setErrorMessage("Admin global view has no single supplier context. Open a supplier detail page to add product.");
-      return;
-    }
-
     if (!supplierId) {
       setErrorMessage("Missing supplierId. Please open this page with /supplier/:supplierId/products");
       return;
@@ -268,7 +242,7 @@ export default function ProductManagement() {
 
     const createPath = location.pathname.startsWith("/admin/")
       ? `/admin/suppliers/${supplierId}/products/create`
-      : `/supplier/products/create`;
+      : `/supplier/${supplierId}/products/create`;
 
     navigate(createPath);
   };
@@ -292,7 +266,7 @@ export default function ProductManagement() {
               type="text"
               value={filters.keyword}
               onChange={(event) => setFilters({ ...filters, keyword: event.target.value })}
-              placeholder={isAdminView ? "Search by productId (all suppliers)..." : "Search by productId or supplierId..."}
+              placeholder="Search by productId or supplierId..."
             />
             <button type="button" onClick={handleSearch}>Search</button>
           </section>
@@ -304,9 +278,8 @@ export default function ProductManagement() {
                   <tr>
                     <th>ProductId</th>
                     <th>Product Name</th>
-                    <th>Price/Unit</th>
-                    <th>Lead Time</th>
-                    <th>Min Order Qty</th>
+                    <th>Price</th>
+                    <th>Delivery Date Times</th>
                     <th>Status</th>
                     <th className="actions">Actions</th>
                   </tr>
@@ -315,23 +288,19 @@ export default function ProductManagement() {
                 <tbody>
                   {loading ? (
                     <tr>
-                      <td colSpan={7} className="empty">Loading...</td>
+                      <td colSpan={6} className="empty">Loading...</td>
                     </tr>
                   ) : products.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="empty">No products found</td>
+                      <td colSpan={6} className="empty">No products found</td>
                     </tr>
                   ) : (
                     products.map((item) => (
                       <tr key={item.id ?? item.productId}>
                         <td>{item.productId}</td>
-                        <td>
-                          <div>{item.name}</div>
-                          <div style={{fontSize: '0.85em', color: '#666'}}>Unit: {item.unit}</div>
-                        </td>
-                        <td>{formatPrice(item.pricePerUnit)}</td>
-                        <td>{item.leadTimeDays ?? "-"} Days</td>
-                        <td>{item.minOrderQuantity ?? "-"}</td>
+                        <td>{item.productName}</td>
+                        <td>{formatPrice(item.price)}</td>
+                        <td>{item.deliveryDateTimes ?? "-"}</td>
                         <td>
                           <span className={`spm-status ${item.isActive ? "active" : "inactive"}`}>
                             {item.isActive ? "Active" : "Inactive"}
@@ -403,7 +372,7 @@ export default function ProductManagement() {
                   </label>
 
                   <label className="spm-modal-field">
-                    <span>Price (VND)</span>
+                    <span>Price</span>
                     <input
                       type="number"
                       min={0}
@@ -415,7 +384,7 @@ export default function ProductManagement() {
                   </label>
 
                   <label className="spm-modal-field">
-                    <span>Lead Time (Days)</span>
+                    <span>Delivery Date Times</span>
                     <input
                       type="number"
                       min={1}

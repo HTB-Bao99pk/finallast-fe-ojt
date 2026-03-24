@@ -28,8 +28,8 @@ import {
   lockCustomerAccount,
   unlockCustomerAccount,
   changeCustomerStatus,
-} from "../../../features/customer/api/customerApi";
-import type { Customer, AuditLogEntry, Order } from "../../../types/customer.types";
+} from "../../../services/CustomerService";
+import type { Customer, AuditLogEntry, Order } from "../../../types/customer";
 
 export default function AdminCustomerDetailPage() {
   const { customerId } = useParams<{ customerId: string }>();

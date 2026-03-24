@@ -2,20 +2,22 @@ import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, CalendarPlus, Clock, MapPin } from "lucide-react";
 import { http } from "../../../utils/axiosClient";
+import { getLoggedInBranchId } from "../../../utils/branch";
 
 async function getShiftById(id) {
     return http(`/shifts/${id}`);
 }
 
 async function updateShift(id, dataBody, user = 'admin_01') {
-    const payload = { ...dataBody, branchId: 'BR-001' };
+    const branchId = getLoggedInBranchId();
+    const payload = { ...dataBody, ...(branchId ? { branchId } : {}) };
     return http(`/shifts/${id}`, {
         method: 'PUT',
         body: JSON.stringify(payload),
     });
 }
 
-const CURRENT_BRANCH_ID = "BR-001";
+const CURRENT_BRANCH_ID = getLoggedInBranchId() || "";
 const CURRENT_BRANCH_NAME = "Ho Chi Minh Central";
 
 export default function UpdateShift() {

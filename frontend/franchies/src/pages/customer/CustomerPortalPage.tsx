@@ -1,34 +1,74 @@
-﻿import { useState, useEffect, type ChangeEvent } from "react";
+import { useState, useEffect } from "react";
+import type { ChangeEvent } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { Home, User, Zap, MapPin, History, Settings, Edit2 } from "lucide-react";
+import { Home, User, Activity, MapPin, History, Settings, Edit2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Badge } from "../../components/ui/badge";
 import { Separator } from "../../components/ui/separator";
 import {
-  // ⚠️ NOTE: getCurrentCustomerProfile, updateCustomerDetails, createCustomerBridge
-  // are INTERNAL-ONLY endpoints - NOT used in UI
+  getCurrentCustomerProfile,
+  updateCustomerInfo,
   viewCustomerActivity,
   getCustomerAddresses,
   getCustomerAuditLogs,
   updateCustomerPreferences,
-} from "../../features/customer/api/customerApi";
-import type {
-  Customer,
-  Activity,
-  Address,
-  AuditLog,
-  Preferences,
-} from "../../types/customer.types";
+} from "../../services/CustomerService";
+
+interface Customer {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  avatar?: string;
+  loyaltyPoints: number;
+  status: string;
+  memberSince: string;
+  totalOrders: number;
+  totalSpent: number;
+  lastOrderDate?: string;
+  membershipTier: string;
+}
+
+interface Activity {
+  id: number;
+  action: string;
+  description: string;
+  timestamp: string;
+}
+
+interface Address {
+  id: number;
+  label: string;
+  street: string;
+  city: string;
+  isDefault: boolean;
+}
+
+interface AuditLog {
+  id: number;
+  action: string;
+  user: string;
+  date: string;
+}
+
+interface Preferences {
+  emailNotifications: boolean;
+  smsNotifications: boolean;
+  newsletters: boolean;
+  language: string;
+}
 
 const menuItems = [
   { id: "dashboard", label: "Dashboard", icon: Home, apiRef: "CUS-01, CUS-17" },
   { id: "profile", label: "Profile", icon: User, apiRef: "CUS-01, CUS-04" },
-  { id: "activity", label: "Activity", icon: Zap, apiRef: "CUS-14" },
+  { id: "activity", label: "Activity", icon: Activity, apiRef: "CUS-14" },
   { id: "addresses", label: "Addresses", icon: MapPin, apiRef: "CUS-19" },
   { id: "audit", label: "Audit", icon: History, apiRef: "CUS-18" },
   { id: "settings", label: "Settings", icon: Settings, apiRef: "CUS-20" },
 ];
 
-// ── Dashboard View ────────────────────────────────────────────────────────────
+// -- Dashboard View ------------------------------------------------------------
 function DashboardView({ customer }: { customer: Customer | null }) {
   if (!customer) return null;
 
@@ -48,7 +88,7 @@ function DashboardView({ customer }: { customer: Customer | null }) {
         <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
           <p className="text-xs text-purple-600 uppercase font-semibold">Total Spent</p>
           <p className="text-3xl font-bold text-purple-900 mt-2">
-            {customer.totalSpent ? (customer.totalSpent / 1000000).toFixed(1) : 0}M đ
+            {customer.totalSpent ? (customer.totalSpent / 1000000).toFixed(1) : 0}M d
           </p>
         </div>
         <div className="bg-gradient-to-br from-amber-50 to-amber-100 rounded-lg p-4 border border-amber-200">
@@ -64,23 +104,17 @@ function DashboardView({ customer }: { customer: Customer | null }) {
         <div className="space-y-3">
           <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
             <span className="text-sm text-gray-600">Status</span>
-            <span className={`inline-flex px-2 py-1 rounded text-xs font-medium ${
-              customer.status === "ACTIVE" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
-            }`}>
+            <Badge className={customer.status === "Active" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}>
               {customer.status}
-            </span>
+            </Badge>
           </div>
           <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
             <span className="text-sm text-gray-600">Membership Tier</span>
-            <span className="inline-flex px-2 py-1 rounded text-xs font-medium bg-amber-100 text-amber-800">
-              {customer.membershipTier || "Standard"}
-            </span>
+            <Badge className="bg-amber-100 text-amber-800">{customer.membershipTier || "Standard"}</Badge>
           </div>
           <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
             <span className="text-sm text-gray-600">Email Verified</span>
-            <span className="inline-flex px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800">
-              ✓ Yes
-            </span>
+            <Badge className="bg-blue-100 text-blue-800">? Yes</Badge>
           </div>
         </div>
       </div>
@@ -88,75 +122,112 @@ function DashboardView({ customer }: { customer: Customer | null }) {
   );
 }
 
-// ── Profile View (CUS-01, CUS-04) ─────────────────────────────────────────
-function ProfileView({ customer }: { customer: Customer | null }) {
-  if (!customer) return null;
+// -- Profile View (CUS-01, CUS-04) -----------------------------------------
+function ProfileView({ customer, onUpdate }: { customer: Customer | null; onUpdate: (data: Customer) => void }) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [formData, setFormData] = useState<Customer>(customer || {} as Customer);
+  const [saving, setSaving] = useState(false);
+
+  const handleChange = (key: keyof Customer, value: any) => {
+    setFormData({ ...formData, [key]: value });
+  };
+
+  const handleSave = async (): Promise<void> => {
+    try {
+      setSaving(true);
+      await updateCustomerInfo(customer?.id || "current", formData);
+      onUpdate(formData);
+      setIsEditing(false);
+    } catch (error) {
+      console.error("Error updating:", error);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold text-gray-900">Profile Information</h2>
-        <div className="flex items-center gap-2">
-          <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded">Read-Only</span>
-          {/* Edit button disabled - no public update endpoint */}
-          <Button
-            disabled
-            size="sm"
-            className="cursor-not-allowed"
-            title="Profile updates not available - waiting for public API endpoint"
-          >
-            <Edit2 className="w-4 h-4 mr-2" />Edit
-          </Button>
-        </div>
+        <Button onClick={() => setIsEditing(!isEditing)} variant={isEditing ? "destructive" : "default"} size="sm">
+          {isEditing ? "Cancel" : <><Edit2 className="w-4 h-4 mr-2" />Edit</>}
+        </Button>
       </div>
 
       <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
-        <div className="p-3 bg-blue-50 border border-blue-200 rounded text-sm text-blue-900">
-          📌 Profile information is synced from your authentication session.
-          Updates require a public API endpoint from the backend.
-        </div>
-
         {[
-          { label: "ID", key: "id" },
           { label: "Name", key: "name" },
-          { label: "Email", key: "email" },
+          // { label: "Email", key: "email" }, // Hidden
           { label: "Phone", key: "phone" },
           { label: "Address", key: "address" },
           { label: "Status", key: "status" },
         ].map((field) => (
           <div key={field.key}>
             <label className="text-sm font-medium text-gray-700">{field.label}</label>
-            <p className="mt-1 p-2 bg-gray-50 rounded text-gray-900 font-mono text-sm">
-              {customer[field.key as keyof Customer] || "-"}
-            </p>
+            {isEditing ? (
+              <Input
+                type="text"
+                value={formData[field.key as keyof Customer] || ""}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => handleChange(field.key as keyof Customer, e.target.value)}
+                className="mt-1"
+              />
+            ) : (
+              <p className="mt-1 p-2 bg-gray-50 rounded text-gray-900">{formData[field.key as keyof Customer] || "-"}</p>
+            )}
           </div>
         ))}
+
+        {isEditing && (
+          <Button onClick={handleSave} disabled={saving} className="w-full mt-6">
+            {saving ? "Saving..." : "Save Changes"}
+          </Button>
+        )}
       </div>
     </div>
   );
 }
 
-// ── Activity View (CUS-14) ────────────────────────────────────────────────
+// -- Activity View (CUS-14) ------------------------------------------------
 function ActivityView({ customer }: { customer: Customer | null }) {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const customerId = customer?.id;
+    if (!customerId) {
+      setActivities([]);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
     const loadActivity = async (): Promise<void> => {
+      setLoading(true);
       try {
-        const res = await viewCustomerActivity(customer?.id || "current");
-        setActivities((res.data as any).activities?.length > 0 ? (res.data as any).activities : [
+        const res = await viewCustomerActivity(customerId);
+        const nextActivities = (res.data as any).activities?.length > 0 ? (res.data as any).activities : [
           { id: 1, action: "Placed Order", description: "OD-24061", timestamp: "2026-03-15 15:25" },
           { id: 2, action: "Logged In", description: "From Chrome", timestamp: "2026-03-15 10:00" },
           { id: 3, action: "Updated Profile", description: "Changed phone number", timestamp: "2026-03-14 14:30" },
-        ]);
+        ];
+        if (!cancelled) {
+          setActivities(nextActivities);
+        }
       } catch (error) {
         console.error("Error loading activity:", error);
+        if (!cancelled) {
+          setActivities([]);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
-    loadActivity();
+    void loadActivity();
+    return () => {
+      cancelled = true;
+    };
   }, [customer?.id]);
 
   return (
@@ -184,24 +255,47 @@ function ActivityView({ customer }: { customer: Customer | null }) {
   );
 }
 
-// ── Addresses View (CUS-19) ───────────────────────────────────────────────
+// -- Addresses View (CUS-19) -----------------------------------------------
 function AddressesView({ customer }: { customer: Customer | null }) {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const customerId = customer?.id;
+    if (!customerId) {
+      setAddresses([]);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
     const loadAddresses = async (): Promise<void> => {
+      setLoading(true);
       try {
-        const res = await getCustomerAddresses(customer?.id || "current");
-        setAddresses((res.data as any).addresses?.length > 0 ? (res.data as any).addresses : []);
+        const res = await getCustomerAddresses(customerId);
+        const nextAddresses = (res.data as any).addresses?.length > 0 ? (res.data as any).addresses : [
+          { id: 1, label: "Home", street: "123 Main St", city: "HCMC", isDefault: true },
+          { id: 2, label: "Office", street: "456 Work Ave", city: "HCMC", isDefault: false },
+        ];
+        if (!cancelled) {
+          setAddresses(nextAddresses);
+        }
 
       } catch (error) {
         console.error("Error loading addresses:", error);
+        if (!cancelled) {
+          setAddresses([]);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
-    loadAddresses();
+    void loadAddresses();
+    return () => {
+      cancelled = true;
+    };
   }, [customer?.id]);
 
   return (
@@ -210,17 +304,13 @@ function AddressesView({ customer }: { customer: Customer | null }) {
 
       {loading ? (
         <p className="text-gray-500">Loading...</p>
-      ) : addresses.length === 0 ? (
-        <p className="text-gray-500 text-center py-8">No addresses found</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {addresses.map((addr) => (
             <div key={addr.id} className="bg-white rounded-lg border border-gray-200 p-4">
               <div className="flex justify-between items-start mb-2">
                 <p className="font-semibold text-gray-900">{addr.label}</p>
-                {addr.isDefault && (
-                  <span className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded">Default</span>
-                )}
+                {addr.isDefault && <Badge className="bg-blue-100 text-blue-800 text-xs">Default</Badge>}
               </div>
               <p className="text-sm text-gray-600">{addr.street}</p>
               <p className="text-sm text-gray-600">{addr.city}</p>
@@ -232,27 +322,47 @@ function AddressesView({ customer }: { customer: Customer | null }) {
   );
 }
 
-// ── Audit Logs View (CUS-18) ──────────────────────────────────────────────
+// -- Audit Logs View (CUS-18) ----------------------------------------------
 function AuditView({ customer }: { customer: Customer | null }) {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const customerId = customer?.id;
+    if (!customerId) {
+      setLogs([]);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
     const loadLogs = async (): Promise<void> => {
+      setLoading(true);
       try {
-        const res = await getCustomerAuditLogs(customer?.id || "current");
-        setLogs((res.data as any).logs?.length > 0 ? (res.data as any).logs : [
+        const res = await getCustomerAuditLogs(customerId);
+        const nextLogs = (res.data as any).logs?.length > 0 ? (res.data as any).logs : [
           { id: 1, action: "Login", user: "System", date: "2026-03-15 10:00" },
           { id: 2, action: "Profile Updated", user: "User", date: "2026-03-14 14:30" },
-        ]);
+        ];
+        if (!cancelled) {
+          setLogs(nextLogs);
+        }
 
       } catch (error) {
         console.error("Error loading logs:", error);
+        if (!cancelled) {
+          setLogs([]);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
-    loadLogs();
+    void loadLogs();
+    return () => {
+      cancelled = true;
+    };
   }, [customer?.id]);
 
   return (
@@ -278,7 +388,7 @@ function AuditView({ customer }: { customer: Customer | null }) {
   );
 }
 
-// ── Settings View (CUS-20) ─────────────────────────────────────────────
+// -- Settings View (CUS-20) ---------------------------------------------
 function SettingsView({ customer }: { customer: Customer | null }) {
   const [preferences, setPreferences] = useState<Preferences>({
     emailNotifications: true,
@@ -309,7 +419,7 @@ function SettingsView({ customer }: { customer: Customer | null }) {
 
       {saved && (
         <div className="p-3 bg-green-100 text-green-800 rounded-lg text-sm">
-          ✓ Preferences saved successfully
+          ? Preferences saved successfully
         </div>
       )}
 
@@ -339,12 +449,12 @@ function SettingsView({ customer }: { customer: Customer | null }) {
             onChange={(e: ChangeEvent<HTMLSelectElement>) => setPreferences({ ...preferences, language: e.target.value })}
             className="mt-2 w-full border border-gray-300 rounded px-3 py-2"
           >
-            <option value="vi">Tiếng Việt</option>
+            <option value="vi">Ti?ng Vi?t</option>
             <option value="en">English</option>
           </select>
         </div>
 
-        <Button onClick={handleSave} size="lg" className="w-full mt-6">
+        <Button onClick={handleSave} className="w-full mt-6">
           Save Preferences
         </Button>
       </div>
@@ -352,50 +462,50 @@ function SettingsView({ customer }: { customer: Customer | null }) {
   );
 }
 
-// ── Main Component ────────────────────────────────────────────────────────
+// -- Main Component --------------------------------------------------------
 export default function CustomerPortalPage() {
   const { user } = useAuth();
+  const userId = (user as any)?.id;
+  const userRole = String((user as any)?.role || "");
+  const userName = (user as any)?.username;
+  const userEmail = (user as any)?.email;
   const [activeView, setActiveView] = useState("dashboard");
   const [customer, setCustomer] = useState<Customer | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // ⚠️ IMPORTANT: Customer data should come from AuthContext
-    // NOT from internal auth-service endpoints
-    
-    const userRole = (user as any)?.role || '';
-    const isCustomer = userRole.toUpperCase() === 'CUSTOMER';
-    
-    if (!user || !user.id || !isCustomer) {
-      setLoading(false);
-      return;
-    }
-
-    // Load customer data from AuthContext user object
-    // This is the authenticated user's info from login
-    const customerData: Customer = {
-      id: user.id,
-      name: (user as any).username || "Customer",
-      email: (user as any).email || (user as any).raw?.email || "customer@example.com",
-      phone: (user as any).phone || "Not provided",
-      address: (user as any).address || "Not provided",
-      status: "ACTIVE",
-      franchiseId: (user as any).raw?.franchiseId || (user as any).franchiseId || "00000000-0000-0000-0000-000000000001",
-      marketingOptin: true,
-      isFirstLogin: (user as any).isFirstLogin ?? false,
-      role: "CUSTOMER",
+    const loadCustomer = async (): Promise<void> => {
+      const isCustomer = userRole.toUpperCase() === "CUSTOMER";
       
-      // UI extensions - TODO: Get from appropriate services
-      loyaltyPoints: 0,      // TODO: From loyalty service (public endpoint)
-      totalOrders: 0,        // TODO: From order service (public endpoint)
-      totalSpent: 0,         // TODO: From order service (public endpoint)
-      membershipTier: "Standard",
-      avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${(user as any).email || user.id}`,
-    };
+      if (!userId || !isCustomer) {
+        setCustomer(null);
+        setLoading(false);
+        return;
+      }
 
-    setCustomer(customerData);
-    setLoading(false);
-  }, [user]);
+      try {
+        const res = await getCurrentCustomerProfile(userId);
+        setCustomer(res.data as Customer);
+      } catch (error) {
+        console.error("Error loading customer:", error);
+        setCustomer({
+          id: userId,
+          name: userName || "Nguy?n Van A",
+          email: userEmail || "customer@example.com",
+          phone: "+84912345678",
+          loyaltyPoints: 2430,
+          totalOrders: 28,
+          totalSpent: 3250000,
+          memberSince: "2024-01-15",
+          status: "Active",
+          membershipTier: "Gold",
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadCustomer();
+  }, [userId, userRole, userName, userEmail]);
 
   if (loading) {
     return <div className="text-center py-12 text-gray-500">Loading customer data...</div>;
@@ -411,16 +521,12 @@ export default function CustomerPortalPage() {
           </div>
           <div className="flex-1">
             <h1 className="text-2xl font-bold text-gray-900">{customer?.name}</h1>
-            <p className="text-sm text-gray-600">{customer?.email}</p>
+            {/* <p className="text-sm text-gray-600">{customer?.email}</p> */}
             <div className="flex gap-2 mt-2">
-              <span className={`inline-flex px-2 py-1 rounded text-xs font-medium ${
-                customer?.status === "ACTIVE" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
-              }`}>
+              <Badge className={customer?.status === "Active" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}>
                 {customer?.status}
-              </span>
-              <span className="inline-flex px-2 py-1 rounded text-xs font-medium bg-amber-100 text-amber-800">
-                {customer?.membershipTier || "Standard"}
-              </span>
+              </Badge>
+              <Badge className="bg-amber-100 text-amber-800">{customer?.membershipTier || "Standard"}</Badge>
             </div>
           </div>
         </div>
@@ -443,7 +549,7 @@ export default function CustomerPortalPage() {
           </div>
           <div>
             <p className="text-xs text-gray-600 font-semibold">Total Spent</p>
-            <p className="text-sm font-bold text-green-600 mt-1">{customer?.totalSpent ? (customer.totalSpent / 1000000).toFixed(1) : 0}M đ</p>
+            <p className="text-sm font-bold text-green-600 mt-1">{customer?.totalSpent ? (customer.totalSpent / 1000000).toFixed(1) : 0}M d</p>
           </div>
         </div>
       </div>
@@ -489,4 +595,5 @@ export default function CustomerPortalPage() {
     </div>
   );
 }
+
 

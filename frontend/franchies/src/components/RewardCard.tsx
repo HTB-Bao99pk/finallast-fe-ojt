@@ -1,4 +1,4 @@
-import type { Reward } from '../types/reward';
+import type { Reward } from '../types/Reward';
 import './RewardCard.css';
 
 interface RewardCardProps {
@@ -6,79 +6,60 @@ interface RewardCardProps {
   onRedeem: (reward: Reward) => void;
 }
 
-const BASE_IMAGE_URL = "http://localhost:8083/api/v1/uploads/rewards/";
+// ✅ dùng env
+const BASE_IMAGE_URL = import.meta.env.VITE_API_GATEWAY + "/api/engagemnt-service/uploads/rewards/";
 
 const RewardCard = ({ reward, onRedeem }: RewardCardProps) => {
 
-  const getCategoryBadgeClass = (category: string) => {
-    switch (category) {
-      case 'Food & Drink':
-        return 'badge-food';
-      case 'Retail Items':
-        return 'badge-retail';
-      case 'Experiences':
-        return 'badge-experience';
-      case 'Gift Cards':
-        return 'badge-gift-card';
-      default:
-        return 'badge-default';
-    }
-  };
-
+  // ================= IMAGE =================
   const getImageSrc = (imageUrl: string) => {
     if (!imageUrl) return "/placeholder.png";
 
-    // Nếu là URL đầy đủ hoặc path tuyệt đối (ảnh giả)
+    // full URL
     if (imageUrl.startsWith("http") || imageUrl.startsWith("/")) {
       return imageUrl;
     }
 
-    // Nếu là tên file từ server (ảnh thật)
+    // file từ BE
     return BASE_IMAGE_URL + imageUrl;
   };
 
+  // ================= STATE =================
+  const isDisabled = !reward.active;
+
   return (
-    <div className="reward-card">
-      <div className="reward-image-container">
-        <img
-          src={getImageSrc(reward.imageUrl)}
-          alt={reward.name}
-          className="reward-image"
-        />
-
-        <span className={`category-badge ${getCategoryBadgeClass(reward.category)}`}>
-          {reward.category === 'Food & Drink' ? 'Food & Drink' :
-           reward.category === 'Retail Items' ? 'Retail' :
-           reward.category === 'Experiences' ? 'Experience' :
-           reward.category === 'Gift Cards' ? 'Gift Cards' : reward.category}
-        </span>
-
-        {!reward.inStock && (
-          <div className="out-of-stock-overlay">
-            <span className="out-of-stock-badge">Out of Stock</span>
-          </div>
-        )}
-      </div>
-
-      <div className="reward-content">
-        <h3 className="reward-name">{reward.name}</h3>
-        <p className="reward-description">{reward.description}</p>
-
-        <div className="reward-footer">
-          <span className="reward-points">
-            {reward.pointsCost.toLocaleString()} pts
+    <article className={`bg-white rounded-2xl border border-gray-200 overflow-hidden card-hover transition-all duration-300 ${isDisabled ? 'opacity-60' : ''}`} data-purpose="reward-card">
+      {/* IMAGE */}
+      <img 
+        alt={reward.name} 
+        className="w-full h-48 object-cover" 
+        src={getImageSrc(reward.imageUrl)} 
+      />
+      
+      {/* CONTENT */}
+      <div className="p-5">
+        <div className="flex justify-between items-start mb-2">
+          <h3 className="text-lg font-bold text-gray-900 leading-tight">
+            {reward.name}
+          </h3>
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+            {reward.requiredPoints.toLocaleString()} pts
           </span>
-
-          <button
-            className={`redeem-button ${!reward.inStock ? 'disabled' : ''}`}
-            onClick={() => onRedeem(reward)}
-            disabled={!reward.inStock}
-          >
-            Redeem
-          </button>
         </div>
+        
+        <p className="text-sm text-gray-500 mb-6">
+          {reward.description}
+        </p>
+        
+        <button 
+          className="w-full py-2.5 px-4 bg-[#00875A] hover:bg-[#00704A] text-white font-semibold rounded-xl transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+          onClick={() => onRedeem(reward)}
+          disabled={isDisabled}
+        >
+          {isDisabled ? 'Unavailable' : 'Redeem Offer'}
+        </button>
       </div>
-    </div>
+    </article>
   );
 };
 

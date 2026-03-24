@@ -1,15 +1,52 @@
 import React, { useState, useEffect } from 'react';
 import promotionService from '../../../services/PromotionService';
-import type { Promotion, CreatePromotionRequest } from '../../../services/PromotionService';
+import type { Promotion, CreatePromotionRequest } from '../../../types/Promotion';
 import './PromotionManagement.css';
 
 interface PromotionFormData {
-  franchiseId: number;
+  franchiseId: string;
   name: string;
   description: string;
   discountType: string;
   startDate: string;
   endDate: string;
+}
+
+const FRANCHISE_OPTIONS = [
+  { id: '3fa85f64-5717-4562-b3fc-2c963f66afa6', label: 'Capital Coffee Saigon' },
+  { id: 'd061c003-4593-4a3b-b9f5-eec2b6323cf9', label: 'Capital Coffee Hanoi' },
+];
+
+const getFranchiseLabel = (franchiseId: string) => {
+  const match = FRANCHISE_OPTIONS.find((item) => item.id === franchiseId);
+  return match?.label || `Franchise #${franchiseId}`;
+};
+
+function unwrapList<T>(payload: unknown): T[] {
+  if (Array.isArray(payload)) return payload as T[];
+
+  if (payload && typeof payload === 'object') {
+    const obj = payload as { data?: unknown; payload?: unknown };
+    if (Array.isArray(obj.data)) return obj.data as T[];
+    if (Array.isArray(obj.payload)) return obj.payload as T[];
+  }
+
+  return [];
+}
+
+function unwrapObject<T>(payload: unknown): T | null {
+  if (payload && typeof payload === 'object') {
+    const obj = payload as { data?: unknown; payload?: unknown };
+    if (obj.data && typeof obj.data === 'object' && !Array.isArray(obj.data)) {
+      return obj.data as T;
+    }
+    if (obj.payload && typeof obj.payload === 'object' && !Array.isArray(obj.payload)) {
+      return obj.payload as T;
+    }
+    return payload as T;
+  }
+
+  return null;
 }
 
 const PromotionManagement: React.FC = () => {
@@ -23,7 +60,7 @@ const PromotionManagement: React.FC = () => {
   const [selectedPromotion, setSelectedPromotion] = useState<Promotion | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<PromotionFormData>({
-    franchiseId: 0,
+    franchiseId: '',
     name: '',
     description: '',
     discountType: '',
@@ -35,21 +72,37 @@ const PromotionManagement: React.FC = () => {
   // Filter states
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [filterFranchise, setFilterFranchise] = useState<string>('ALL');
+  const [searchTerm, setSearchTerm] = useState('');
   
   // Dashboard data
   const [dashboard, setDashboard] = useState<any>(null);
   const [promotionStats, setPromotionStats] = useState<any>(null);
   const [promotionCoupons, setPromotionCoupons] = useState<any[]>([]);
+  const [openActionMenuId, setOpenActionMenuId] = useState<number | null>(null);
 
   useEffect(() => {
     fetchPromotions();
     fetchDashboard();
   }, []);
 
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (!target.closest('.actions-menu-wrap')) {
+        setOpenActionMenuId(null);
+      }
+    };
+
+    document.addEventListener('click', handleOutsideClick);
+    return () => {
+      document.removeEventListener('click', handleOutsideClick);
+    };
+  }, []);
+
   const fetchDashboard = async () => {
     try {
       const response = await promotionService.getPromotionDashboard();
-      setDashboard(response.data);
+      setDashboard(unwrapObject(response));
     } catch (err) {
       console.error('Error fetching dashboard:', err);
     }
@@ -62,16 +115,7 @@ const PromotionManagement: React.FC = () => {
       const response = await promotionService.getAllPromotions();
       
       console.log('API Response:', response);
-      
-      // Backend trả về trực tiếp array trong response.data
-      // Hoặc có thể wrap trong ApiResponse { data: [...] }
-      let data: Promotion[] = [];
-      
-      if (Array.isArray(response.data)) {
-        data = response.data;
-      } else if (response.data && Array.isArray((response.data as any).data)) {
-        data = (response.data as any).data;
-      }
+      const data = unwrapList<Promotion>(response);
       
       console.log('Promotions data:', data);
       setPromotions(data);
@@ -89,7 +133,7 @@ const PromotionManagement: React.FC = () => {
   const handleCreate = () => {
     setEditingId(null);
     setFormData({
-      franchiseId: 0,
+      franchiseId: '',
       name: '',
       description: '',
       discountType: '',
@@ -106,8 +150,8 @@ const PromotionManagement: React.FC = () => {
     const errors: string[] = [];
     
     // 1. Validate Franchise ID
-    if (!formData.franchiseId || formData.franchiseId <= 0) {
-      errors.push('Franchise ID phải lớn hơn 0');
+    if (!formData.franchiseId || formData.franchiseId.trim().length === 0) {
+      errors.push('Franchise ID không được để trống');
     }
     
     // 2. Validate Name
@@ -143,8 +187,6 @@ const PromotionManagement: React.FC = () => {
     if (formData.startDate && formData.endDate) {
       const start = new Date(formData.startDate);
       const end = new Date(formData.endDate);
-      const now = new Date();
-      
       // Check if dates are valid
       if (isNaN(start.getTime())) {
         errors.push('Ngày bắt đầu không hợp lệ');
@@ -212,7 +254,7 @@ const PromotionManagement: React.FC = () => {
         alert('✅ Tạo promotion thành công!');
       }
       
-      console.log('Response:', response.data);
+      console.log('Response:', response);
       
       // Success
       setShowModal(false);
@@ -220,7 +262,7 @@ const PromotionManagement: React.FC = () => {
       
       // Reset form
       setFormData({
-        franchiseId: 0,
+        franchiseId: '',
         name: '',
         description: '',
         discountType: '',
@@ -268,7 +310,7 @@ const PromotionManagement: React.FC = () => {
     
     const newFormData = {
       ...formData,
-      [name]: name === 'franchiseId' ? parseInt(value) || 0 : value
+      [name]: value
     };
     
     setFormData(newFormData);
@@ -294,7 +336,7 @@ const PromotionManagement: React.FC = () => {
   const handleViewDetail = async (promotion: Promotion) => {
     try {
       const response = await promotionService.getPromotionById(promotion.id);
-      setSelectedPromotion(response.data);
+      setSelectedPromotion(unwrapObject<Promotion>(response));
       setShowDetailModal(true);
     } catch (err: any) {
       alert('Không thể tải chi tiết promotion');
@@ -357,12 +399,7 @@ const PromotionManagement: React.FC = () => {
     try {
       setLoading(true);
       const response = await promotionService.getPromotionsByStatus(status as any);
-      let data: Promotion[] = [];
-      if (Array.isArray(response.data)) {
-        data = response.data;
-      } else if (response.data && Array.isArray((response.data as any).data)) {
-        data = (response.data as any).data;
-      }
+      const data = unwrapList<Promotion>(response);
       setPromotions(data);
     } catch (err) {
       console.error('Error filtering by status:', err);
@@ -382,13 +419,8 @@ const PromotionManagement: React.FC = () => {
     
     try {
       setLoading(true);
-      const response = await promotionService.getPromotionsByFranchise(parseInt(franchiseId));
-      let data: Promotion[] = [];
-      if (Array.isArray(response.data)) {
-        data = response.data;
-      } else if (response.data && Array.isArray((response.data as any).data)) {
-        data = (response.data as any).data;
-      }
+      const response = await promotionService.getPromotionsByFranchise(franchiseId);
+      const data = unwrapList<Promotion>(response);
       setPromotions(data);
     } catch (err) {
       console.error('Error filtering by franchise:', err);
@@ -401,7 +433,7 @@ const PromotionManagement: React.FC = () => {
   const handleViewStats = async (promotion: Promotion) => {
     try {
       const response = await promotionService.getPromotionStats(promotion.id);
-      setPromotionStats(response.data);
+      setPromotionStats(unwrapObject(response));
       setSelectedPromotion(promotion);
       setShowStatsModal(true);
     } catch (err) {
@@ -413,7 +445,7 @@ const PromotionManagement: React.FC = () => {
   const handleViewCoupons = async (promotion: Promotion) => {
     try {
       const response = await promotionService.getPromotionCoupons(promotion.id);
-      setPromotionCoupons(Array.isArray(response.data) ? response.data : []);
+      setPromotionCoupons(unwrapList(response));
       setSelectedPromotion(promotion);
       setShowCouponsModal(true);
     } catch (err) {
@@ -426,6 +458,21 @@ const PromotionManagement: React.FC = () => {
     return new Date(dateString).toLocaleDateString('vi-VN');
   };
 
+  const formatDateTime = (dateString: string) => {
+    return new Date(dateString).toLocaleString('vi-VN');
+  };
+
+  const filteredPromotions = promotions.filter((promotion) => {
+    const keyword = searchTerm.trim().toLowerCase();
+    if (!keyword) return true;
+    return (
+      promotion.name?.toLowerCase().includes(keyword) ||
+      promotion.description?.toLowerCase().includes(keyword) ||
+      String(promotion.franchiseId).includes(keyword) ||
+      getFranchiseLabel(promotion.franchiseId).toLowerCase().includes(keyword)
+    );
+  });
+
   if (loading) {
     return (
       <div className="promotion-management">
@@ -436,46 +483,51 @@ const PromotionManagement: React.FC = () => {
 
   return (
     <div className="promotion-management">
-      <div className="page-header">
+      <div className="page-header dashboard-header">
         <div className="header-content">
           <h1>Quản Lý Promotion</h1>
           <p>Tạo và quản lý chương trình khuyến mãi</p>
         </div>
         <button className="btn-create" onClick={handleCreate}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="12" y1="5" x2="12" y2="19"/>
-            <line x1="5" y1="12" x2="19" y2="12"/>
-          </svg>
+          <span className="material-symbols-outlined">add</span>
           Tạo Promotion Mới
         </button>
       </div>
 
       {/* Dashboard Stats */}
       {dashboard && (
-        <div className="dashboard-stats">
+        <div className="dashboard-stats stats-overview">
           <div className="stat-card">
-            <div className="stat-icon">📊</div>
+            <div className="stat-icon-box icon-slate">
+              <span className="material-symbols-outlined">bar_chart</span>
+            </div>
             <div className="stat-content">
               <div className="stat-value">{dashboard.totalPromotions || 0}</div>
               <div className="stat-label">Tổng Promotions</div>
             </div>
           </div>
           <div className="stat-card">
-            <div className="stat-icon">✅</div>
+            <div className="stat-icon-box icon-green">
+              <span className="material-symbols-outlined">check_circle</span>
+            </div>
             <div className="stat-content">
               <div className="stat-value">{dashboard.activePromotions || 0}</div>
               <div className="stat-label">Đang Active</div>
             </div>
           </div>
           <div className="stat-card">
-            <div className="stat-icon">📝</div>
+            <div className="stat-icon-box icon-orange">
+              <span className="material-symbols-outlined">edit_note</span>
+            </div>
             <div className="stat-content">
               <div className="stat-value">{dashboard.draftPromotions || 0}</div>
               <div className="stat-label">Draft</div>
             </div>
           </div>
           <div className="stat-card">
-            <div className="stat-icon">⏰</div>
+            <div className="stat-icon-box icon-red">
+              <span className="material-symbols-outlined">schedule</span>
+            </div>
             <div className="stat-content">
               <div className="stat-value">{dashboard.expiringSoon || 0}</div>
               <div className="stat-label">Sắp Hết Hạn</div>
@@ -485,25 +537,51 @@ const PromotionManagement: React.FC = () => {
       )}
 
       {/* Filters */}
-      <div className="filters-bar">
-        <div className="filter-group">
-          <label>Trạng thái:</label>
-          <select value={filterStatus} onChange={(e) => handleFilterStatus(e.target.value)}>
-            <option value="ALL">Tất cả</option>
-            <option value="DRAFT">Draft</option>
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
-            <option value="EXPIRED">Expired</option>
-          </select>
+      <div className="filters-bar modern-toolbar">
+        <div className="toolbar-left">
+          <div className="search-bar">
+            <span className="material-symbols-outlined">search</span>
+            <input
+              type="text"
+              placeholder="Tìm kiếm tên chương trình, mô tả..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+
+          <div className="filter-controls">
+            <div className="filter-select-wrap">
+              <span className="material-symbols-outlined">filter_list</span>
+              <label>Trạng thái:</label>
+              <select value={filterStatus} onChange={(e) => handleFilterStatus(e.target.value)}>
+                <option value="ALL">Tất cả</option>
+                <option value="DRAFT">Draft</option>
+                <option value="ACTIVE">Active</option>
+                <option value="INACTIVE">Inactive</option>
+                <option value="EXPIRED">Expired</option>
+              </select>
+            </div>
+
+            <div className="filter-select-wrap">
+              <span className="material-symbols-outlined">storefront</span>
+              <label>Franchise:</label>
+              <select value={filterFranchise} onChange={(e) => handleFilterFranchise(e.target.value)}>
+                <option value="ALL">Tất cả</option>
+                {FRANCHISE_OPTIONS.map((franchise) => (
+                  <option key={franchise.id} value={franchise.id}>{franchise.label}</option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
-        <div className="filter-group">
-          <label>Franchise:</label>
-          <select value={filterFranchise} onChange={(e) => handleFilterFranchise(e.target.value)}>
-            <option value="ALL">Tất cả</option>
-            <option value="1">Franchise #1</option>
-            <option value="2">Franchise #2</option>
-            <option value="3">Franchise #3</option>
-          </select>
+
+        <div className="toolbar-actions">
+          <button type="button" className="toolbar-btn" onClick={fetchPromotions} title="Làm mới dữ liệu">
+            <span className="material-symbols-outlined">refresh</span>
+          </button>
+          <button type="button" className="toolbar-btn" onClick={() => window.print()} title="In / Xuất trang">
+            <span className="material-symbols-outlined">download</span>
+          </button>
         </div>
       </div>
 
@@ -513,7 +591,7 @@ const PromotionManagement: React.FC = () => {
         </div>
       )}
 
-      {promotions.length === 0 ? (
+      {filteredPromotions.length === 0 ? (
         <div className="empty-state">
           <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
             <path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42z"/>
@@ -525,7 +603,7 @@ const PromotionManagement: React.FC = () => {
           <table className="promotions-table">
             <thead>
               <tr>
-                <th>Franchise ID</th>
+                <th>Franchise</th>
                 <th>Tên Promotion</th>
                 <th>Mô Tả</th>
                 <th>Loại</th>
@@ -535,10 +613,10 @@ const PromotionManagement: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {Array.isArray(promotions) && promotions.length > 0 && promotions.map((promotion, index) => (
+              {Array.isArray(filteredPromotions) && filteredPromotions.length > 0 && filteredPromotions.map((promotion, index) => (
                 <tr key={promotion.id || index}>
                   <td>
-                    <span className="discount-badge">#{promotion.franchiseId}</span>
+                    <span className="franchise-id">{getFranchiseLabel(promotion.franchiseId)}</span>
                   </td>
                   <td>
                     <div className="promotion-name">{promotion.name}</div>
@@ -547,7 +625,7 @@ const PromotionManagement: React.FC = () => {
                     <div className="promotion-description">{promotion.description}</div>
                   </td>
                   <td>
-                    <span className="discount-badge">{promotion.discountType || 'N/A'}</span>
+                    <span className="discount-badge discount-type">{promotion.discountType || 'N/A'}</span>
                   </td>
                   <td>
                     <select 
@@ -570,58 +648,75 @@ const PromotionManagement: React.FC = () => {
                   </td>
                   <td>
                     <div className="actions-cell">
-                      <button 
-                        className="btn-icon view" 
-                        onClick={() => handleViewDetail(promotion)}
-                        title="Xem chi tiết"
-                      >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                          <circle cx="12" cy="12" r="3"/>
-                        </svg>
-                      </button>
-                      <button 
-                        className="btn-icon stats" 
-                        onClick={() => handleViewStats(promotion)}
-                        title="Thống kê"
-                      >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <line x1="12" y1="20" x2="12" y2="10"/>
-                          <line x1="18" y1="20" x2="18" y2="4"/>
-                          <line x1="6" y1="20" x2="6" y2="16"/>
-                        </svg>
-                      </button>
-                      <button 
-                        className="btn-icon coupons" 
-                        onClick={() => handleViewCoupons(promotion)}
-                        title="Xem coupons"
-                      >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-                          <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
-                          <line x1="12" y1="22.08" x2="12" y2="12"/>
-                        </svg>
-                      </button>
-                      <button 
-                        className="btn-icon edit" 
-                        onClick={() => handleEdit(promotion)}
-                        title="Chỉnh sửa"
-                      >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                        </svg>
-                      </button>
-                      <button 
-                        className="btn-icon delete" 
-                        onClick={() => handleDelete(promotion)}
-                        title="Xóa"
-                      >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <polyline points="3 6 5 6 21 6"/>
-                          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                        </svg>
-                      </button>
+                      <div className="actions-menu-wrap">
+                        <button
+                          className="btn-icon more"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenActionMenuId((prev) => (prev === promotion.id ? null : promotion.id));
+                          }}
+                          title="Thao tác"
+                          aria-label="Mở menu thao tác"
+                          aria-expanded={openActionMenuId === promotion.id}
+                        >
+                          <span className="material-symbols-outlined">more_horiz</span>
+                        </button>
+
+                        {openActionMenuId === promotion.id && (
+                          <div className="actions-dropdown" role="menu">
+                            <button
+                              className="action-item"
+                              onClick={() => {
+                                setOpenActionMenuId(null);
+                                handleViewDetail(promotion);
+                              }}
+                            >
+                              <span className="material-symbols-outlined">visibility</span>
+                              Xem chi tiết
+                            </button>
+                            <button
+                              className="action-item"
+                              onClick={() => {
+                                setOpenActionMenuId(null);
+                                handleViewStats(promotion);
+                              }}
+                            >
+                              <span className="material-symbols-outlined">analytics</span>
+                              Thống kê
+                            </button>
+                            <button
+                              className="action-item"
+                              onClick={() => {
+                                setOpenActionMenuId(null);
+                                handleViewCoupons(promotion);
+                              }}
+                            >
+                              <span className="material-symbols-outlined">inventory_2</span>
+                              Xem coupons
+                            </button>
+                            <button
+                              className="action-item"
+                              onClick={() => {
+                                setOpenActionMenuId(null);
+                                handleEdit(promotion);
+                              }}
+                            >
+                              <span className="material-symbols-outlined">edit</span>
+                              Chỉnh sửa
+                            </button>
+                            <button
+                              className="action-item danger"
+                              onClick={() => {
+                                setOpenActionMenuId(null);
+                                handleDelete(promotion);
+                              }}
+                            >
+                              <span className="material-symbols-outlined">delete</span>
+                              Xóa
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </td>
                 </tr>
@@ -634,98 +729,114 @@ const PromotionManagement: React.FC = () => {
       {/* Create Modal */}
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>{editingId !== null ? 'Chỉnh Sửa Promotion' : 'Tạo Promotion Mới'}</h2>
-              <button className="btn-close" onClick={() => setShowModal(false)}>×</button>
+          <div className="modal-content promotion-modal-content modern-promo-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header modern-modal-header">
+              <div className="modal-header-main">
+                <div className="modal-header-icon">
+                  <span className="material-symbols-outlined">{editingId !== null ? 'edit' : 'add'}</span>
+                </div>
+                <div>
+                  <h2>{editingId !== null ? 'Chỉnh Sửa Promotion' : 'Tạo Promotion Mới'}</h2>
+                  <p>{editingId !== null ? 'Cập nhật thông tin chương trình khuyến mãi' : 'Nhập thông tin để tạo chương trình mới'}</p>
+                </div>
+              </div>
+              <button className="btn-close" onClick={() => setShowModal(false)}>
+                <span className="material-symbols-outlined">close</span>
+              </button>
             </div>
 
-            <form onSubmit={handleSubmit}>
-              <div className="form-group">
-                <label>Franchise ID *</label>
-                <input
-                  type="number"
-                  name="franchiseId"
-                  value={formData.franchiseId}
-                  onChange={handleInputChange}
-                  required
-                  min="1"
-                  placeholder="Nhập ID franchise (VD: 1)"
-                />
-                <small className="form-hint">ID phải lớn hơn 0</small>
+            <form onSubmit={handleSubmit} className="modern-modal-form">
+              <div className="modern-modal-body">
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label>Franchise *</label>
+                    <select
+                      name="franchiseId"
+                      value={formData.franchiseId}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, franchiseId: e.target.value }))}
+                      required
+                    >
+                      <option value="">Chọn franchise</option>
+                      {FRANCHISE_OPTIONS.map((franchise) => (
+                        <option key={franchise.id} value={franchise.id}>{franchise.label}</option>
+                      ))}
+                    </select>
+                    <small className="form-hint">Chọn cửa hàng áp dụng cho promotion</small>
+                  </div>
+
+                  <div className="form-group">
+                    <label>Loại Giảm Giá *</label>
+                    <input
+                      type="text"
+                      name="discountType"
+                      value={formData.discountType}
+                      onChange={handleInputChange}
+                      required
+                      placeholder="VD: percentage, fixed"
+                    />
+                    <small className="form-hint">Loại khuyến mãi áp dụng</small>
+                  </div>
+
+                  <div className="form-group full-width">
+                    <label>Tên Promotion *</label>
+                    <input
+                      type="text"
+                      name="name"
+                      value={formData.name}
+                      onChange={handleInputChange}
+                      required
+                      minLength={3}
+                      maxLength={200}
+                      placeholder="VD: Summer Sale 2026"
+                    />
+                    <small className="form-hint">Từ 3-200 ký tự</small>
+                  </div>
+
+                  <div className="form-group full-width">
+                    <label>Mô Tả *</label>
+                    <textarea
+                      name="description"
+                      value={formData.description}
+                      onChange={handleInputChange}
+                      required
+                      minLength={10}
+                      placeholder="Nhập mô tả chi tiết về chương trình khuyến mãi"
+                      rows={4}
+                    />
+                    <small className="form-hint">Tối thiểu 10 ký tự</small>
+                  </div>
+
+                  <div className="form-group">
+                    <label>Ngày Bắt Đầu *</label>
+                    <input
+                      type="datetime-local"
+                      name="startDate"
+                      value={formData.startDate}
+                      onChange={handleInputChange}
+                      required
+                    />
+                    <small className="form-hint">Thời gian bắt đầu promotion</small>
+                  </div>
+
+                  <div className="form-group">
+                    <label>Ngày Kết Thúc *</label>
+                    <input
+                      type="datetime-local"
+                      name="endDate"
+                      value={formData.endDate}
+                      onChange={handleInputChange}
+                      required
+                      min={formData.startDate}
+                    />
+                    <small className="form-hint">Phải sau ngày bắt đầu, tối đa 2 năm</small>
+                    {formData.startDate && formData.endDate && new Date(formData.startDate) >= new Date(formData.endDate) && (
+                      <small className="form-error">❌ Ngày kết thúc phải sau ngày bắt đầu!</small>
+                    )}
+                  </div>
+                </div>
               </div>
 
-              <div className="form-group">
-                <label>Tên Promotion *</label>
-                <input
-                  type="text"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleInputChange}
-                  required
-                  minLength={3}
-                  maxLength={200}
-                  placeholder="VD: Summer Sale 2026"
-                />
-                <small className="form-hint">Từ 3-200 ký tự</small>
-              </div>
-
-              <div className="form-group">
-                <label>Mô Tả *</label>
-                <textarea
-                  name="description"
-                  value={formData.description}
-                  onChange={handleInputChange}
-                  required
-                  minLength={10}
-                  placeholder="Nhập mô tả chi tiết về chương trình khuyến mãi"
-                  rows={4}
-                />
-                <small className="form-hint">Tối thiểu 10 ký tự</small>
-              </div>
-
-              <div className="form-group">
-                <label>Loại Giảm Giá *</label>
-                <input
-                  type="text"
-                  name="discountType"
-                  value={formData.discountType}
-                  onChange={handleInputChange}
-                  required
-                  placeholder="VD: percentage, fixed, buy-one-get-one"
-                />
-                <small className="form-hint">Loại khuyến mãi áp dụng</small>
-              </div>
-
-              <div className="form-group">
-                <label>Ngày Bắt Đầu *</label>
-                <input
-                  type="datetime-local"
-                  name="startDate"
-                  value={formData.startDate}
-                  onChange={handleInputChange}
-                  required
-                />
-                <small className="form-hint">Thời gian bắt đầu promotion</small>
-              </div>
-
-              <div className="form-group">
-                <label>Ngày Kết Thúc *</label>
-                <input
-                  type="datetime-local"
-                  name="endDate"
-                  value={formData.endDate}
-                  onChange={handleInputChange}
-                  required
-                  min={formData.startDate}
-                />
-                <small className="form-hint">Phải sau ngày bắt đầu, tối đa 2 năm</small>
-                {formData.startDate && formData.endDate && new Date(formData.startDate) >= new Date(formData.endDate) && (
-                  <small className="form-error">❌ Ngày kết thúc phải sau ngày bắt đầu!</small>
-                )}
-              </div>
-
-              <div className="form-actions">
+              <div className="form-actions modern-modal-footer">
                 <button type="button" className="btn-cancel" onClick={() => setShowModal(false)}>
                   Hủy
                 </button>
@@ -744,78 +855,93 @@ const PromotionManagement: React.FC = () => {
       {/* Detail Modal */}
       {showDetailModal && selectedPromotion && (
         <div className="modal-overlay" onClick={() => setShowDetailModal(false)}>
-          <div className="modal-content detail-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>Chi Tiết Promotion</h2>
-              <button className="btn-close" onClick={() => setShowDetailModal(false)}>×</button>
+          <div className="modal-content promotion-modal-content detail-modal promotion-detail-modal modern-promo-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header modern-modal-header">
+              <div className="modal-header-main">
+                <div className="modal-header-icon">
+                  <span className="material-symbols-outlined">info</span>
+                </div>
+                <div>
+                  <h2>Chi Tiết Promotion</h2>
+                  <p>Xem thông tin chi tiết chương trình</p>
+                </div>
+              </div>
+              <button className="btn-close" onClick={() => setShowDetailModal(false)}>
+                <span className="material-symbols-outlined">close</span>
+              </button>
             </div>
 
-            <div className="detail-content">
-              <div className="detail-row">
-                <label>ID:</label>
-                <span>{selectedPromotion.id}</span>
-              </div>
-
-              <div className="detail-row">
-                <label>Franchise ID:</label>
-                <span>#{selectedPromotion.franchiseId}</span>
-              </div>
-
-              <div className="detail-row">
-                <label>Tên Promotion:</label>
-                <span className="detail-name">{selectedPromotion.name}</span>
-              </div>
-
-              <div className="detail-row">
-                <label>Mô Tả:</label>
-                <span>{selectedPromotion.description}</span>
-              </div>
-
-              <div className="detail-row">
-                <label>Loại:</label>
-                <span className="discount-badge">{selectedPromotion.type || 'N/A'}</span>
-              </div>
-
-              <div className="detail-row">
-                <label>Trạng Thái:</label>
-                <span className={`status-badge status-${selectedPromotion.status?.toLowerCase()}`}>
+            <div className="detail-content modern-detail-content">
+              <div className="detail-section-head">
+                <span>Thông tin cơ bản</span>
+                <span className={`status-pill status-${selectedPromotion.status?.toLowerCase()}`}>
                   {selectedPromotion.status}
                 </span>
               </div>
 
-              <div className="detail-row">
-                <label>Ngày Bắt Đầu:</label>
-                <span>{formatDate(selectedPromotion.startDate)}</span>
-              </div>
-
-              <div className="detail-row">
-                <label>Ngày Kết Thúc:</label>
-                <span>{formatDate(selectedPromotion.endDate)}</span>
-              </div>
-
-              <div className="detail-row">
-                <label>Hoạt Động:</label>
-                <span>{selectedPromotion.isActive ? 'Có' : 'Không'}</span>
-              </div>
-
-              {selectedPromotion.createdAt && (
-                <div className="detail-row">
-                  <label>Ngày Tạo:</label>
-                  <span>{formatDate(selectedPromotion.createdAt)}</span>
+              <div className="detail-grid">
+                <div className="detail-block">
+                  <label>Tên Promotion</label>
+                  <p className="detail-name">{selectedPromotion.name}</p>
                 </div>
-              )}
-
-              {selectedPromotion.updatedAt && (
-                <div className="detail-row">
-                  <label>Cập Nhật Lần Cuối:</label>
-                  <span>{formatDate(selectedPromotion.updatedAt)}</span>
+                <div className="detail-block">
+                  <label>Franchise</label>
+                  <p className="detail-franchise">{getFranchiseLabel(selectedPromotion.franchiseId)}</p>
                 </div>
-              )}
+                <div className="detail-block full-width">
+                  <label>Mô tả chi tiết</label>
+                  <p>{selectedPromotion.description}</p>
+                </div>
+              </div>
+
+              <div className="detail-section-head second">
+                <span>Thông số kỹ thuật</span>
+              </div>
+
+              <div className="detail-grid">
+                <div className="detail-block">
+                  <label>Loại Promotion</label>
+                  <p>
+                    <span className="discount-badge">{selectedPromotion.discountType || 'N/A'}</span>
+                  </p>
+                </div>
+                <div className="detail-block">
+                  <label>Thời hạn áp dụng</label>
+                  <p className="detail-inline-date">
+                    <span className="material-symbols-outlined">calendar_today</span>
+                    {formatDate(selectedPromotion.startDate)} <span className="arrow">→</span> {formatDate(selectedPromotion.endDate)}
+                  </p>
+                </div>
+                <div className="detail-block">
+                  <label>Mã định danh</label>
+                  <p>
+                    <code className="detail-code">PROMO-{selectedPromotion.id}</code>
+                  </p>
+                </div>
+                <div className="detail-block">
+                  <label>Ngày tạo</label>
+                  <p>{selectedPromotion.createdAt ? formatDateTime(selectedPromotion.createdAt) : '—'}</p>
+                </div>
+                <div className="detail-block full-width">
+                  <label>Cập nhật lần cuối</label>
+                  <p>{selectedPromotion.updatedAt ? formatDateTime(selectedPromotion.updatedAt) : '—'}</p>
+                </div>
+              </div>
             </div>
 
-            <div className="form-actions">
+            <div className="form-actions modern-modal-footer">
               <button className="btn-cancel" onClick={() => setShowDetailModal(false)}>
                 Đóng
+              </button>
+              <button
+                className="btn-submit"
+                onClick={() => {
+                  setShowDetailModal(false);
+                  handleEdit(selectedPromotion);
+                }}
+              >
+                <span className="material-symbols-outlined">edit</span>
+                Chỉnh sửa
               </button>
             </div>
           </div>
@@ -825,7 +951,7 @@ const PromotionManagement: React.FC = () => {
       {/* Stats Modal */}
       {showStatsModal && selectedPromotion && promotionStats && (
         <div className="modal-overlay" onClick={() => setShowStatsModal(false)}>
-          <div className="modal-content stats-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content promotion-modal-content stats-modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2>Thống Kê: {selectedPromotion.name}</h2>
               <button className="btn-close" onClick={() => setShowStatsModal(false)}>×</button>
@@ -864,7 +990,7 @@ const PromotionManagement: React.FC = () => {
       {/* Coupons Modal */}
       {showCouponsModal && selectedPromotion && (
         <div className="modal-overlay" onClick={() => setShowCouponsModal(false)}>
-          <div className="modal-content coupons-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content promotion-modal-content coupons-modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2>Coupons: {selectedPromotion.name}</h2>
               <button className="btn-close" onClick={() => setShowCouponsModal(false)}>×</button>

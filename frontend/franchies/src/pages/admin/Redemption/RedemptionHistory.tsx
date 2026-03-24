@@ -1,88 +1,71 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download, Search, ChevronLeft, ChevronRight } from 'lucide-react';
-import MainLayout from '../../../layouts/MainLayout';
 import './RedemptionHistory.css';
-import type { RedemptionHistory, RedemptionSummary, RedemptionFilters } from '../../../types/redemption';
-import { RedemptionStatus } from '../../../types/redemption';
+import type {
+  RedemptionHistory,
+  RedemptionSummary,
+  RedemptionFilters,
+  CustomerRedemptionResponse,
+} from '../../../types/Redemption';
+import { RedemptionStatus } from '../../../types/Redemption';
+import { getAllRedemption } from '../../../services/RedemptionService';
 
-// Mock data - in production, fetch from API
-const mockSummary: RedemptionSummary = {
-  totalPointsRedeemed: 15450,
-  pointsChangePercentage: 12,
-  totalRewardsClaimed: 24,
-  rewardsChangePercentage: 5,
-  pointsExpiringSoon: 350,
-  expirationDays: 7,
+type RedemptionHistoryItem = RedemptionHistory & {
+  rawDate: string;
+  expirationDate?: string | null;
 };
 
-const mockRedemptionHistory: RedemptionHistory[] = [
-  {
-    id: 1,
-    date: 'Oct 24, 2023',
-    rewardName: 'Amazon $50 Gift Card',
-    rewardIcon: '🎁',
-    pointsSpent: 5000,
-    status: RedemptionStatus.CLAIMED,
-  },
-  {
-    id: 2,
-    date: 'Oct 10, 2023',
-    rewardName: 'Premium Coffee Mug',
-    rewardIcon: '☕',
-    pointsSpent: 1200,
-    status: RedemptionStatus.SHIPPED,
-  },
-  {
-    id: 3,
-    date: 'Sep 28, 2023',
-    rewardName: '1 Month Subscription',
-    rewardIcon: '🎵',
-    pointsSpent: 2500,
-    status: RedemptionStatus.USED,
-  },
-  {
-    id: 4,
-    date: 'Sep 15, 2023',
-    rewardName: 'Discount Voucher 20%',
-    rewardIcon: '🎫',
-    pointsSpent: 800,
-    status: RedemptionStatus.EXPIRED,
-  },
-  {
-    id: 5,
-    date: 'Aug 30, 2023',
-    rewardName: 'Wireless Earbuds',
-    rewardIcon: '🎧',
-    pointsSpent: 4500,
-    status: RedemptionStatus.DELIVERED,
-  },
-  {
-    id: 6,
-    date: 'Aug 15, 2023',
-    rewardName: 'Premium Roast Coffee',
-    rewardIcon: '☕',
-    pointsSpent: 450,
-    status: RedemptionStatus.CLAIMED,
-  },
-  {
-    id: 7,
-    date: 'Aug 01, 2023',
-    rewardName: 'VIP Event Pass',
-    rewardIcon: '🎟️',
-    pointsSpent: 3000,
-    status: RedemptionStatus.USED,
-  },
-  {
-    id: 8,
-    date: 'Jul 20, 2023',
-    rewardName: 'Fitness Tracker',
-    rewardIcon: '⌚',
-    pointsSpent: 6000,
-    status: RedemptionStatus.DELIVERED,
-  },
-];
+const EXPIRATION_DAYS = 7;
+
+const parseDate = (value?: string | null) => {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
+const formatDisplayDate = (value?: string | null) => {
+  const parsed = parseDate(value);
+  return parsed ? parsed.toLocaleDateString('vi-VN') : 'N/A';
+};
+
+const normalizeStatus = (status?: string): RedemptionStatus => {
+  switch ((status || '').toUpperCase()) {
+    case 'CLAIMED':
+      return RedemptionStatus.CLAIMED;
+    case 'SHIPPED':
+      return RedemptionStatus.SHIPPED;
+    case 'USED':
+      return RedemptionStatus.USED;
+    case 'EXPIRED':
+      return RedemptionStatus.EXPIRED;
+    case 'DELIVERED':
+      return RedemptionStatus.DELIVERED;
+    default:
+      return RedemptionStatus.PENDING;
+  }
+};
+
+const inRangeByFilter = (dateString: string, dateRange: string): boolean => {
+  if (dateRange === 'All Time') return true;
+
+  const targetDate = parseDate(dateString);
+  if (!targetDate) return false;
+
+  const now = new Date();
+  const diffDays = (now.getTime() - targetDate.getTime()) / (1000 * 60 * 60 * 24);
+
+  if (dateRange === 'Last 7 Days') return diffDays <= 7;
+  if (dateRange === 'Last 30 Days') return diffDays <= 30;
+  if (dateRange === 'Last 90 Days') return diffDays <= 90;
+  if (dateRange === 'Last Year') return diffDays <= 365;
+
+  return true;
+};
 
 const RedemptionHistoryPage = () => {
+  const [history, setHistory] = useState<RedemptionHistoryItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<RedemptionFilters>({
     searchQuery: '',
     status: 'All',
@@ -92,18 +75,83 @@ const RedemptionHistoryPage = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
 
+  useEffect(() => {
+    const fetchHistory = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+
+        const response = await getAllRedemption();
+        const list = Array.isArray(response) ? response : [];
+
+        const mapped = list.map((item: CustomerRedemptionResponse & { rewardName?: string; rewardIcon?: string }) => ({
+          id: item.id,
+          date: formatDisplayDate(item.creationDate),
+          rawDate: item.creationDate,
+          rewardName: item.rewardName || `Phần thưởng #${item.rewardId}`,
+          rewardIcon: item.rewardIcon || '🎁',
+          pointsSpent: item.pointsUsed ?? 0,
+          status: normalizeStatus(item.status),
+          expirationDate: item.expirationDate,
+        }));
+
+        setHistory(mapped);
+      } catch (err: any) {
+        setError(err?.message || 'Không thể tải lịch sử đổi thưởng.');
+        setHistory([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    void fetchHistory();
+  }, []);
+
+  const summary: RedemptionSummary = useMemo(() => {
+    const now = new Date();
+    const threshold = new Date(now);
+    threshold.setDate(now.getDate() + EXPIRATION_DAYS);
+
+    const pointsExpiringSoon = history
+      .filter((item) => {
+        const expiration = parseDate(item.expirationDate);
+        return Boolean(expiration && expiration > now && expiration <= threshold);
+      })
+      .reduce((total, item) => total + item.pointsSpent, 0);
+
+    return {
+      totalPointsRedeemed: history.reduce((total, item) => total + item.pointsSpent, 0),
+      pointsChangePercentage: 0,
+      totalRewardsClaimed: history.length,
+      rewardsChangePercentage: 0,
+      pointsExpiringSoon,
+      expirationDays: EXPIRATION_DAYS,
+    };
+  }, [history]);
+
   // Filter the data
-  const filteredHistory = mockRedemptionHistory.filter((item) => {
+  const filteredHistory = history.filter((item) => {
     const matchesSearch = item.rewardName.toLowerCase().includes(filters.searchQuery.toLowerCase());
     const matchesStatus = filters.status === 'All' || item.status === filters.status;
-    return matchesSearch && matchesStatus;
+    const matchesDate = inRangeByFilter(item.rawDate, filters.dateRange);
+    return matchesSearch && matchesStatus && matchesDate;
   });
 
   // Pagination
-  const totalPages = Math.ceil(filteredHistory.length / itemsPerPage);
+  const totalPages = Math.max(1, Math.ceil(filteredHistory.length / itemsPerPage));
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const currentItems = filteredHistory.slice(startIndex, endIndex);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filters.searchQuery, filters.status, filters.dateRange]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   const getStatusClass = (status: RedemptionStatus) => {
     switch (status) {
@@ -127,8 +175,7 @@ const RedemptionHistoryPage = () => {
   };
 
   return (
-    <MainLayout userRole="user">
-      <div className="redemption-history-content">
+    <div className="redemption-history-content">
         {/* Header */}
         <header className="page-header">
           <div>
@@ -145,28 +192,30 @@ const RedemptionHistoryPage = () => {
         <div className="summary-cards">
           <div className="summary-card">
             <div className="summary-label">Tổng Điểm Đã Đổi</div>
-            <div className="summary-value">{mockSummary.totalPointsRedeemed.toLocaleString()}</div>
+            <div className="summary-value">{summary.totalPointsRedeemed.toLocaleString()}</div>
             <div className="summary-change positive">
-              ↗ +{mockSummary.pointsChangePercentage}% tháng này
+              ↗ +{summary.pointsChangePercentage}% tháng này
             </div>
           </div>
 
           <div className="summary-card">
             <div className="summary-label">Tổng Phần Thưởng Nhận</div>
-            <div className="summary-value">{mockSummary.totalRewardsClaimed}</div>
+            <div className="summary-value">{summary.totalRewardsClaimed}</div>
             <div className="summary-change positive">
-              ↗ +{mockSummary.rewardsChangePercentage}% tháng này
+              ↗ +{summary.rewardsChangePercentage}% tháng này
             </div>
           </div>
 
           <div className="summary-card">
             <div className="summary-label">Điểm Sắp Hết Hạn</div>
-            <div className="summary-value">{mockSummary.pointsExpiringSoon}</div>
+            <div className="summary-value">{summary.pointsExpiringSoon}</div>
             <div className="summary-change warning">
-              ⚠️ Hết hạn trong {mockSummary.expirationDays} ngày
+              ⚠️ Hết hạn trong {summary.expirationDays} ngày
             </div>
           </div>
         </div>
+
+        {error && <div className="error-message">{error}</div>}
 
         {/* Filters */}
         <div className="filters-section">
@@ -207,7 +256,7 @@ const RedemptionHistoryPage = () => {
           </select>
 
           <div className="results-count">
-            Hiển thị {startIndex + 1}-{Math.min(endIndex, filteredHistory.length)} của {filteredHistory.length}
+            Hiển thị {filteredHistory.length === 0 ? 0 : startIndex + 1}-{Math.min(endIndex, filteredHistory.length)} của {filteredHistory.length}
           </div>
         </div>
 
@@ -224,7 +273,15 @@ const RedemptionHistoryPage = () => {
               </tr>
             </thead>
             <tbody>
-              {currentItems.map((item) => (
+              {loading ? (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '16px' }}>Đang tải dữ liệu...</td>
+                </tr>
+              ) : currentItems.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '16px' }}>Không có dữ liệu đổi thưởng.</td>
+                </tr>
+              ) : currentItems.map((item) => (
                 <tr key={item.id}>
                   <td className="date-column">{item.date}</td>
                   <td className="reward-column">
@@ -290,7 +347,6 @@ const RedemptionHistoryPage = () => {
           </button>
         </div>
       </div>
-    </MainLayout>
   );
 };
 

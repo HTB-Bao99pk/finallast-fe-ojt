@@ -1,11 +1,11 @@
 import api from '../api/axios';
 import {
-  FRANCHISE_CONTRACT_ACTIVATE_URL,
-  FRANCHISE_CONTRACT_BASE_URL,
-  FRANCHISE_CONTRACT_BY_ID_URL,
-  FRANCHISE_CONTRACT_RENEW_URL,
-  FRANCHISE_CONTRACT_SEARCH_URL,
-  FRANCHISE_CONTRACT_TERMINATE_URL,
+  CONTRACT_BASE_URL,
+  CONTRACT_BY_ID_URL,
+  CONTRACT_ACTIVATE_URL,
+  CONTRACT_RENEW_URL,
+  CONTRACT_TERMINATE_URL,
+  CONTRACT_SEARCH_URL,
 } from '../constants/apiEndPoint';
 import type { ApiResponse } from '../types/ApiResponse';
 import type { AxiosResponse } from 'axios';
@@ -72,7 +72,7 @@ const contractService = {
     size: number = 10,
     sort: string = 'createdAt,desc',
   ): Promise<AxiosResponse<ApiResponse<PaginatedResponse<Contract>>>> {
-    return await api.get<ApiResponse<PaginatedResponse<Contract>>>(FRANCHISE_CONTRACT_BASE_URL, {
+    return await api.get<ApiResponse<PaginatedResponse<Contract>>>(CONTRACT_BASE_URL, {
       params: { page, size, sort },
     });
   },
@@ -80,20 +80,20 @@ const contractService = {
   async getContractById(
     id: string,
   ): Promise<AxiosResponse<ApiResponse<Contract>>> {
-    return await api.get<ApiResponse<Contract>>(FRANCHISE_CONTRACT_BY_ID_URL(id));
+    return await api.get<ApiResponse<Contract>>(CONTRACT_BY_ID_URL(id));
   },
 
   async createContract(
     data: CreateContractRequest,
   ): Promise<AxiosResponse<ApiResponse<Contract>>> {
-    return await api.post<ApiResponse<Contract>>(FRANCHISE_CONTRACT_BASE_URL, data);
+    return await api.post<ApiResponse<Contract>>(CONTRACT_BASE_URL, data);
   },
 
   async searchContracts(
     params: SearchContractParams,
   ): Promise<AxiosResponse<ApiResponse<PaginatedResponse<Contract>>>> {
     return await api.get<ApiResponse<PaginatedResponse<Contract>>>(
-      FRANCHISE_CONTRACT_SEARCH_URL,
+      CONTRACT_SEARCH_URL,
       { params },
     );
   },
@@ -101,24 +101,22 @@ const contractService = {
   async activateContract(
     id: string,
   ): Promise<AxiosResponse<ApiResponse<Contract>>> {
-    return await api.put<ApiResponse<Contract>>(FRANCHISE_CONTRACT_ACTIVATE_URL(id), {});
+    return await api.put<ApiResponse<Contract>>(CONTRACT_ACTIVATE_URL(id), {});
   },
 
   async renewContract(
     id: string,
     data: RenewContractRequest,
   ): Promise<AxiosResponse<ApiResponse<Contract>>> {
-    return await api.put<ApiResponse<Contract>>(FRANCHISE_CONTRACT_RENEW_URL(id), data);
+    return await api.put<ApiResponse<Contract>>(CONTRACT_RENEW_URL(id), data);
   },
 
   async terminateContract(
     id: string,
     data: TerminateContractRequest,
   ): Promise<AxiosResponse<ApiResponse<Contract>>> {
-    return await api.put<ApiResponse<Contract>>(FRANCHISE_CONTRACT_TERMINATE_URL(id), data);
+    return await api.put<ApiResponse<Contract>>(CONTRACT_TERMINATE_URL(id), data);
   },
 };
 
 export default contractService;
-
-export type { Contract };

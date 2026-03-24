@@ -1,65 +1,90 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { getRequests, updateRequestStatus } from "@/services/warehouseService";
+import { useAuth } from "@/context/AuthContext";
 import "./WarehouseRequests.css";
 
 type WarehouseRequest = {
-  id: string;
+  id: string | number;
   requestType: string;
   status: string;
-  createdDate: string;
+  createdDate?: string;
+  createdAt?: string;
   quantity: number;
   itemName: string;
-  totalPrice: number;
+  totalPrice?: number;
   rejectReason?: string;
+  supplierId?: string | number;
 };
 
-const MOCK_WAREHOUSE_REQUESTS: WarehouseRequest[] = [
-  {
-    id: "req-1",
-    requestType: "string",
-    status: "string",
-    createdDate: "2026-03-23T18:14:42.954Z",
-    quantity: 0,
-    itemName: "string",
-    totalPrice: 0,
-  },
-];
-
-const formatDateTime = (value: string) => {
+const formatDateTime = (value?: string) => {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString("vi-VN");
 };
 
-const formatMoney = (value: number) => {
-  return new Intl.NumberFormat("vi-VN", {
+const formatMoney = (value?: number) =>
+  new Intl.NumberFormat("vi-VN", {
     style: "currency",
     currency: "VND",
   }).format(value || 0);
-};
 
 export default function WarehouseRequests() {
-  const [requests, setRequests] = useState<WarehouseRequest[]>(MOCK_WAREHOUSE_REQUESTS);
+  const { currentUser } = useAuth();
+  const currentSupplierId = currentUser?.id ? String(currentUser.id) : "";
+
+  const [requests, setRequests] = useState<WarehouseRequest[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReasonInput, setRejectReasonInput] = useState("");
 
-  const handleApprove = (requestId: string) => {
+  const loadRequests = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res: any = await getRequests({ page: 1, size: 1000 });
+      const data = res?.data?.data?.content || res?.data?.content || res?.data?.data || res?.data || res || [];
+      const list = Array.isArray(data) ? data : [];
+
+      const filteredBySupplier = currentSupplierId
+        ? list.filter((item: any) => {
+            if (item?.supplierId === undefined || item?.supplierId === null || item?.supplierId === "") {
+              return true;
+            }
+            return String(item.supplierId) === currentSupplierId;
+          })
+        : list;
+
+      setRequests(filteredBySupplier as WarehouseRequest[]);
+    } catch (err: any) {
+      setError(err?.message || "Failed to load warehouse requests");
+      setRequests([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadRequests();
+  }, []);
+
+  const handleApprove = async (requestId: string | number) => {
     const isConfirmed = window.confirm("Are you sure you want to approve this request?");
     if (!isConfirmed) return;
 
-    setRejectingId(null);
-    setRejectReasonInput("");
-    setRequests((prev) =>
-      prev.map((request) =>
-        request.id === requestId
-          ? { ...request, status: "APPROVED", rejectReason: "" }
-          : request
-      )
-    );
+    try {
+      await updateRequestStatus(requestId, "ACCEPTED", "");
+      await loadRequests();
+      setRejectingId(null);
+      setRejectReasonInput("");
+    } catch (err: any) {
+      window.alert(err?.message || "Failed to approve request");
+    }
   };
 
-  const openRejectInput = (requestId: string) => {
-    setRejectingId(requestId);
+  const openRejectInput = (requestId: string | number) => {
+    setRejectingId(String(requestId));
     setRejectReasonInput("");
   };
 
@@ -68,7 +93,7 @@ export default function WarehouseRequests() {
     setRejectReasonInput("");
   };
 
-  const submitReject = (requestId: string) => {
+  const submitReject = async (requestId: string | number) => {
     const reason = rejectReasonInput.trim();
     if (!reason) {
       window.alert("Please enter a rejection reason.");
@@ -78,22 +103,26 @@ export default function WarehouseRequests() {
     const isConfirmed = window.confirm("Are you sure you want to reject this request?");
     if (!isConfirmed) return;
 
-    setRequests((prev) =>
-      prev.map((request) =>
-        request.id === requestId
-          ? { ...request, status: "REJECTED", rejectReason: reason }
-          : request
-      )
-    );
-    setRejectingId(null);
-    setRejectReasonInput("");
+    try {
+      await updateRequestStatus(requestId, "REJECTED", reason);
+      await loadRequests();
+      setRejectingId(null);
+      setRejectReasonInput("");
+    } catch (err: any) {
+      window.alert(err?.message || "Failed to reject request");
+    }
   };
+
+  const rows = useMemo(() => requests, [requests]);
 
   return (
     <section className="swr-page">
       <div className="swr-header">
         <h1>Warehouse Requests</h1>
+        <p>Review and process warehouse requests from supplier portal.</p>
       </div>
+
+      {error ? <div className="swr-error">{error}</div> : null}
 
       <div className="swr-card">
         <div className="swr-table-wrap">
@@ -110,83 +139,85 @@ export default function WarehouseRequests() {
               </tr>
             </thead>
             <tbody>
-              {requests.map((request) => {
-                const normalizedStatus = String(request.status || "").toUpperCase();
-                const isResolved = normalizedStatus === "APPROVED" || normalizedStatus === "REJECTED";
+              {loading ? (
+                <tr>
+                  <td colSpan={7}>Loading...</td>
+                </tr>
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td colSpan={7}>No requests found.</td>
+                </tr>
+              ) : (
+                rows.map((request) => {
+                  const normalizedStatus = String(request.status || "").toUpperCase();
+                  const isResolved = normalizedStatus === "APPROVED" || normalizedStatus === "REJECTED" || normalizedStatus === "ACCEPTED";
+                  const created = request.createdDate || request.createdAt;
+                  const reqId = String(request.id);
 
-                return (
-                  <Fragment key={request.id}>
-                    <tr>
-                      <td>{request.requestType}</td>
-                      <td>
-                        <span className={`swr-status swr-status-${normalizedStatus.toLowerCase()}`}>
-                          {request.status}
-                        </span>
-                      </td>
-                      <td>{formatDateTime(request.createdDate)}</td>
-                      <td>{request.quantity}</td>
-                      <td>{request.itemName}</td>
-                      <td>{formatMoney(request.totalPrice)}</td>
-                      <td>
-                        <div className="swr-actions">
-                          <button
-                            type="button"
-                            className="swr-btn swr-btn-approve"
-                            onClick={() => handleApprove(request.id)}
-                            disabled={isResolved}
-                          >
-                            Approve
-                          </button>
-                          <button
-                            type="button"
-                            className="swr-btn swr-btn-reject"
-                            onClick={() => openRejectInput(request.id)}
-                            disabled={isResolved}
-                          >
-                            Reject
-                          </button>
-                        </div>
-                        {request.rejectReason ? (
-                          <p className="swr-reason-view">Reason: {request.rejectReason}</p>
-                        ) : null}
-                      </td>
-                    </tr>
-
-                    {rejectingId === request.id ? (
-                      <tr className="swr-reject-row">
-                        <td colSpan={7}>
-                          <div className="swr-reject-box">
-                            <label htmlFor={`reject-reason-${request.id}`}>Rejection Reason</label>
-                            <textarea
-                              id={`reject-reason-${request.id}`}
-                              value={rejectReasonInput}
-                              onChange={(event) => setRejectReasonInput(event.target.value)}
-                              placeholder="Enter reason for rejection..."
-                              rows={3}
-                            />
-                            <div className="swr-reject-actions">
-                              <button
-                                type="button"
-                                className="swr-btn swr-btn-secondary"
-                                onClick={cancelRejectInput}
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                type="button"
-                                className="swr-btn swr-btn-reject"
-                                onClick={() => submitReject(request.id)}
-                              >
-                                Confirm Reject
-                              </button>
-                            </div>
+                  return (
+                    <Fragment key={reqId}>
+                      <tr>
+                        <td>{request.requestType}</td>
+                        <td>
+                          <span className={`swr-status swr-status-${normalizedStatus.toLowerCase()}`}>
+                            {request.status}
+                          </span>
+                        </td>
+                        <td>{formatDateTime(created)}</td>
+                        <td>{request.quantity}</td>
+                        <td>{request.itemName}</td>
+                        <td>{formatMoney(request.totalPrice)}</td>
+                        <td>
+                          <div className="swr-actions">
+                            <button
+                              type="button"
+                              className="swr-btn swr-btn-approve"
+                              onClick={() => void handleApprove(request.id)}
+                              disabled={isResolved}
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              className="swr-btn swr-btn-reject"
+                              onClick={() => openRejectInput(request.id)}
+                              disabled={isResolved}
+                            >
+                              Reject
+                            </button>
                           </div>
+                          {request.rejectReason ? <p className="swr-reason-view">Reason: {request.rejectReason}</p> : null}
                         </td>
                       </tr>
-                    ) : null}
-                  </Fragment>
-                );
-              })}
+
+                      {rejectingId === reqId ? (
+                        <tr className="swr-reject-row">
+                          <td colSpan={7}>
+                            <div className="swr-reject-box">
+                              <label htmlFor={`reject-reason-${reqId}`}>Rejection Reason</label>
+                              <textarea
+                                id={`reject-reason-${reqId}`}
+                                value={rejectReasonInput}
+                                onChange={(event) => setRejectReasonInput(event.target.value)}
+                                placeholder="Enter reason for rejection..."
+                                rows={3}
+                              />
+                              <div className="swr-reject-actions">
+                                <button type="button" className="swr-btn swr-btn-secondary" onClick={cancelRejectInput}>
+                                  Cancel
+                                </button>
+                                <button type="button" className="swr-btn swr-btn-reject" onClick={() => void submitReject(request.id)}>
+                                  Confirm Reject
+                                </button>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -194,3 +225,4 @@ export default function WarehouseRequests() {
     </section>
   );
 }
+

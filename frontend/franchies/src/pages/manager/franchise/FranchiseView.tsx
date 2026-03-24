@@ -1,8 +1,8 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Building2, Eye, Globe, MapPin, ChevronUp, ChevronDown, Settings, Users } from 'lucide-react';
-import { getManagerFranchises } from '../../../features/franchise/api/franchiseApi';
-import { FranchiseStatusBadge, OnboardingStatusBadge } from '../../../features/franchise/components/FranchiseBadges';
+import franchiseService from '@/services/franchiseService';
+import { FranchiseStatusBadge, OnboardingStatusBadge } from '@/components/franchise/FranchiseBadges';
 
 const MOCK = [];
 export function FranchiseView() {
@@ -22,7 +22,7 @@ export function FranchiseView() {
         setLoading(true);
         setError('');
         try {
-          const resp = await getManagerFranchises();
+          const resp = await franchiseService.getManagerFranchises();
           const list = resp?.data?.content ?? resp?.content ?? resp?.data ?? resp;
           if (mounted && Array.isArray(list)) setFranchises(list);
         } catch (err) {

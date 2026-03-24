@@ -17,6 +17,15 @@
   font-size: 14px;
 }
 
+.swr-error {
+  border-radius: 10px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
 .swr-card {
   border-radius: 14px;
   border: 1px solid #e5e7eb;
@@ -62,7 +71,8 @@
   background: #ccfbf1;
 }
 
-.swr-status-approved {
+.swr-status-approved,
+.swr-status-accepted {
   color: #166534;
   background: #dcfce7;
 }
@@ -165,3 +175,4 @@
   font-size: 12px;
   color: #7f1d1d;
 }
+

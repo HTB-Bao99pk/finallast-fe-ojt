@@ -1,9 +1,13 @@
 ﻿import React, { useEffect, useState } from "react";
 import { Users, Clock, MapPin, Search, RefreshCw, ChevronDown } from "lucide-react";
 import { http } from "../../../utils/axiosClient";
+import { getLoggedInBranchId } from "../../../utils/branch";
 
 async function getAllStaffs(page = 0, size = 10) {
-    return http(`/staffs?page=${page}&size=${size}&branchId=BR-001`);
+    const branchId = getLoggedInBranchId();
+    const q = new URLSearchParams({ page: String(page), size: String(size) });
+    if (branchId) q.set("branchId", branchId);
+    return http(`/shift-service/staffs?${q.toString()}`);
 }
 
 async function getStaffAttendanceHistory(staffId, month, year, date) {

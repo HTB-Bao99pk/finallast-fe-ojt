@@ -1,34 +1,61 @@
-import axios from 'axios';
+import axios from "axios";
 import type {
   AxiosRequestConfig,
   InternalAxiosRequestConfig,
-} from 'axios';
+} from "axios";
+import { API_GATEWAY } from "../constants/api";
 
-// 👉 use Vite proxy locally so `/api` stays on localhost and avoids CORS blocks
-const apiUrl = import.meta.env.DEV
-  ? ''
-  : import.meta.env.VITE_API_URL ||
-    import.meta.env.VITE_API_BASE_URL ||
-    import.meta.env.VITE_AUTH_SERVICE_URL;
+const apiUrl = import.meta.env.DEV ? "/api" : API_GATEWAY;
 
-type CustomAxiosRequestConfig = InternalAxiosRequestConfig & {
+export type CustomAxiosRequestConfig = AxiosRequestConfig & {
   skipAuth?: boolean;
-  skipAuthRedirect?: boolean;
 };
+
+function resolveFallbackPath(url: string): string | null {
+  const replacements: Array<[string, string]> = [
+    ['/api/engagement-service/', '/api/v1/engagement/'],
+    ['/api/v1/engagement/', '/api/engagement-service/'],
+    ['/engagement-service/', '/v1/engagement/'],
+    ['/v1/engagement/', '/engagement-service/'],
+    ['/api/reports-service/', '/api/report-service/'],
+    ['/api/report-service/', '/api/reports-service/'],
+    ['/api/notifications', '/api/notification-service/notifications'],
+    ['/api/notification-service/notifications', '/api/notifications'],
+    ['/api/v1/engagement/', '/api/v1/api/engagement/'],
+    ['/api/v1/api/engagement/', '/api/v1/engagement/'],
+    ['/v1/engagement/', '/v1/api/engagement/'],
+    ['/v1/api/engagement/', '/v1/engagement/'],
+    // Invoice create endpoints fallback
+    ['/api/invoices/create/guest', '/api/invoices'],
+    ['/api/invoices/create/', '/api/invoices/'],
+  ];
+
+  for (const [from, to] of replacements) {
+    if (url.includes(from)) {
+      return url.replace(from, to);
+    }
+  }
+
+  return null;
+}
 
 // 👉 lấy token
 function getStoredToken(): string | null {
   const directToken =
-    localStorage.getItem('token') ??
-    localStorage.getItem('auth_token') ??
-    sessionStorage.getItem('token') ??
-    sessionStorage.getItem('auth_token');
+    globalThis.localStorage?.getItem("accessToken") ??
+    globalThis.localStorage?.getItem("token") ??
+    globalThis.localStorage?.getItem("auth_token") ??
+    globalThis.sessionStorage?.getItem("accessToken") ??
+    globalThis.sessionStorage?.getItem("token") ??
+    globalThis.sessionStorage?.getItem("auth_token");
 
   if (directToken) return directToken;
 
   const rawUser =
-    localStorage.getItem('auth_user') ??
-    sessionStorage.getItem('auth_user');
+    globalThis.localStorage?.getItem("auth_user") ??
+    globalThis.localStorage?.getItem("user") ??
+    globalThis.sessionStorage?.getItem("auth_user") ??
+    globalThis.sessionStorage?.getItem("user");
 
   if (!rawUser) return null;
 
@@ -49,55 +76,64 @@ function getStoredToken(): string | null {
 const api = axios.create({
   baseURL: apiUrl,
   headers: {
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
   },
 });
 
 
 // ================= REQUEST =================
 api.interceptors.request.use(
-  (config: CustomAxiosRequestConfig) => {
-    // Note: baseURL is '' in dev, so no double /api issue anymore
-
-    const token = getStoredToken();
-    const fullUrl = `${config.url || ''}`;
-
-    // 👉 detect public API (login/register)
-    const isPublicAuthEndpoint =
-      /\/auth.*\/login|\/auth.*\/register|\/auth.*\/refresh/i.test(fullUrl);
-
-    const skipAuth =
-      config.skipAuth ||
-      config.headers?.['X-Skip-Auth'] === 'true';
-
-    // 👉 DEBUG: Log for PATCH requests to deactivate or lock endpoint
-    if (config.method?.toUpperCase() === 'PATCH' && (fullUrl?.includes('deactivate') || fullUrl?.includes('lock'))) {
-      console.log("[axios] ========== PATCH REQUEST DEBUG ==========");
-      console.log("[axios] URL:", fullUrl);
-      console.log("[axios] Method:", config.method?.toUpperCase());
-      console.log("[axios] isPublicAuthEndpoint:", isPublicAuthEndpoint);
-      console.log("[axios] skipAuth:", skipAuth);
-      console.log("[axios] Token available:", !!token);
-      console.log("[axios] Request body:", config.data);
-      console.log("[axios] Headers:", config.headers);
+  (config: InternalAxiosRequestConfig & { skipAuth?: boolean }) => {
+    // In DEV mode: Remove /api/ prefix (baseURL is already /api)
+    // In PROD mode: Keep /api/ prefix (gateway will handle routing)
+    if (
+      config.baseURL === "/api" &&
+      typeof config.url === "string" &&
+      config.url.startsWith("/api/")
+    ) {
+      config.url = config.url.slice(4);
     }
 
-    // 👉 attach token nếu cần
-    if (token && !isPublicAuthEndpoint && !skipAuth) {
-      config.headers.Authorization = `Bearer ${token}`;
-      console.debug('[axios] Token attached to', config.url, {
-        hasToken: !!token,
-        tokenPrefix: token.substring(0, 15) + '...',
-        authHeader: config.headers.Authorization.substring(0, 20) + '...'
-      });
-      
-      // 👉 DEBUG: Log for PATCH requests
-      if (config.method?.toUpperCase() === 'PATCH' && (fullUrl?.includes('deactivate') || fullUrl?.includes('lock'))) {
-        console.log("[axios] Token ATTACHED to Authorization header");
-        console.log("[axios] ================================================");
+    const token = getStoredToken();
+    const url = config.url || "";
+    const fullUrl =
+      url.startsWith("http://") || url.startsWith("https://")
+        ? url
+        : `${config.baseURL || ""}${url}`;
+
+    const skipAuth =
+      Boolean(config.skipAuth) ||
+      config.headers?.["X-Skip-Auth"] === "true" ||
+      config.headers?.["X-Skip-Auth"] === "1";
+
+    const manualAuthorization =
+      config.headers.get("Authorization") ||
+      config.headers.get("authorization");
+
+    const isPublicAuthEndpoint =
+      /\/auth-service(?:\/auth)?\/login|\/auth-service\/register|\/auth-service\/refresh|\/auth\/login|\/auth\/register|api-auth-service\/login|api-auth-service\/register/i.test(
+        fullUrl,
+      );
+
+    if (skipAuth) {
+      // Allow caller-provided Authorization for special flows.
+      if (!manualAuthorization) {
+        config.headers.delete("Authorization");
+        config.headers.delete("authorization");
       }
-    } else if (!token) {
-      console.warn('[axios] No token found for request to', config.url);
+    } else if (token && !isPublicAuthEndpoint) {
+      config.headers.set("Authorization", `Bearer ${token}`);
+    } else {
+      config.headers.delete("Authorization");
+      config.headers.delete("authorization");
+    }
+
+    if (config.data instanceof FormData) {
+      config.headers.delete("Content-Type");
+    }
+
+    if (/ngrok(?:-free)?\.app|ngrok\.io/i.test(fullUrl)) {
+      config.headers.set("ngrok-skip-browser-warning", "1");
     }
 
     return config;
@@ -110,56 +146,40 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const status = error.response?.status;
-    const url = error.config?.url;
-    
-    console.error('[axios] Response error:', {
-      status,
-      url,
-      statusCode: error.response?.data?.statusCode,
-      message: error.response?.data?.message || error.message,
-      hasToken: !!localStorage.getItem('auth_token')
-    });
+    let skipGlobalErrorLog = false;
 
-    // 👉 DEBUG: Enhanced logging for PATCH role endpoint
-    if (error.config?.method?.toUpperCase() === 'PATCH' && url?.includes('role')) {
-      console.error("[axios] ========== 403 ROLE REQUEST DEBUG ==========");
-      console.error("[axios] Full URL:", url);
-      console.error("[axios] HTTP Status:", status);
-      console.error("[axios] Response Headers:", error.response?.headers);
-      console.error("[axios] Response Body:", error.response?.data);
-      console.error("[axios] Response Status Text:", error.response?.statusText);
-      console.error("[axios] Request Config:", {
-        method: error.config?.method,
-        url: error.config?.url,
-        data: error.config?.data,
-        headers: error.config?.headers,
-      });
-      console.error("[axios] =========================================");
-    }
+    if (error.response) {
+      if (error.response.status === 401) {
+        const skipRedirect =
+          error.config?.headers?.["X-Skip-401-Redirect"] === "true" ||
+          error.config?.headers?.["X-Skip-401-Redirect"] === "1";
+        skipGlobalErrorLog = skipRedirect;
 
-    if (status === 401) {
-      console.warn('[axios] 401 Unauthorized - clearing storage and redirecting to login');
-      if (config?.skipAuthRedirect) {
-        return Promise.reject(error);
+        if (!skipRedirect) {
+          [
+            "token",
+            "accessToken",
+            "auth_token",
+            "refreshToken",
+            "refresh_token",
+            "auth_user",
+            "user",
+            "auth_expires_in",
+          ].forEach((key) => {
+            globalThis.localStorage?.removeItem(key);
+            globalThis.sessionStorage?.removeItem(key);
+          });
+
+          if (globalThis.location && globalThis.location.pathname !== "/login") {
+            globalThis.location.href = "/login";
+          }
+        }
       }
-      const keys = [
-        'token',
-        'auth_token',
-        'refresh_token',
-        'auth_user',
-      ];
-
-      keys.forEach(key => {
-        localStorage.removeItem(key);
-        sessionStorage.removeItem(key);
-      });
-
-      if (location.pathname !== '/login') {
-        location.href = '/login';
+      if (!skipGlobalErrorLog) {
+        console.error("API Error Response:", error.response.data);
       }
-    } else if (status === 403) {
-      console.error('[axios] 403 Forbidden - user may not have required permissions for this endpoint');
+    } else {
+      console.error("API Error:", error.message);
     }
 
     return Promise.reject(error);
@@ -169,30 +189,56 @@ api.interceptors.response.use(
 
 // ================= API UTILS =================
 export const apiUtils = {
-  get: async <T>(url: string, params?: any, config?: AxiosRequestConfig): Promise<T> => {
+  async get<T>(url: string, params?: unknown, config?: CustomAxiosRequestConfig): Promise<T> {
     const res = await api.get<T>(url, { ...config, params });
     return res.data;
   },
 
-  post: async <T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> => {
+  async post<T>(url: string, data?: unknown, config?: CustomAxiosRequestConfig): Promise<T> {
     const res = await api.post<T>(url, data, config);
     return res.data;
   },
 
-  put: async <T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> => {
+  async put<T>(url: string, data?: unknown, config?: CustomAxiosRequestConfig): Promise<T> {
     const res = await api.put<T>(url, data, config);
     return res.data;
   },
 
-  delete: async <T>(url: string, config?: AxiosRequestConfig): Promise<T> => {
+  async delete<T>(url: string, config?: CustomAxiosRequestConfig): Promise<T> {
     const res = await api.delete<T>(url, config);
     return res.data;
   },
 
-  patch: async <T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> => {
+  async patch<T>(url: string, data?: unknown, config?: CustomAxiosRequestConfig): Promise<T> {
     const res = await api.patch<T>(url, data, config);
     return res.data;
   },
+
+  async uploadFiles<T>(
+    url: string,
+    files: File | File[],
+    config?: CustomAxiosRequestConfig,
+  ): Promise<T> {
+    const formData = new FormData();
+
+    if (Array.isArray(files)) {
+      files.forEach((file, index) => formData.append(`file${index}`, file));
+    } else {
+      formData.append("file", files);
+    }
+
+    const res = await api.post<T>(url, formData, {
+      ...config,
+      headers: {
+        ...config?.headers,
+        "Content-Type": "multipart/form-data",
+      },
+    });
+
+    return res.data;
+  },
 };
+
+export const http = api;
 
 export default api;

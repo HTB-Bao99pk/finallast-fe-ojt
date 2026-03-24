@@ -96,7 +96,7 @@ export default function StaffScheduleView() {
                             </div>
                             <div className="flex items-center gap-2 text-sm font-bold text-gray-700 bg-gray-50 px-4 py-2 rounded-xl border border-gray-100">
                                 <MapPin size={16} className="text-gray-400" />
-                                {shift.branchId || "BR-001"}
+                                {shift.branchId || "N/A"}
                             </div>
                         </div>
                     ))}

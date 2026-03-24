@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { X, AlertCircle, CheckCircle, Loader } from "lucide-react";
 import { Button } from "../../../components/ui/button";
-import { changeUserRole } from "../../../features/auth/api/userManagementApi";
+import { changeUserRole } from "../../../services/UserManagementService";
 import { useAuth } from "../../../context/AuthContext";
 
 interface ChangeRoleModalProps {

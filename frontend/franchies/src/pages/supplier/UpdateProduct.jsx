@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { getProductById, updateProduct } from "../../api/productService";
+import { getProductById } from "../../services/productService";
+import { updateSupplierProduct } from "../../services/supplierService";
 import { ArrowLeft, Save, X } from "lucide-react";
 
 export default function UpdateProduct() {
@@ -58,7 +59,7 @@ export default function UpdateProduct() {
                 isActive: formData.isActive
             };
 
-            await updateProduct(supplierId, id, payload);
+            await updateSupplierProduct(supplierId, id, payload);
             
             alert("Cập nhật sản phẩm thành công!");
             navigate(-1); 

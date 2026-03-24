@@ -3,15 +3,17 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, UserPlus, Phone, MapPin, Calendar, Users, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { http } from "../../../utils/axiosClient";
+import { getLoggedInBranchId } from "../../../utils/branch";
 
 async function getStaffById(id) {
     return http(`/staffs/${id}`);
 }
 
 async function updateStaff(id, payload) {
+    const branchId = getLoggedInBranchId();
     return http(`/staffs/${id}`, {
         method: 'PUT',
-        body: JSON.stringify({ ...payload, branchId: 'BR-001' }),
+        body: JSON.stringify({ ...payload, ...(branchId ? { branchId } : {}) }),
     });
 }
 

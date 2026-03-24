@@ -16,17 +16,7 @@ import {
   Loader,
 } from 'lucide-react';
 import contractService, { type Contract, type CreateContractRequest, type RenewContractRequest, type TerminateContractRequest } from '../../../services/ContractService';
-
-const FRANCHISE_LIST = [
-  'CC-HN-001',
-  'CC-HN-002',
-  'CC-HCM-001',
-  'CC-HCM-002',
-  'CC-DN-001',
-  'CC-HP-001',
-  'CC-BD-001',
-  'CC-HUE-001',
-];
+import api from '../../../api/axios';
 
 const STATUS_CFG: Record<string, { label: string; cls: string }> = {
   ACTIVE: { label: 'Active', cls: 'bg-green-100 text-green-700' },
@@ -70,6 +60,8 @@ function CreateContractModal({
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [franchises, setFranchises] = useState<Array<any>>([]);
+  const [franchiseLoading, setFranchiseLoading] = useState(false);
 
   const getEndDateError = (): string => {
     if (!submitted) return '';
@@ -99,6 +91,33 @@ function CreateContractModal({
   };
 
   const hasErrors = Object.values(errors).some(Boolean);
+
+  useEffect(() => {
+    let mounted = true;
+    async function loadFranchises() {
+      setFranchiseLoading(true);
+      try {
+        const res = await api.get('/api/franchise-service/franchises');
+        // Support both paginated and plain-array responses
+        const data = res?.data ?? res;
+        let items = [];
+        if (Array.isArray(data)) items = data;
+        else if (data?.content && Array.isArray(data.content)) items = data.content;
+        else if (data?.data && Array.isArray(data.data)) items = data.data;
+
+        if (mounted) setFranchises(items);
+      } catch (err) {
+        console.error('Failed to load franchises for contract dropdown', err);
+      } finally {
+        if (mounted) setFranchiseLoading(false);
+      }
+    }
+
+    loadFranchises();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const handleSubmit = async () => {
     setSubmitted(true);
@@ -172,23 +191,30 @@ function CreateContractModal({
             >
               Franchise <span className="text-red-500">*</span>
             </label>
-            <select
-              id="cc-franchise"
-              value={form.franchiseId}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, franchiseId: e.target.value }))
-              }
-              className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 ${
-                errors.franchiseId ? 'border-red-400 bg-red-50' : 'border-gray-200'
-              }`}
-            >
-              <option value="">Select franchise...</option>
-              {FRANCHISE_LIST.map((fc) => (
-                <option key={fc} value={fc}>
-                  {fc}
-                </option>
-              ))}
-            </select>
+            <div>
+              <select
+                id="cc-franchise"
+                value={form.franchiseId}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, franchiseId: e.target.value }))
+                }
+                className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 ${
+                  errors.franchiseId ? 'border-red-400 bg-red-50' : 'border-gray-200'
+                }`}
+              >
+                <option value="">Select franchise...</option>
+                {franchiseLoading && <option>Loading franchises...</option>}
+                {!franchiseLoading && franchises.map((f: any) => {
+                  const id = f.franchiseId ?? f.id ?? f.franchise_id ?? f.franchiseId;
+                  const name = f.franchiseName ?? f.name ?? f.franchiseCode ?? f.code ?? String(id);
+                  return (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
             {errors.franchiseId && (
               <p className="mt-1 text-xs text-red-600">{errors.franchiseId}</p>
             )}

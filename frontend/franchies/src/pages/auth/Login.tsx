@@ -1,207 +1,319 @@
-import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Coffee, Lock, Mail, Eye, EyeOff } from 'lucide-react';
-import { toast } from 'react-toastify';
-import { getProductsBySupplierId } from '../../api/supplierApi';
+import { Eye, EyeOff } from 'lucide-react';
 
 export function Login() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
-    const [selectedRole, setSelectedRole] = useState('');
+    const [rememberMe, setRememberMe] = useState(false);
     const navigate = useNavigate();
     const { login } = useAuth();
     const [loading, setLoading] = useState(false);
-    const roles = [
-      { id: 'ADMIN', label: 'Admin', description: 'Full system access' },
-      { id: 'MANAGER', label: 'Manager', description: 'Manage operations' },
-      { id: 'STAFF', label: 'Staff', description: 'Operational staff' },
-      { id: 'CUSTOMER', label: 'Customer', description: 'Loyalty and orders' },
-    ];
 
-    const normalizeRole = (role) => String(role || '').trim().toUpperCase().replace(/^ROLE_/, '');
+    // Load remembered email on mount
+    useEffect(() => {
+      const rememberedEmail = localStorage.getItem('rememberedEmail');
+      if (rememberedEmail) {
+        setEmail(rememberedEmail);
+        setRememberMe(true);
+      }
+    }, []);
+
+    const normalizeRole = (role) => String(role || '').toUpperCase().replace(/^ROLE_/, '');
     const redirectMap = {
       ADMIN: '/admin',
       MANAGER: '/manager',
-      CUSTOMER: '/customer',
+      CUSTOMER: '/customer/portal/dashboard',
       STAFF: '/staff',
-      SUPPLIER: '/supplier/products',
+      SUPPLIER: '/supplier',
     };
 
     const handleLogin = async (e) => {
       e.preventDefault();
       setLoading(true);
       try {
-        const user = await login(email, password);
-        // Always trust role from backend response; selectedRole is only a UI hint.
-        const role = normalizeRole(user?.role) || normalizeRole(selectedRole) || 'CUSTOMER';
-        console.debug('[Login] resolved role + redirect:', { role, redirect: redirectMap[role], user });
+        // Clear old tokens before login to prevent authorization header from being attached to login request
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('token');
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('role');
+        localStorage.removeItem('user');
+        localStorage.removeItem('auth_user');
+        sessionStorage.clear();
 
-        if (role === 'SUPPLIER') {
-          const supplierId = user?.supplierId || user?.id;
-          if (supplierId !== null && supplierId !== undefined && supplierId !== '') {
-            try {
-              await getProductsBySupplierId(supplierId, { page: 0, size: 10 });
-            } catch (prefetchError) {
-              console.warn('[Login] Supplier products prefetch failed:', prefetchError);
-            }
-          }
+        // Handle Remember Me
+        if (rememberMe) {
+          localStorage.setItem('rememberedEmail', email);
+        } else {
+          localStorage.removeItem('rememberedEmail');
         }
-        
-        // Show success notification
-        toast.success(`Welcome back, ${user?.username || 'User'}! Login successful.`, {
-          position: 'top-right',
-          autoClose: 3000,
-        });
-        
-        // Set flag for dashboard notification
-        sessionStorage.setItem('login_success', 'true');
-        // Save user session
-        localStorage.setItem('user_session', JSON.stringify({
-          userId: user?.id,
-          userName: user?.username || user?.name || 'Unknown',
-          loginTime: new Date().toISOString(),
-        }));
-        
-        navigate(redirectMap[role] || '/');
+
+        const user = await login(email, password);
+        console.debug('[Login] Raw user data returned from AuthContext:', user);
+        console.debug('[Login] User role field:', user?.role);
+        console.debug('[Login] Raw user object structure:', JSON.stringify(user, null, 2));
+
+        const role = normalizeRole(user?.role) || 'CUSTOMER';
+        console.debug('[Login] Normalized role:', role);
+        console.debug('[Login] Redirect map entry:', redirectMap[role]);
+        console.debug('[Login] All redirect options:', redirectMap);
+        console.debug('[Login] Final redirect path:', redirectMap[role] || '/');
+
+        const redirectPath = redirectMap[role] || '/';
+        console.debug('[Login] About to navigate to:', redirectPath);
+        navigate(redirectPath);
       } catch (err) {
         console.error(err);
-        const errorMessage = err.message || 'Login failed. Please check your credentials.';
-        
-        // Show error notification
-        toast.error(errorMessage, {
-          position: 'top-right',
-          autoClose: 3000,
-        });
+
+        // Check for blocked/banned account error
+        const errorMessage = err.message || '';
+        let displayMessage = 'Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.';
+
+        if (errorMessage.toLowerCase().includes('blocked') ||
+            errorMessage.toLowerCase().includes('banned') ||
+            errorMessage.toLowerCase().includes('disabled') ||
+            errorMessage.toLowerCase().includes('status code 500')) {
+          displayMessage = 'Tài khoản đã bị chặn. Vui lòng liên hệ quản trị viên để được hỗ trợ.';
+        } else if (errorMessage.toLowerCase().includes('invalid credentials') ||
+                   errorMessage.toLowerCase().includes('wrong password') ||
+                   errorMessage.toLowerCase().includes('incorrect')) {
+          displayMessage = 'Email hoặc mật khẩu không chính xác.';
+        } else if (errorMessage.toLowerCase().includes('not found')) {
+          displayMessage = 'Tài khoản không tồn tại.';
+        } else if (errorMessage) {
+          displayMessage = errorMessage;
+        }
+
+        alert(displayMessage);
       } finally {
         setLoading(false);
       }
     };
-    return (<div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-amber-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-6xl grid md:grid-cols-2 gap-8 items-center">
-        {/* Left Side - Branding */}
-        <div className="hidden md:block">
-          <div className="bg-gradient-to-br from-amber-900 to-amber-950 rounded-3xl p-12 text-white">
-            <div className="flex items-center gap-3 mb-8">
-              <div className="bg-amber-600 p-3 rounded-xl">
-                <Coffee className="w-8 h-8"/>
-              </div>
-              <div>
-                <h1 className="text-3xl font-bold">Capital Coffee</h1>
-                <p className="text-amber-300">Supply Chain Management</p>
-              </div>
-            </div>
-            
-            <div className="space-y-6 mt-12">
-              <div className="flex items-start gap-4">
-                <div className="bg-amber-800 p-2 rounded-lg">
-                  <Lock className="w-5 h-5"/>
-                </div>
-                <div>
-                  <h3 className="font-semibold mb-1">Secure Access</h3>
-                  <p className="text-sm text-amber-200">Role-based authentication with enterprise-grade security</p>
-                </div>
-              </div>
-              
-              <div className="flex items-start gap-4">
-                <div className="bg-amber-800 p-2 rounded-lg">
-                  <Coffee className="w-5 h-5"/>
-                </div>
-                <div>
-                  <h3 className="font-semibold mb-1">Unified Platform</h3>
-                  <p className="text-sm text-amber-200">Manage franchises, inventory, and compliance in one place</p>
-                </div>
-              </div>
-              
-              <div className="flex items-start gap-4">
-                <div className="bg-amber-800 p-2 rounded-lg">
-                  <Mail className="w-5 h-5"/>
-                </div>
-                <div>
-                  <h3 className="font-semibold mb-1">Real-time Insights</h3>
-                  <p className="text-sm text-amber-200">IoT-enabled tracking and predictive analytics</p>
-                </div>
-              </div>
-            </div>
-          </div>
+
+    return (
+      <div className="min-h-screen flex items-center justify-center relative overflow-hidden px-4 py-12">
+        {/* Heritage Background with Overlay */}
+        <div className="absolute inset-0 z-0">
+          <img
+            src="https://lh3.googleusercontent.com/aida-public/AB6AXuBToseildKweI8Bg3ov4m13K1lbo86PAV05pcVpmPQn4w5fqaTwSdAThqcZW4Qb8PAjh3hO1XcJ-lr-a0MFbTGR-1W91iOA9veqPl_LfJiB_coIntbHnQXqp1j-Z3e-0gGiu1z5tu8u1ylgu9jCLEdc91UfaB1E0nu3tgTZdNFnlCbZZBNxU5wY0p0AyTWwb_NuFfjgA7hjAdMu0AvfCehBjwS957D3cnlRL3fcckz2L-CljTzRNpohwvlFvrSsiDyWvWw8yk0uLLB2"
+            alt="Premium close up of coffee beans and leaves"
+            className="w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#004920]/85 to-[#002c14]/95"></div>
         </div>
 
-        {/* Right Side - Login Form */}
-        <div className="bg-white rounded-3xl shadow-xl p-8 md:p-12">
-          <div className="mb-8">
-            <h2 className="text-3xl font-bold text-gray-900 mb-2">Welcome Back</h2>
-            <p className="text-gray-600">Sign in to access your dashboard</p>
-          </div>
+        {/* Central Sign-up Card */}
+        <div className="relative z-10 w-full max-w-lg bg-surface-container-lowest shadow-2xl rounded-xl overflow-hidden">
+          {/* Close Button */}
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="absolute top-4 right-4 z-20 p-1"
+            aria-label="Close"
+          >
+            <span className="material-symbols-outlined text-on-surface-variant text-2xl">
+              close
+            </span>
+          </button>
 
-          <form onSubmit={handleLogin} className="space-y-6">
-            {/* Role Selection */}
-            <div>
-              <p className="block text-sm font-medium text-gray-700 mb-3">
-                Select Your Role
+          <div className="p-8 md:p-12">
+            {/* Brand Anchor */}
+            <div className="mb-10 text-center">
+              <div className="inline-flex items-center justify-center space-x-2 mb-6">
+                <span className="material-symbols-outlined text-primary text-4xl">coffee</span>
+                <span
+                  className="font-headline font-bold text-2xl tracking-[0.2em]"
+                  style={{
+                    background: 'linear-gradient(to right, rgb(0, 106, 51), rgb(0, 92, 43))',
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                    backgroundClip: 'text'
+                  }}
+                >
+                  CAPITAL COFFEE
+                </span>
+              </div>
+              <h1 className="font-headline font-extrabold text-3xl text-on-surface mb-2 tracking-tight whitespace-nowrap">
+                Chào mừng trở lại
+              </h1>
+              <p className="text-on-surface-variant font-medium">
+                Experience the art of heritage coffee.
               </p>
-              <div className="grid grid-cols-2 gap-3">
-                {roles.map((role) => (<button key={role.id} type="button" onClick={() => setSelectedRole(role.id)} className={`p-4 border-2 rounded-lg text-left transition-all ${selectedRole === role.id
-                ? 'border-amber-600 bg-amber-50'
-                : 'border-gray-200 hover:border-gray-300'}`}>
-                    <p className="font-medium text-gray-900 text-sm">{role.label}</p>
-                    <p className="text-xs text-gray-500 mt-1">{role.description}</p>
-                  </button>))}
-              </div>
             </div>
 
-            {/* Email */}
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400"/>
-                <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="john@capitalcoffee.com" className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent" required/>
+            <form onSubmit={handleLogin} className="space-y-6">
+              {/* Email Field */}
+              <div className="space-y-1.5">
+                <label className="block font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant ml-1">
+                  Email
+                </label>
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline">
+                    mail
+                  </span>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full pl-12 pr-4 py-3.5 bg-surface-container-low border-none rounded-full focus:ring-2 focus:ring-primary transition-all text-sm font-medium text-gray-600"
+                    placeholder="name@heritage.coffee"
+                    required
+                  />
+                </div>
               </div>
-            </div>
 
-            {/* Password */}
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400"/>
-                <input id="password" type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent" required/>
-                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                  {showPassword ? <EyeOff className="w-5 h-5"/> : <Eye className="w-5 h-5"/>}
+              {/* Password Field */}
+              <div className="space-y-1.5">
+                <label className="block font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant ml-1">
+                  Password
+                </label>
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline">
+                    lock
+                  </span>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full pl-12 pr-12 py-3.5 bg-surface-container-low border-none rounded-full focus:ring-2 focus:ring-primary transition-all text-sm font-medium text-gray-600"
+                    placeholder="••••••••"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="w-5 h-5"/> : <Eye className="w-5 h-5"/>}
+                  </button>
+                </div>
+              </div>
+
+              {/* Remember Me & Forgot Password */}
+              <div className="flex items-center justify-between px-1">
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="remember"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="w-4 h-4 text-primary bg-white focus:ring-primary border-outline-variant rounded"
+                  />
+                  <label htmlFor="remember" className="text-xs text-on-surface-variant font-medium">
+                    Remember me
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/forgot-password')}
+                  className="text-xs font-bold hover:underline"
+                  style={{
+                    background: 'linear-gradient(to right, rgb(0, 106, 51), rgb(0, 92, 43))',
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                    backgroundClip: 'text'
+                  }}
+                >
+                  Forgot Password?
                 </button>
               </div>
+
+              {/* Primary Action */}
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-4 bg-gradient-to-r from-primary to-[#005c2b] text-on-primary font-headline font-bold text-sm tracking-widest uppercase rounded-full shadow-lg shadow-primary/20 hover:shadow-primary/40 active:scale-[0.98] transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {loading ? 'ĐANG ĐĂNG NHẬP...' : 'ĐĂNG NHẬP'}
+              </button>
+            </form>
+
+            {/* Social Divider */}
+            <div className="relative my-8">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-surface-container-high"></div>
+              </div>
+              <div className="relative flex justify-center text-xs uppercase tracking-widest font-bold">
+                <span className="bg-surface-container-lowest px-4 text-outline">
+                  Or join with
+                </span>
+              </div>
             </div>
 
-            {/* Remember & Forgot */}
-            <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" className="w-4 h-4 text-amber-600 border-gray-300 rounded focus:ring-amber-500"/>
-                <span className="text-sm text-gray-600">Remember me</span>
-              </label>
-              <Link to="/forgot-password" className="text-sm text-amber-600 hover:text-amber-700 font-medium">
-                Forgot password?
-              </Link>
+            {/* Social Buttons */}
+            <div className="grid grid-cols-2 gap-4">
+              <button
+                type="button"
+                onClick={() => alert('Google login coming soon')}
+                className="flex items-center justify-center space-x-2 py-3 px-4 bg-surface border border-surface-container-high rounded-full hover:bg-surface-container-low transition-colors duration-200"
+              >
+                <img
+                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuDkzfXctMrmq1VC4UwmoWolXRDBDvPPjN7fC80E-WbQu6SCj3V-qzDvI5ZSKVGln6DfoK4GDojkn6rY0H8ZID2sBofcsWNhRKtsjWmYeaIYK-aTXiXfQXpfza-VeH__LlJARWmRilge4tHfy7dlY2txEE9vCGRsL22PEkcEXyLJ7UWOF7iuCIhCNIsGNF1qwtAN2z5uIfSL1W4Y2PccLIsGOsXiXOoW9Im-5oV-1ULV4yfeHy8eg1k6r9bp29H9hIfD6qTj1Q1mQwp6"
+                  alt="Google"
+                  className="w-5 h-5"
+                />
+                <span className="text-sm font-bold font-label">Google</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => alert('Apple login coming soon')}
+                className="flex items-center justify-center space-x-2 py-3 px-4 bg-surface border border-surface-container-high rounded-full hover:bg-surface-container-low transition-colors duration-200"
+              >
+                <span className="material-symbols-outlined text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>
+                  ios
+                </span>
+                <span className="text-sm font-bold font-label">Apple</span>
+              </button>
             </div>
 
-            {/* Submit Button */}
-            <button disabled={loading} type="submit" className="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3 rounded-lg transition-colors">
-              {loading ? 'Signing in...' : 'Sign In'}
-            </button>
-
-            {/* Sign Up Link */}
-            <div className="text-center mt-6 pt-6 border-t border-gray-200">
-              <p className="text-gray-600">
-                Don't have an account?{' '}
-                <Link to="/register" className="text-amber-600 hover:text-amber-700 font-semibold">
-                  Sign up
-                </Link>
+            {/* Footer Link */}
+            <div className="mt-10 text-center">
+              <p className="text-on-surface-variant text-sm font-medium">
+                Chưa có tài khoản?{' '}
+                <button
+                  type="button"
+                  onClick={() => navigate('/register')}
+                  className="text-primary font-bold ml-1 hover:underline decoration-2 underline-offset-4"
+                >
+                  Create one
+                </button>
               </p>
             </div>
-          </form>
+          </div>
         </div>
+
+        {/* Subtle Brand Accent Decoration */}
+        <div className="absolute bottom-12 right-12 z-0 hidden lg:block opacity-20 pointer-events-none">
+          <span className="material-symbols-outlined text-[12rem] text-on-primary">eco</span>
+        </div>
+
+        {/* Simple Footer for Transactional Page */}
+        <footer className="absolute bottom-0 w-full py-6 z-10">
+          <div className="max-w-7xl mx-auto px-8 flex flex-col md:flex-row justify-between items-center gap-4">
+            <p className="font-label text-[10px] tracking-widest uppercase text-white/60">
+              © 2024 CAPITAL COFFEE. ALL RIGHTS RESERVED.
+            </p>
+            <div className="flex gap-6">
+              <button
+                type="button"
+                onClick={() => navigate('/privacy')}
+                className="font-label text-[10px] tracking-widest uppercase text-white/60 hover:text-white transition-colors"
+              >
+                Privacy Policy
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/heritage')}
+                className="font-label text-[10px] tracking-widest uppercase text-white/60 hover:text-white transition-colors"
+              >
+                Heritage
+              </button>
+            </div>
+          </div>
+        </footer>
       </div>
-    </div>);
+    );
 }

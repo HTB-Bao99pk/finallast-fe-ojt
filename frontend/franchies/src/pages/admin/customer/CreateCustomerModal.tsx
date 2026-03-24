@@ -2,8 +2,8 @@ import { useState, useEffect } from "react";
 import { X, AlertCircle, CheckCircle, Loader } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
-import { createAccount } from "../../../features/auth/api/userManagementApi";
-import type { CreateAccountRequest } from "../../../types/user.types";
+import { createAccount } from "../../../services/UserManagementService";
+import type { CreateAccountRequest } from "../../../types/user";
 
 interface CreateCustomerModalProps {
   isOpen: boolean;
@@ -111,7 +111,7 @@ export function CreateCustomerModal({
 
   return (
     <div 
-      className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50"
+      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
       onClick={handleOverlayClick}
     >
       <div 

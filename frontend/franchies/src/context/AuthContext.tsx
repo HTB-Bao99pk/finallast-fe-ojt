@@ -1,239 +1,312 @@
-import { createContext, useContext, useState, useEffect, useMemo } from 'react';
-import * as authApi from '../features/auth/api/authApi';
-import { getCurrentUser } from '../features/auth/api/userManagementApi';
-import api from '../api/axios';
+/* eslint-disable react-refresh/only-export-components */
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { http } from '../api/axios';
+import { CUSTOMER_ENGAGEMENT_REGISTER_URL } from '../constants/apiEndPoints';
+import { getRoleFromToken, parseLoginResponse } from '../utils/authHelpers';
 
-const AuthContext = createContext(null);
-
-// ================= HELPER =================
-const normalizeRole = (role) => {
-    const value = String(role || '').trim().toUpperCase().replace(/^ROLE_/, '');
-    return value || 'CUSTOMER';
+type AuthUser = {
+  id?: string | number | null;
+  staffId?: string | number | null;
+  username?: string;
+  role?: string;
+  raw?: Record<string, unknown>;
 };
 
-const pickRoleFromList = (list) => {
-    if (!Array.isArray(list) || list.length === 0) return null;
-    const first = list[0];
-    if (typeof first === 'string') return first;
-    if (first && typeof first === 'object') return first.role || first.name || first.authority || null;
-    return null;
+type AuthContextType = {
+  user: AuthUser | null;
+  currentUser: AuthUser | null;
+  role: string;
+  accessToken: string | null;
+  refreshToken: string | null;
+  isAuthenticated: boolean;
+  login: (email: string, password: string) => Promise<AuthUser | null>;
+  logout: () => void;
 };
 
-const decodeJwtPayload = (token) => {
-    if (!token || typeof token !== 'string') return null;
-    const parts = token.split('.');
-    if (parts.length < 2) return null;
-    try {
-        const base64 = parts[1].replaceAll('-', '+').replaceAll('_', '/');
-        const padded = base64 + '='.repeat((4 - (base64.length % 4 || 4)) % 4);
-        const json = globalThis?.atob ? globalThis.atob(padded) : '';
-        return json ? JSON.parse(json) : null;
-    } catch {
-        return null;
+const AuthContext = React.createContext<AuthContextType | null>(null);
+const CUSTOMER_SYNC_KEY_PREFIX = 'customer_engagement_synced:';
+
+const toRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+
+const pickString = (...values: unknown[]): string => {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim().length > 0) {
+      return value.trim();
     }
+  }
+  return '';
 };
 
-const extractRole = (payload) => {
-    if (!payload) return 'CUSTOMER';
-
-    const directRole = payload.role || payload.userRole || payload.accountRole || payload.authority;
-    if (directRole) return normalizeRole(directRole);
-
-    const listRole = pickRoleFromList(payload.roles) || pickRoleFromList(payload.authorities);
-    if (listRole) return normalizeRole(listRole);
-
-    return 'CUSTOMER';
+const pickBoolean = (...values: unknown[]): boolean | null => {
+  for (const value of values) {
+    if (typeof value === 'boolean') {
+      return value;
+    }
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase();
+      if (normalized === 'true') return true;
+      if (normalized === 'false') return false;
+    }
+  }
+  return null;
 };
 
-const extractRoleFromToken = (token) => {
-    const claims = decodeJwtPayload(token);
-    if (!claims) return null;
+// Re-export types for backward compatibility
+export type { AuthContextType, AuthUser };
 
-    const claimRole = claims.role || claims.userRole || claims.accountRole || claims.authority;
-    if (claimRole) return normalizeRole(claimRole);
+export function AuthProvider({ children }: Readonly<{ children: React.ReactNode }>) {
+  const [accessToken, setAccessToken] = useState<string | null>(
+    localStorage.getItem('accessToken')
+  );
+  const [refreshToken, setRefreshToken] = useState<string | null>(
+    localStorage.getItem('refreshToken')
+  );
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    try {
+      const raw = localStorage.getItem('user');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [role, setRole] = useState<string>(localStorage.getItem('role') || 'CUSTOMER');
 
-    const listRole = pickRoleFromList(claims.roles) || pickRoleFromList(claims.authorities);
-    if (listRole) return normalizeRole(listRole);
-
-    return null;
-};
-
-// ================= CONTEXT =================
-export function AuthProvider({ children }) {
-    const [user, setUser] = useState(null);
-
-    console.log('[AuthContext] Provider mounted, initializing...');
-
-    // Load từ localStorage
-    useEffect(() => {
+  useEffect(() => {
+    if (accessToken) {
+      const decoded = getRoleFromToken(accessToken);
+      setRole(decoded);
+      setUser((prev) => {
+        const next = { ...prev, role: decoded } as AuthUser;
         try {
-            console.log('[AuthContext] Loading user from localStorage...');
-            const raw = localStorage.getItem('auth_user');
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                setUser({ ...parsed, role: normalizeRole(parsed?.role) });
-                console.log('[AuthContext] User loaded from localStorage:', parsed?.username);
-            } else {
-                console.log('[AuthContext] No user in localStorage');
-            }
-        } catch (err) {
-            console.error('[AuthContext] Error loading from localStorage:', err);
+          localStorage.setItem('user', JSON.stringify(next));
+        } catch (e) {
+          console.error('Failed to save user to localStorage:', e);
         }
-    }, []);
-
-    // Fetch current user from API on mount
-    useEffect(() => {
-        const fetchCurrentUser = async () => {
-            try {
-                console.log('[AuthContext] Fetching current user...');
-                const response = await getCurrentUser();
-                console.log('[AuthContext] getCurrentUser response:', response);
-                
-                if (response?.success && response?.data) {
-                    console.log('[AuthContext] Current user fetched successfully:', response.data);
-                    const currentUserData = response.data;
-                    const userObj = {
-                        id: currentUserData.id,
-                        username: currentUserData.name || currentUserData.email,
-                        email: currentUserData.email,
-                        name: currentUserData.name,
-                        role: normalizeRole(currentUserData.roleName),
-                        roleName: currentUserData.roleName,
-                        franchiseId: currentUserData.franchiseId,
-                        supplierId: currentUserData.supplierId,
-                        status: currentUserData.status,
-                    };
-                    setUser(userObj);
-                    localStorage.setItem('auth_user', JSON.stringify(userObj));
-                } else {
-                    console.warn('[AuthContext] getCurrentUser returned non-success:', response);
-                }
-            } catch (error) {
-                console.error('[AuthContext] Error fetching current user:', {
-                  message: error?.message,
-                  status: error?.response?.status,
-                  statusCode: error?.response?.data?.statusCode,
-                  url: error?.config?.url
-                });
-                // Silently fail - user might not be authenticated yet
-            }
-        };
-
-        // Only fetch if user exists (already logged in)
-        const existingUser = localStorage.getItem('auth_user');
-        if (existingUser) {
-            fetchCurrentUser();
-        }
-    }, []);
-
-    // ================= LOGIN =================
-    const login = async (emailOrUser, passwordOrToken) => {
-
-        if (typeof emailOrUser === 'object') {
-            const userData = emailOrUser;
-            const token = passwordOrToken;
-
-            const role = normalizeRole(userData?.role);
-
-            const userObj = {
-                id: userData?.id,
-                username: userData?.username,
-                role,
-                supplierId: userData?.supplierId,
-            };
-
-            if (token) localStorage.setItem('auth_token', token);
-            localStorage.setItem('auth_user', JSON.stringify(userObj));
-
-            setUser(userObj);
-            return userObj;
-        }
-
-    const resp = await authApi.login({ email: emailOrUser, password: passwordOrToken });
-
-    // authApi.login() returns the data layer: { accessToken, user, ... }
-    // No extra nesting needed here
-    console.debug('[AuthContext.login] Login response:', resp);
-    
-    const authPayload = resp;  // Already unwrapped by authApi
-    const userData = authPayload?.user ?? authPayload;
-
-    const accessToken = authPayload?.accessToken || authPayload?.token || null;
-    const refreshToken = authPayload?.refreshToken || null;
-    const expiresIn = authPayload?.expiresIn ?? null;
-
-    console.log('[AuthContext.login] Token extracted:', {
-      accessToken: accessToken ? `${accessToken.substring(0, 20)}...` : 'null',
-      refreshToken: refreshToken ? '✓' : '✗',
-      expiresIn: expiresIn ? `${expiresIn}ms` : 'null'
-    });
-
-        const roleFromPayload = extractRole(userData);
-        const roleFromToken = extractRoleFromToken(accessToken);
-        const role = roleFromPayload === 'CUSTOMER'
-            ? (roleFromToken || roleFromPayload)
-            : roleFromPayload;
-
-        const username = userData?.name || userData?.username || userData?.email || '';
-
-        const userObj = {
-            id: userData?.id,
-            username,
-            role,
-            supplierId: userData?.supplierId || authPayload?.supplierId,
-            raw: authPayload
-        };
-
-        if (accessToken) localStorage.setItem('auth_token', accessToken);
-        if (refreshToken) localStorage.setItem('refresh_token', refreshToken);
-        if (expiresIn) localStorage.setItem('auth_expires_in', String(expiresIn));
-        localStorage.setItem('auth_user', JSON.stringify(userObj));
-
-        setUser(userObj);
-        return userObj;
-    };
-
-    // ================= LOGOUT =================
-    const logout = () => {
-        setUser(null);
-
-        localStorage.removeItem('auth_token');
-        localStorage.removeItem('refresh_token');
-        localStorage.removeItem('auth_expires_in');
-        localStorage.removeItem('auth_user');
-
-        sessionStorage.clear();
-
-        // Clear axios header
         try {
-            if (api?.defaults?.headers?.common) {
-                delete api.defaults.headers.common['Authorization'];
+          localStorage.setItem('role', decoded);
+        } catch (e) {
+          console.error('Failed to save role to localStorage:', e);
+        }
+        return next;
+      });
+      // Ensure axios default Authorization header is set on initial load
+      try {
+        if (accessToken && http?.defaults?.headers) {
+          http.defaults.headers.common ??= {};
+          (http.defaults.headers.common as Record<string, string>)['Authorization'] = `Bearer ${accessToken}`;
+        }
+      } catch (e) {
+        console.error('Failed to set Authorization header:', e);
+      }
+    }
+  }, [accessToken]);
+
+  const attemptLogin = useCallback(
+    async (
+      endpoints: string[],
+      payloads: Record<string, string>[]
+    ): Promise<unknown> => {
+      let lastError: Error | null = null;
+
+      for (const endpoint of endpoints) {
+        for (const payload of payloads) {
+          try {
+            return await http.post(endpoint, payload, {
+              headers: { 'X-Skip-Auth': 'true' },
+            });
+          } catch (error) {
+            const axiosError = error as { response?: { status: number } } | null;
+            lastError = error instanceof Error ? error : new Error(String(error));
+            const status = axiosError?.response?.status;
+            const shouldRetry = [400, 404, 415, 422, 500].includes(status ?? 0);
+
+            if (!shouldRetry) {
+              throw error;
             }
-        } catch {}
-    };
+          }
+        }
+      }
 
-    // ================= VALUE =================
-    const authValue = useMemo(() => ({
-        user,
-        currentUser: user,
-        login,
-        logout
-    }), [user]);
+      if (lastError) throw lastError;
+      return null;
+    },
+    []
+  );
 
-    console.log('[AuthContext] Provider rendering with user:', user?.username || 'no user');
+  const storeAuthData = useCallback(
+    (access: string | null, refresh: string | null, userObj: AuthUser) => {
+      setAccessToken(access);
+      setRefreshToken(refresh);
+      setUser(userObj);
+      setRole(userObj.role || 'CUSTOMER');
 
-    return (
-        <AuthContext.Provider value={authValue}>
-            {children}
-        </AuthContext.Provider>
-    );
+      try {
+        if (access) localStorage.setItem('accessToken', access);
+        if (refresh) localStorage.setItem('refreshToken', refresh);
+        localStorage.setItem('user', JSON.stringify(userObj));
+        localStorage.setItem('role', userObj.role || 'CUSTOMER');
+      } catch (e) {
+        console.error('Failed to save auth to localStorage:', e);
+      }
+
+      try {
+        if (access && http?.defaults?.headers) {
+          http.defaults.headers.common ??= {};
+          (http.defaults.headers.common as Record<string, string>)['Authorization'] = `Bearer ${access}`;
+        }
+      } catch (e) {
+        console.error('Failed to set Authorization header:', e);
+      }
+    },
+    []
+  );
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const loginEndpoints = [
+        'https://api-gate-way.onrender.com/api/auth-service/auth/login'
+      ];
+
+      const loginPayloads = [
+        { email, password },
+        { username: email, password },
+        { email, username: email, password },
+      ];
+
+      const resp = await attemptLogin(
+        loginEndpoints,
+        loginPayloads as Record<string, string>[]
+      );
+      const { access, refresh, apiUser } = parseLoginResponse(resp);
+      const rawResp = toRecord(resp);
+      const rawData = toRecord(rawResp.data);
+      const rawPayload = toRecord(rawData.data);
+      const userPayload = toRecord(apiUser);
+      const nestedUser = toRecord(userPayload.user);
+
+      const decodedRole = getRoleFromToken(access);
+      const username = (apiUser?.name || apiUser?.username || apiUser?.email || '') as string;
+      const userObj: AuthUser = {
+        id: apiUser?.id as string | number | null,
+        staffId: (apiUser?.staffId ?? apiUser?.id) as string | number | null,
+        username,
+        role: decodedRole,
+        raw: (resp && typeof resp === 'object' && 'data' in resp ? (resp as Record<string, unknown>)?.data : null) as Record<string, unknown> | null ?? {},
+      };
+
+      const userId = pickString(
+        userPayload.id,
+        userPayload.userId,
+        nestedUser.id,
+        nestedUser.userId,
+      );
+      const franchiseId = pickString(
+        userPayload.franchiseId,
+        nestedUser.franchiseId,
+        rawPayload.franchiseId,
+      );
+      const isFirstLogin = pickBoolean(
+        userPayload.isFirstLogin,
+        nestedUser.isFirstLogin,
+        rawPayload.isFirstLogin,
+      );
+      const syncKey = `${CUSTOMER_SYNC_KEY_PREFIX}${userId}:${franchiseId}`;
+      const hasSynced = userId.length > 0 && franchiseId.length > 0 && localStorage.getItem(syncKey) === '1';
+      const shouldSyncCustomer =
+        decodedRole === 'CUSTOMER' &&
+        access &&
+        franchiseId.length > 0 &&
+        (isFirstLogin === true || !hasSynced);
+
+      if (shouldSyncCustomer) {
+        try {
+          await http.post(CUSTOMER_ENGAGEMENT_REGISTER_URL(franchiseId), null, {
+            headers: {
+              Authorization: `Bearer ${access}`,
+              'X-Skip-Auth': 'true',
+              'X-Skip-401-Redirect': 'true',
+            },
+          });
+
+          if (userId.length > 0) {
+            localStorage.setItem(syncKey, '1');
+          }
+        } catch (syncError) {
+          console.warn('[AuthContext.login] Customer engagement sync failed:', syncError);
+        }
+      }
+
+      storeAuthData(access, refresh, userObj);
+      return userObj;
+    },
+    [attemptLogin, storeAuthData]
+  );
+
+  const logout = useCallback(() => {
+    setAccessToken(null);
+    setRefreshToken(null);
+    setUser(null);
+    setRole('CUSTOMER');
+
+    try {
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('refreshToken');
+      localStorage.removeItem('user');
+      localStorage.removeItem('role');
+    } catch {
+      // ignore
+    }
+
+    try {
+      sessionStorage.removeItem('accessToken');
+      sessionStorage.removeItem('refreshToken');
+      sessionStorage.removeItem('user');
+      sessionStorage.removeItem('role');
+    } catch {
+      // ignore
+    }
+
+    try {
+      if (http?.defaults?.headers) {
+        if ((http.defaults.headers as Record<string, unknown>)?.common) {
+          delete ((http.defaults.headers as Record<string, unknown>).common as Record<string, unknown>)['Authorization'];
+        }
+        delete (http.defaults.headers as Record<string, unknown>)['Authorization'];
+      }
+    } catch (e) {
+      console.error('Failed to clear Authorization header:', e);
+    }
+
+    try {
+      document.cookie = 'auth_token=; Max-Age=0; path=/';
+      document.cookie = 'refresh_token=; Max-Age=0; path=/';
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const authValue = useMemo(
+    () => ({
+      user,
+      currentUser: user,
+      role,
+      accessToken,
+      refreshToken,
+      isAuthenticated: !!accessToken,
+      login,
+      logout,
+    }),
+    [user, role, accessToken, refreshToken, login, logout]
+  );
+
+  return <AuthContext.Provider value={authValue}>{children}</AuthContext.Provider>;
 }
 
-// ================= HOOK =================
 export function useAuth() {
-    const context = useContext(AuthContext);
-    if (!context) {
-        throw new Error('useAuth must be used within AuthProvider');
-    }
-    return context;
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within AuthProvider');
+  }
+  return context;
 }

@@ -1,13 +1,10 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 
+/**
+ * UserRoute component that allows both authenticated and guest users to access routes
+ * This is used for public routes that are accessible to everyone
+ */
 const UserRoute = () => {
-  // TODO: Replace with actual authentication logic
-  const isAuthenticated = true; // Mock authentication - get from auth context/store
-
-  if (!isAuthenticated) {
-    return <Navigate to="/" replace />;
-  }
-
   return <Outlet />;
 };
 

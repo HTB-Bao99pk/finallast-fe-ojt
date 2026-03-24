@@ -2,9 +2,13 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Edit, Search, Mail, Phone, MapPin, RefreshCw, UserPlus } from "lucide-react";
 import { http } from "../../../utils/axiosClient";
+import { getLoggedInBranchId } from "../../../utils/branch";
 
 async function getAllStaffs(page = 0, size = 10) {
-    return http(`/staffs?page=${page}&size=${size}&branchId=BR-001`);
+    const branchId = getLoggedInBranchId();
+    const q = new URLSearchParams({ page: String(page), size: String(size) });
+    if (branchId) q.set("branchId", branchId);
+    return http(`/shift-service/staffs?${q.toString()}`);
 }
 
 async function updateStaffStatus(id, status) {

@@ -1,56 +1,75 @@
-import axios from "axios";
+import { apiUtils } from "../api/axios";
+import {
+  REWARD_CREATE,
+  REWARD_UPDATE,
+  REWARD_DELETE,
+  REWARD_GET_BY_ID,
+  REWARD_GET_ALL,
+  REWARD_GET_ACTIVE
+} from "../constants/apiEndPoints"
 
-const API_URL = "http://localhost:8083/api/v1/engagement/admin/rewards";
+const toApiUrl = (url: string) => {
+  if (!import.meta.env.DEV) {
+    return url;
+  }
 
+  try {
+    const parsed = new URL(url);
+    return `${parsed.pathname}${parsed.search}`;
+  } catch {
+    return url;
+  }
+};
+
+// GET ACTIVE
 export const getActiveRewards = async () => {
-  const response = await axios.get(`${API_URL}/active`);
-  return response.data;
+  const data = await apiUtils.get<any>(toApiUrl(REWARD_GET_ACTIVE));
+  return data?.payload ?? data;
 };
 
+// GET ALL
 export const getRewards = async () => {
-  const res = await axios.get(API_URL);
-  return res.data;
+  const data = await apiUtils.get<any>(toApiUrl(REWARD_GET_ALL));
+  return data?.payload ?? data;
 };
 
+// GET BY ID
 export const getRewardById = async (id: number) => {
-  const res = await axios.get(`${API_URL}/${id}`);
-  return res.data;
+  const data = await apiUtils.get<any>(toApiUrl(REWARD_GET_BY_ID(id)));
+  return data?.payload ?? data;
 };
 
+// CREATE (multipart/form-data)
 export const createReward = async (data: any) => {
-
   const formData = new FormData();
 
   const reward = {
-    franchiseId: Number(data.franchiseId),
+    franchiseId: data.franchiseId,
     name: data.name,
     description: data.description,
     requiredPoints: Number(data.requiredPoints),
     active: data.active
   };
 
-  // gửi JSON reward
   formData.append(
     "reward",
     new Blob([JSON.stringify(reward)], { type: "application/json" })
   );
 
-  // gửi file
   if (data.imageUrl instanceof File) {
     formData.append("imageFile", data.imageUrl);
   }
 
-  const res = await axios.post(API_URL, formData);
-
-  return res.data;
+  const responseData = await apiUtils.post<any>(toApiUrl(REWARD_CREATE), formData);
+  return responseData?.payload ?? responseData;
 };
 
+// UPDATE (multipart/form-data)
 export const updateReward = async (id: number, data: any) => {
-
   const formData = new FormData();
 
   const reward = {
-    franchiseId: Number(data.franchiseId),
+    franchiseId: data.franchiseId,
     name: data.name,
     description: data.description,
     requiredPoints: Number(data.requiredPoints),
@@ -66,12 +85,12 @@ export const updateReward = async (id: number, data: any) => {
     formData.append("imageFile", data.imageUrl);
   }
 
-  const res = await axios.put(`${API_URL}/${id}`, formData);
-
-  return res.data;
+  const responseData = await apiUtils.put<any>(toApiUrl(REWARD_UPDATE(id)), formData);
+  return responseData?.payload ?? responseData;
 };
 
+// DELETE
 export const deleteReward = async (id: number) => {
-  const res = await axios.delete(`${API_URL}/${id}`);
-  return res.data;
+  const data = await apiUtils.delete<any>(toApiUrl(REWARD_DELETE(id)));
+  return data?.payload ?? data;
 };

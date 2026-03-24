@@ -11,22 +11,13 @@ import {
 import {
   getSupplierById,
   getProductsBySupplierId,
-  updateSupplierProductQuotation,
-} from "../../api/supplierApi";
+  updateSupplierProduct,
+} from "../../services/supplierService";
 import "./SupplierDetail.css";
 
 // Định nghĩa Interface cho Supplier
 interface Supplier {
   id: string | number;
-  contactEmail?: string;
-  phone?: string;
-  materialType?: string;
-  taxCode?: string;
-  address?: string;
-  region?: string;
-  rating?: number;
-  createAt?: string;
-  updateAt?: string;
   name: string;
   status: string;
   [key: string]: unknown; // Dành cho các field khác chưa cần dùng trực tiếp
@@ -35,15 +26,10 @@ interface Supplier {
 // Định nghĩa Interface cho Product của Supplier
 interface SupplierProduct {
   id: string | number;
-  productId: string | number | null;
-  name: string;
-  unit: string;
-  description?: string | null;
-  pricePerUnit: number | string;
-  minOrderQuantity: number | string;
-  leadTimeDays: number | string;
-  isDeleted: boolean;
-  updateAt?: string | null;
+  productId: string | number;
+  price: number | string;
+  deliveryDateTimes: number | string;
+  isActive: boolean;
 }
 
 // Định nghĩa interface cho filter params
@@ -112,25 +98,14 @@ export default function SupplierDetail() {
     e.preventDefault();
     if (!id || !editingProduct) return;
 
-    const hiddenProductId = editingProduct.productId ?? editingProduct.id;
-
-    if (!hiddenProductId) {
-      alert("Missing productId. Unable to update this quotation.");
-      return;
-    }
-
     try {
       const updateData = {
-        name: editingProduct.name || "",
-        unit: editingProduct.unit || "",
-        description: editingProduct.description || "",
-        pricePerUnit: Number(editingProduct.pricePerUnit),
-        productId: String(hiddenProductId),
-        minOrderQuantity: Number(editingProduct.minOrderQuantity),
-        leadTimeDays: Number(editingProduct.leadTimeDays),
+        price: Number(editingProduct.price),
+        deliveryDateTimes: Number(editingProduct.deliveryDateTimes),
+        isActive: editingProduct.isActive,
       };
 
-      await updateSupplierProductQuotation(id, updateData);
+      await updateSupplierProduct(id, editingProduct.productId, updateData);
 
       void fetchProducts({ 
         page: 0, 
@@ -155,21 +130,6 @@ export default function SupplierDetail() {
     if (status === "SUSPENDED") return "status-suspended";
     if (status === "REJECTED") return "status-rejected";
     return "status-default";
-  };
-
-  const formatDateTime = (value: string) => {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return "-";
-    }
-
-    return date.toLocaleString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
   };
 
   return (
@@ -211,65 +171,6 @@ export default function SupplierDetail() {
           </button>
         </div>
       </div>
-
-      <div className="supplier-info-card">
-        <h3 className="supplier-info-title">Supplier Information</h3>
-        <div className="supplier-info-grid">
-          <div className="supplier-info-item">
-            <span className="supplier-info-label">Company Name</span>
-            <span className="supplier-info-value">{supplier.name || "-"}</span>
-          </div>
-
-          <div className="supplier-info-item">
-            <span className="supplier-info-label">Contact Email</span>
-            <span className="supplier-info-value">{supplier.contactEmail || "-"}</span>
-          </div>
-
-          <div className="supplier-info-item">
-            <span className="supplier-info-label">Phone</span>
-            <span className="supplier-info-value">{supplier.phone || "-"}</span>
-          </div>
-
-          <div className="supplier-info-item">
-            <span className="supplier-info-label">Material Type</span>
-            <span className="supplier-info-value">{supplier.materialType || "-"}</span>
-          </div>
-
-          <div className="supplier-info-item">
-            <span className="supplier-info-label">Tax Code</span>
-            <span className="supplier-info-value">{supplier.taxCode || "-"}</span>
-          </div>
-
-          <div className="supplier-info-item">
-            <span className="supplier-info-label">Region</span>
-            <span className="supplier-info-value">{supplier.region || "-"}</span>
-          </div>
-
-          <div className="supplier-info-item supplier-info-item-full">
-            <span className="supplier-info-label">Address</span>
-            <span className="supplier-info-value">{supplier.address || "-"}</span>
-          </div>
-
-          <div className="supplier-info-item">
-            <span className="supplier-info-label">Rating</span>
-            <span className="supplier-info-value">{typeof supplier.rating === "number" ? supplier.rating : "-"}</span>
-          </div>
-
-          <div className="supplier-info-item">
-            <span className="supplier-info-label">Created At</span>
-            <span className="supplier-info-value">
-              {supplier.createAt ? formatDateTime(supplier.createAt) : "-"}
-            </span>
-          </div>
-
-          <div className="supplier-info-item">
-            <span className="supplier-info-label">Updated At</span>
-            <span className="supplier-info-value">
-              {supplier.updateAt ? formatDateTime(supplier.updateAt) : "-"}
-            </span>
-          </div>
-        </div>
-      </div>
       
       {/* Bảng sản phẩm */}
       <div className="supplier-products-card">
@@ -299,21 +200,17 @@ export default function SupplierDetail() {
             <table className="supplier-products-table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Unit</th>
-                  <th>Price / Unit (VND)</th>
-                  <th>Min Order Qty</th>
-                  <th>Lead Time</th>
-                  <th>Description</th>
+                  <th>Product ID</th>
+                  <th>Price (VND)</th>
+                  <th>Delivery</th>
                   <th>Status</th>
-                  <th>Updated At</th>
                   <th className="text-center">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {products.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="supplier-products-empty">
+                    <td colSpan={5} className="supplier-products-empty">
                       No products found.
                     </td>
                   </tr>
@@ -321,37 +218,30 @@ export default function SupplierDetail() {
                   products.map((item) => (
                     <tr key={item.id}>
                       <td>
-                        <div>{item.name || "-"}</div>
-                        {item.productId ? (
-                          <Link
-                            to={`/admin/suppliers/compare/${item.productId}`}
-                            className="supplier-compare-link"
-                          >
-                            {item.productId}
-                            <span className="supplier-compare-badge">
-                              Compare
-                            </span>
-                          </Link>
-                        ) : null}
+                        <Link
+                          to={`/admin/suppliers/compare/${item.productId}`}
+                          className="supplier-compare-link"
+                        >
+                          {item.productId}
+                          <span className="supplier-compare-badge">
+                            Compare
+                          </span>
+                        </Link>
                       </td>
-                      <td>{item.unit || "-"}</td>
                       <td>
                         {new Intl.NumberFormat("vi-VN", {
                           style: "currency",
                           currency: "VND",
-                        }).format(Number(item.pricePerUnit))}
+                        }).format(Number(item.price))}
                       </td>
-                      <td>{item.minOrderQuantity ?? "-"}</td>
-                      <td>{item.leadTimeDays} days</td>
-                      <td>{item.description || "-"}</td>
+                      <td>{item.deliveryDateTimes} days</td>
                       <td>
                         <span
-                          className={`supplier-product-status ${item.isDeleted ? "inactive" : "active"}`}
+                          className={`supplier-product-status ${item.isActive ? "active" : "inactive"}`}
                         >
-                          {item.isDeleted ? "Inactive" : "Active"}
+                          {item.isActive ? "Active" : "Inactive"}
                         </span>
                       </td>
-                      <td>{item.updateAt ? formatDateTime(item.updateAt) : "-"}</td>
                       <td className="text-center">
                         <button
                           onClick={() => {
@@ -378,111 +268,50 @@ export default function SupplierDetail() {
           <div className="supplier-modal">
             <h3>Update Quotation</h3>
             <form onSubmit={handleUpdateProduct} className="supplier-modal-form">
-              <input
-                type="hidden"
-                value={String(editingProduct.productId ?? editingProduct.id ?? "")}
-                readOnly
-              />
-
-              <div className="supplier-form-group">
-                <label>Name</label>
-                <input
-                  type="text"
-                  className="supplier-input"
-                  value={editingProduct.name}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                    setEditingProduct({
-                      ...editingProduct,
-                      name: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </div>
-
-              <div className="supplier-form-group">
-                <label>Unit</label>
-                <input
-                  type="text"
-                  className="supplier-input"
-                  value={editingProduct.unit}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                    setEditingProduct({
-                      ...editingProduct,
-                      unit: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </div>
-
-              <div className="supplier-form-group">
-                <label>Description</label>
-                <input
-                  type="text"
-                  className="supplier-input"
-                  value={editingProduct.description || ""}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                    setEditingProduct({
-                      ...editingProduct,
-                      description: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </div>
-
               <div className="supplier-form-group">
                 <label>Price (VND)</label>
                 <input
                   type="number"
                   className="supplier-input"
-                  value={editingProduct.pricePerUnit}
+                  value={editingProduct.price}
                   onChange={(e: ChangeEvent<HTMLInputElement>) =>
                     setEditingProduct({
                       ...editingProduct,
-                      pricePerUnit: e.target.value,
+                      price: e.target.value,
                     })
                   }
                   required
                 />
               </div>
-
               <div className="supplier-form-group">
-                <label>Min Order Quantity</label>
+                <label>Delivery (Days)</label>
                 <input
                   type="number"
-                  min={1}
                   className="supplier-input"
-                  value={editingProduct.minOrderQuantity}
+                  value={editingProduct.deliveryDateTimes}
                   onChange={(e: ChangeEvent<HTMLInputElement>) =>
                     setEditingProduct({
                       ...editingProduct,
-                      minOrderQuantity: e.target.value,
+                      deliveryDateTimes: e.target.value,
                     })
                   }
                   required
                 />
               </div>
-
-              <div className="supplier-form-group">
-                <label>Lead Time (Days)</label>
+              <div className="supplier-checkbox-row">
                 <input
-                  type="number"
-                  min={1}
-                  max={365}
-                  className="supplier-input"
-                  value={editingProduct.leadTimeDays}
+                  type="checkbox"
+                  id="isActive"
+                  checked={editingProduct.isActive}
                   onChange={(e: ChangeEvent<HTMLInputElement>) =>
                     setEditingProduct({
                       ...editingProduct,
-                      leadTimeDays: e.target.value,
+                      isActive: e.target.checked,
                     })
                   }
-                  required
                 />
+                <label htmlFor="isActive">Active for sale</label>
               </div>
-
               <div className="supplier-modal-actions">
                 <button
                   type="button"

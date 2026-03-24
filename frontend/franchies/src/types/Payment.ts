@@ -1,3 +1,3 @@
-export interface PaymentMethod {
-    invoiceId: number;
-}
+    export interface PaymentMethod {
+        invoiceId: number;
+    }
