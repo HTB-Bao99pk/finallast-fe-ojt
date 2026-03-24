@@ -4,11 +4,12 @@ import type {
   InternalAxiosRequestConfig,
 } from 'axios';
 
-// 👉 always call API gateway directly (including dev)
-const apiUrl =
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.VITE_API_BASE_URL ||
-  import.meta.env.VITE_AUTH_SERVICE_URL;
+// 👉 use Vite proxy locally so `/api` stays on localhost and avoids CORS blocks
+const apiUrl = import.meta.env.DEV
+  ? ''
+  : import.meta.env.VITE_API_URL ||
+    import.meta.env.VITE_API_BASE_URL ||
+    import.meta.env.VITE_AUTH_SERVICE_URL;
 
 type CustomAxiosRequestConfig = InternalAxiosRequestConfig & {
   skipAuth?: boolean;
