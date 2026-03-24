@@ -140,9 +140,32 @@ export const CONTRACT_RENEW_URL = (id: string) =>
 export const CONTRACT_TERMINATE_URL = (id: string) =>
   `/api/contracts/${id}/terminate`;
 
+
+  // ============================================================
+    // Notification Service APIs
+    // ============================================================
+    export const NOTIFICATION_BASE_URL = "/api/notification-service";
+
+    // Templates
+    export const NOTIFICATION_TEMPLATES_URL =
+        "/api/notification-service/templates";
+    export const NOTIFICATION_TEMPLATE_BY_ID_URL = (id: number) =>
+        `/api/notification-service/templates/${id}`;
+
+    // Logs
+    export const NOTIFICATION_LOGS_URL =
+        "/api/notification-service/logs";
+    export const NOTIFICATION_LOGS_STATS_URL =
+        "/api/notification-service/logs/statistics";
+    export const NOTIFICATION_LOGS_BY_STATUS_URL =
+        "/api/notification-service/logs/by-status";
+    export const NOTIFICATION_LOGS_BY_TYPE_URL =
+        "/api/notification-service/logs/by-type";
+
 // ============================================================
 // Invoice / Payment APIs
 // ============================================================
 export const INVOICE_URL = "/api/invoice";
 export const INVOICE_CREATE_URL = "/api/invoice/create";
 export const PAYMENT_URL = "/api/payment";
+
