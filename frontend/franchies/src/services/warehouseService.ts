@@ -72,9 +72,6 @@ export const getCategories = (warehouseId?: number) => {
 export const createCategory = (data: any) => 
   apiUtils.post(`${BASE}/categories`, data);
 
-/**
- * UPDATE: Khớp với CategoryUpdateRequestDto
- */
 export const updateCategory = (id: number, data: any) => {
   return apiUtils.put(`${BASE}/categories/${id}`, data);
 };
@@ -99,19 +96,21 @@ export const updateLocation = (id: number, data: any) =>
 export const deleteLocation = (id: number) => 
   apiUtils.delete(`${BASE}/locations/${id}`);
 
+// --- SỬA TẠI ĐÂY: Thêm warehouseId vào query ---
 export const getRequests = (query: any = {}) => {
-  const pageValue = query.page || 1; 
-  
   return apiUtils.get(`${BASE}/requests`, { 
     params: { 
-      page: pageValue, 
-      size: query.size || 10,
+      page: query.page || 1, 
+      size: query.size || 1000,
       type: query.type || undefined,
-      status: query.status || undefined
+      status: query.status || undefined,
+      // Backend Controller chưa nhận cái này, nhưng cứ để đây để giữ đúng cấu trúc
+      warehouseId: query.warehouseId || undefined 
     } 
   });
 };
 
+// --- SỬA TẠI ĐÂY: Gửi thêm thông tin cần thiết ---
 export const createRequest = (data: any) => {
   const body = {
     requestType: data.requestType,
@@ -120,6 +119,8 @@ export const createRequest = (data: any) => {
     status: data.status || "PENDING",
     franchiseId: data.franchiseId ? Number(data.franchiseId) : null,
     supplierId: data.supplierId ? Number(data.supplierId) : null,
+    warehouseId: data.warehouseId ? Number(data.warehouseId) : null,
+    categoryId: data.categoryId ? Number(data.categoryId) : null,
     rejectReason: null,
     handledBy: null
   };
@@ -129,24 +130,16 @@ export const createRequest = (data: any) => {
 export const updateRequestStatus = (
   id: string | number,
   status: string,
-  reason: any = ""
+  reason: string = ""
 ) => {
-  const cleanId = String(id).replace(/[^\d]/g, '');
+  const finalReason = reason.trim() !== "" 
+    ? reason 
+    : (status === "ACCEPTED" ? "Approved" : "Rejected");
 
-  const finalReason =
-    typeof reason === "string" && reason.trim() !== ""
-      ? reason
-      : status === "ACCEPTED"
-      ? "Approved"
-      : "Rejected";
-
-  // 🔥 FIX: đổi lại POST
   return apiUtils.post(
-    `${BASE}/requests/${cleanId}/status/${status}`,
-    null,
-    {
-      params: { reason: finalReason }
-    }
+    `${BASE}/requests/${id}/status/${status}`,
+    null, // Body để null theo yêu cầu BE
+    { params: { reason: finalReason } } // Truyền reason vào query string
   );
 };
 
