@@ -13,9 +13,7 @@ export interface LoyaltyTierResponse {
   id: number;
   franchiseId: string;
   name: TierName;
-  totalEarnedPoint: number;
   minPoints: number;
-  tierMultiplier: number;
   benefits: string;
   createdAt?: string;
   updatedAt?: string;

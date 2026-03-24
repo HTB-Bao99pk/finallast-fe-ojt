@@ -6,7 +6,7 @@ export interface Promotion {
   franchiseId: string;
   name: string;
   description: string;
-  status: "DRAFT" | "ACTIVE" | "INACTIVE" | "EXPIRED";
+  status: "DRAFT" | "ACTIVE" | "EXPIRED";
   startDate: string;
   endDate: string;
   discountType?: string;

@@ -216,6 +216,7 @@ const CouponManagement: React.FC = () => {
           maxDiscount,
           usageLimit,
           userLimit,
+          usedCount: 0,
           expiredAt,
           expiryAt: expiredAt,
           expiresAt: expiredAt,

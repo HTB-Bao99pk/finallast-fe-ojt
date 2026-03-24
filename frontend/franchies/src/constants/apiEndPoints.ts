@@ -109,7 +109,7 @@ export const LOYALTY_RULE_BY_EVENT_URL = (
   eventType: string
 ) =>
   `${LOYALTY_BASE_URL}/franchises/${franchiseId}/rules/event/${eventType}`;
-
+//Customer Engagement - Registration API
 export const CUSTOMER_ENGAGEMENT_REGISTER_URL = (franchiseId: string) =>
   `${API_ENDPOINT.ENGAGEMENT}/loyalty/register/${franchiseId}`;
 
