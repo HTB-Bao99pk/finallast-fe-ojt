@@ -1,5 +1,7 @@
 import { http } from "../utils/axiosClient"; // Lưu ý: Chỉnh sửa lại đường dẫn import file axiosClient cho đúng với thư mục hiện tại của bạn
 
+const SUPPLIER_URL = "/suppliers";
+
 /* =========================
    GET ALL (pagination)
 ========================= */
@@ -231,6 +233,24 @@ export const createSupplierProduct = async (
             price: dataBody.price,
             deliveryDateTimes: dataBody.deliveryDateTimes,
         }),
+    });
+};
+
+export const updateSupplierProductQuotation = async (
+    supplierId: string | number,
+    dataBody: {
+        name: string;
+        unit: string;
+        description: string;
+        pricePerUnit: number;
+        productId: string;
+        minOrderQuantity: number;
+        leadTimeDays: number;
+    }
+): Promise<unknown> => {
+    return http(`${SUPPLIER_URL}/${supplierId}/products`, {
+        method: "PUT",
+        body: JSON.stringify(dataBody),
     });
 };
 

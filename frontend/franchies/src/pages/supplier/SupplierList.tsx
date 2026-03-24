@@ -15,6 +15,10 @@ interface Supplier {
   id: string | number;
   name: string;
   contactEmail: string;
+  phone?: string;
+  materialType?: string;
+  taxCode?: string;
+  address?: string;
   region?: string;
   rating: number;
   updateAt: string;
@@ -429,7 +433,10 @@ export default function SupplierList() {
             <thead>
               <tr>
                 <th>Name</th>
-                <th>Email</th>
+                <th>Contact</th>
+                <th>Material Type</th>
+                <th>Tax Code</th>
+                <th>Address</th>
                 <th>Region</th>
                 <th>Rating</th>
                 <th>Updated</th>
@@ -441,13 +448,13 @@ export default function SupplierList() {
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="empty">
+                  <td colSpan={10} className="empty">
                     Loading suppliers...
                   </td>
                 </tr>
               ) : suppliers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="empty">
+                  <td colSpan={10} className="empty">
                     No suppliers found
                   </td>
                 </tr>
@@ -455,9 +462,15 @@ export default function SupplierList() {
                 suppliers.map((s) => (
                   <tr key={s.id}>
                     <td>{s.name}</td>
-                    <td>{s.contactEmail}</td>
+                    <td>
+                      <div>{s.contactEmail}</div>
+                      <div style={{fontSize: '0.85em', color: '#666', marginTop: '4px'}}>{s.phone}</div>
+                    </td>
+                    <td>{s.materialType || "-"}</td>
+                    <td>{s.taxCode || "-"}</td>
+                    <td>{s.address || "-"}</td>
                     <td>{s.region || "-"}</td>
-                    <td>{s.rating}</td>
+                    <td>⭐ {s.rating}</td>
                     <td>{formatDateTime(s.updateAt)}</td>
                     <td>
                       <span className={`status ${s.status.toLowerCase()}`}>

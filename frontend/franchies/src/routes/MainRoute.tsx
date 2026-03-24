@@ -58,6 +58,7 @@ import CompareSuppliers from "../pages/supplier/CompareSuppliers";
 import SupplierList from "../pages/supplier/SupplierList";
 import SupplierDashboard from "../pages/supplier/SupplierDashboardPage";
 import ProductManagement from "../pages/supplier/ProductManagement";
+import WarehouseRequests from "../pages/supplier/WarehouseRequests";
 
 import { ManagerDashboard } from "../pages/manager/Dashboard";
 import ManagerCheckout from "../pages/manager/ManagerCheckout";
@@ -276,6 +277,9 @@ export const router = createBrowserRouter([
     ErrorBoundary,
     children: [
       { index: true, Component: ProductManagement },
+      { path: "products", Component: ProductManagement },
+      { path: "warehouse-requests", Component: WarehouseRequests },
+      { path: "products/create", Component: CreateSupplierProduct },
       { path: ":supplierId/products", Component: ProductManagement },
       { path: ":supplierId/products/create", Component: CreateSupplierProduct },
       { path: "compare/:productId", Component: CompareSuppliers },

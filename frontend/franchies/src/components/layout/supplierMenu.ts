@@ -1,6 +1,6 @@
-import { Package } from 'lucide-react';
+import { ClipboardList, Package } from "lucide-react";
 
-// Dùng function để có thể nhận ID và truyền vào đường dẫn
-export const getSupplierNavItems = (supplierId: string | number) => [
-    { path: `/supplier/${supplierId}/products`, label: 'My Products', icon: Package },
+export const getSupplierNavItems = () => [
+  { path: "/supplier/products", label: "My Products", icon: Package },
+  { path: "/supplier/warehouse-requests", label: "Warehouse Requests", icon: ClipboardList },
 ];
