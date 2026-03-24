@@ -4,3 +4,8 @@ export interface CreateAddCartRequest {
   quantity: number;
 }
 
+export interface UpdateCartItemRequest {
+  cartItemId: number;
+  quantity: number;
+}
+

@@ -20,6 +20,9 @@ type CustomAxiosRequestConfig = InternalAxiosRequestConfig & {
   __pathFallbackRetried?: boolean;
 };
 
+const PUBLIC_NO_AUTH_PATH_REGEX =
+  /\/(?:api\/)?products\/cart(?:\/|$)/i;
+
 function resolveFallbackPath(url: string): string | null {
   const replacements: Array<[string, string]> = [
     ['/api/engagement-service/', '/api/v1/engagement/'],
@@ -107,13 +110,14 @@ api.interceptors.request.use(
     // 👉 detect public API (login/register)
     const isPublicAuthEndpoint =
       /\/auth.*\/login|\/auth.*\/register|\/auth.*\/refresh/i.test(fullUrl);
+    const isPublicNoAuthEndpoint = PUBLIC_NO_AUTH_PATH_REGEX.test(fullUrl);
 
     const skipAuth =
       config.skipAuth ||
       config.headers?.['X-Skip-Auth'] === 'true';
 
     // 👉 attach token nếu cần
-    if (token && !isPublicAuthEndpoint && !skipAuth) {
+    if (token && !isPublicAuthEndpoint && !isPublicNoAuthEndpoint && !skipAuth) {
       config.headers.Authorization = `Bearer ${token}`;
     }
 

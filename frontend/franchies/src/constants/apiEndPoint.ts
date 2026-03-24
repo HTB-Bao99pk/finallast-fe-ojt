@@ -8,10 +8,10 @@ export const PRODUCT_URL = "/products/";
 export const POINTS_URL = "/points";
 
 //Payment URl
-export const CART_URL = "/api/cart";
-export const CART_ADD_URL = "/api/cart/add";
-export const CART_ITEM_URL = "/api/cart/item";
-export const CART_ITEM_DELETE_URL = "/api/cart/item";
+export const CART_URL = "/api/products/cart";
+export const CART_ADD_URL = "/api/products/cart/add";
+export const CART_ITEM_URL = "/api/products/cart/item";
+export const CART_ITEM_DELETE_URL = "/api/products/cart/item";
 
 export const INVOICE_URL = "/api/invoices";
 export const INVOICE_CREATE_URL = "/api/invoices/create";
@@ -28,7 +28,7 @@ export const NOTIFICATION_URL = "/api/notifications";
 // Engagement Service - Promotion APIs
 export const PROMOTION_BASE_URL = `${API_ENDPOINT.ENGAGEMENT}/promotions`;
 export const PROMOTION_ACTIVE_URL = `${PROMOTION_BASE_URL}/active`;
-export const PROMOTION_GET_ALL = `${PROMOTION_BASE_URL}/get-All`;
+export const PROMOTION_GET_ALL = `${PROMOTION_BASE_URL}/get-all`;
 export const PROMOTION_CREATE = `${API_ENDPOINT.ENGAGEMENT}/create`;
 export const PROMOTION_BY_ID_URL = (id: number) => `${PROMOTION_BASE_URL}/${id}`;
 export const PROMOTION_UPDATE_STATUS_URL = (id: number) => `${PROMOTION_BASE_URL}/${id}/status`;

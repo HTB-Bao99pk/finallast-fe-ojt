@@ -18,6 +18,9 @@ const pickRoleFromList = (list) => {
     return null;
 };
 
+const pickFirstDefined = (...values) =>
+    values.find((value) => value !== null && value !== undefined && value !== '');
+
 const decodeJwtPayload = (token) => {
     if (!token || typeof token !== 'string') return null;
     const parts = token.split('.');
@@ -84,9 +87,11 @@ export function AuthProvider({ children }) {
             const role = normalizeRole(userData?.role);
 
             const userObj = {
-                id: userData?.id,
+                id: pickFirstDefined(userData?.id, userData?.userId),
                 username: userData?.username,
                 role,
+                customerId: pickFirstDefined(userData?.customerId, userData?.id, userData?.userId),
+                supplierId: userData?.supplierId,
             };
 
             if (token) localStorage.setItem('auth_token', token);
@@ -104,6 +109,7 @@ export function AuthProvider({ children }) {
         const accessToken = authPayload?.accessToken || authPayload?.token || null;
         const refreshToken = authPayload?.refreshToken || null;
         const expiresIn = authPayload?.expiresIn ?? null;
+        const tokenClaims = decodeJwtPayload(accessToken);
 
         const roleFromPayload = extractRole(userData);
         const roleFromToken = extractRoleFromToken(accessToken);
@@ -112,11 +118,35 @@ export function AuthProvider({ children }) {
             : roleFromPayload;
 
         const username = userData?.name || userData?.username || userData?.email || '';
+        const resolvedUserId = pickFirstDefined(
+            userData?.id,
+            userData?.userId,
+            authPayload?.id,
+            authPayload?.userId,
+            tokenClaims?.id,
+            tokenClaims?.userId,
+            tokenClaims?.sub
+        );
+        const resolvedCustomerId = pickFirstDefined(
+            userData?.customerId,
+            userData?.customer?.id,
+            authPayload?.customerId,
+            authPayload?.customer?.id,
+            tokenClaims?.customerId,
+            role === 'CUSTOMER' ? resolvedUserId : undefined
+        );
+        const resolvedSupplierId = pickFirstDefined(
+            userData?.supplierId,
+            authPayload?.supplierId,
+            tokenClaims?.supplierId
+        );
 
         const userObj = {
-            id: userData?.id,
+            id: resolvedUserId,
             username,
             role,
+            customerId: resolvedCustomerId,
+            supplierId: resolvedSupplierId,
             raw: authPayload
         };
 

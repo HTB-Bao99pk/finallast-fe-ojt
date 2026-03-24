@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Coffee, Lock, Mail, Eye, EyeOff } from 'lucide-react';
+import { getProductsBySupplierId } from '../../api/supplierApi';
 export function Login() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -34,6 +35,18 @@ export function Login() {
         // Always trust role from backend response; selectedRole is only a UI hint.
         const role = normalizeRole(user?.role) || normalizeRole(selectedRole) || 'CUSTOMER';
         console.debug('[Login] resolved role + redirect:', { role, redirect: redirectMap[role], user });
+
+        if (role === 'SUPPLIER') {
+          const supplierId = user?.supplierId || user?.id;
+          if (supplierId !== null && supplierId !== undefined && supplierId !== '') {
+            try {
+              await getProductsBySupplierId(supplierId, { page: 0, size: 10 });
+            } catch (prefetchError) {
+              console.warn('[Login] Supplier products prefetch failed:', prefetchError);
+            }
+          }
+        }
+
         navigate(redirectMap[role] || '/');
       } catch (err) {
         console.error(err);

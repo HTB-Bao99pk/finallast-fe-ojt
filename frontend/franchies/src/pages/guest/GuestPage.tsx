@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Coffee, Loader2, ShoppingCart, Tag, X, Minus, Plus } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   getProductById,
@@ -14,6 +13,56 @@ const ALL_CATEGORY = 'All';
 
 function formatPrice(price: number) {
   return `${price.toLocaleString('vi-VN')}d`;
+}
+
+function parsePositiveNumber(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return value;
+  }
+
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  const normalized = value.trim();
+  if (!normalized) {
+    return null;
+  }
+
+  if (/^\d+$/.test(normalized)) {
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+
+  const prefixedMatch = normalized.match(/^(?:CUS|CUSTOMER|PROD|PRODUCT)[\s\-_]*0*(\d+)$/i);
+  if (prefixedMatch) {
+    const parsed = Number(prefixedMatch[1]);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+
+  return null;
+}
+
+function resolveCustomerId(user: any): number | null {
+  return (
+    parsePositiveNumber(user?.customerId) ??
+    parsePositiveNumber(user?.id) ??
+    parsePositiveNumber(user?.raw?.customerId) ??
+    parsePositiveNumber(user?.raw?.customer?.id) ??
+    parsePositiveNumber(user?.raw?.user?.customerId) ??
+    parsePositiveNumber(user?.raw?.user?.id) ??
+    null
+  );
+}
+
+function resolveProductId(product: any, variant?: any): number | null {
+  return (
+    parsePositiveNumber(product?.productId) ??
+    parsePositiveNumber(product?.id) ??
+    parsePositiveNumber(variant?.productId) ??
+    parsePositiveNumber(variant?.variantId) ??
+    null
+  );
 }
 
 function ProductCard({
@@ -73,12 +122,30 @@ function ProductModal({
   error: string | null;
   onClose: () => void;
 }>) {
-  const navigate = useNavigate();
-  const routerLocation = useLocation();
   const { user } = useAuth();
   const [quantity, setQuantity] = useState(1);
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
   const [isOrdering, setIsOrdering] = useState(false);
+
+  const getGuestCustomerId = () => {
+    const saved = localStorage.getItem('guestCustomerId');
+    const parsed = saved ? Number(saved) : NaN;
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    localStorage.setItem('guestCustomerId', '1');
+    return 1;
+  };
+
+  const addToLocalGuestCart = (productId: number, qty: number) => {
+    const raw = localStorage.getItem('guestCart');
+    const cart: Array<{ productId: number; quantity: number }> = raw ? JSON.parse(raw) : [];
+    const idx = cart.findIndex((item) => item.productId === productId);
+    if (idx >= 0) {
+      cart[idx].quantity += qty;
+    } else {
+      cart.push({ productId, quantity: qty });
+    }
+    localStorage.setItem('guestCart', JSON.stringify(cart));
+  };
 
   const handleQuantityChange = (delta: number) => {
     setQuantity((prev) => Math.max(1, prev + delta));
@@ -89,11 +156,6 @@ function ProductModal({
   const totalPrice = currentPrice * quantity;
 
   const handleOrderNow = async () => {
-    if (!user) {
-      navigate('/login', { state: { from: routerLocation } });
-      return;
-    }
-
     if (!product) {
       alert('Product not found');
       return;
@@ -101,17 +163,43 @@ function ProductModal({
 
     setIsOrdering(true);
     try {
+      const loggedInCustomerId = resolveCustomerId(user as any);
+      const isLoggedIn = Boolean(user);
+      const customerId =
+        Number.isFinite(loggedInCustomerId) && loggedInCustomerId > 0
+          ? loggedInCustomerId
+          : isLoggedIn
+          ? null
+          : getGuestCustomerId();
+
+      if (!customerId) {
+        throw new Error('Cannot detect customer account. Please login again.');
+      }
+
+      const productId = resolveProductId(product, selectedVariant);
+      if (!productId) {
+        throw new Error('Invalid product id.');
+      }
+
       const CartService = (await import('../../services/CartService')).default;
       await CartService.addToCart({
-        customerId: Number.parseInt(user.id as string, 10) || 0,
-        productId: Number.parseInt(product.id, 10),
+        customerId,
+        productId,
         quantity,
       });
       alert('Added to cart successfully!');
       onClose();
     } catch (err) {
       console.error('Error adding to cart:', err);
-      alert(err instanceof Error ? err.message : 'Failed to add to cart');
+      const isLoggedIn = Boolean(user);
+      const productId = resolveProductId(product, selectedVariant);
+      if (!isLoggedIn && Number.isFinite(productId) && productId > 0) {
+        addToLocalGuestCart(productId, quantity);
+        alert('Added to cart (guest mode).');
+        onClose();
+      } else {
+        alert(err instanceof Error ? err.message : 'Failed to add to cart');
+      }
     } finally {
       setIsOrdering(false);
     }
