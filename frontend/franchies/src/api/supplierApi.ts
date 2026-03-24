@@ -126,6 +126,24 @@ export const createSupplierProduct = async (
     });
 };
 
+export const updateSupplierProductQuotation = async (
+    supplierId: string | number,
+    dataBody: {
+        name: string;
+        unit: string;
+        description: string;
+        pricePerUnit: number;
+        productId: string;
+        minOrderQuantity: number;
+        leadTimeDays: number;
+    }
+): Promise<unknown> => {
+    return http(`${SUPPLIER_URL}/${supplierId}/products`, {
+        method: "PUT",
+        body: JSON.stringify(dataBody),
+    });
+};
+
 export const updateSupplierProduct = async (supplierId: string | number, productId: string | number, dataBody: any): Promise<any> => {
     return http(`${SUPPLIER_URL}/${supplierId}/products/${productId}`, {
         method: "PATCH",

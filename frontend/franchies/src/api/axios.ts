@@ -4,14 +4,16 @@ import type {
   InternalAxiosRequestConfig,
 } from 'axios';
 
-// 👉 baseURL chuẩn cho dev + production
-// Dev: proxy thông qua '/api', Prod: dùng full VITE_AUTH_SERVICE_URL
+// 👉 use Vite proxy locally so `/api` stays on localhost and avoids CORS blocks
 const apiUrl = import.meta.env.DEV
-  ? ''  // Dev: endpoints include full /api/auth-service/... paths, proxy handles routing
-  : (import.meta.env.VITE_AUTH_SERVICE_URL || import.meta.env.VITE_API_BASE_URL);
+  ? ''
+  : import.meta.env.VITE_API_URL ||
+    import.meta.env.VITE_API_BASE_URL ||
+    import.meta.env.VITE_AUTH_SERVICE_URL;
 
 type CustomAxiosRequestConfig = InternalAxiosRequestConfig & {
   skipAuth?: boolean;
+  skipAuthRedirect?: boolean;
 };
 
 // 👉 lấy token
@@ -138,6 +140,9 @@ api.interceptors.response.use(
 
     if (status === 401) {
       console.warn('[axios] 401 Unauthorized - clearing storage and redirecting to login');
+      if (config?.skipAuthRedirect) {
+        return Promise.reject(error);
+      }
       const keys = [
         'token',
         'auth_token',

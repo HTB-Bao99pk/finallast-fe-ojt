@@ -18,6 +18,8 @@ import { VerifyOTP } from "../../pages/auth/VerifyOTP";
 import { ResetPassword } from "../../pages/auth/ResetPassword";
 // Guest pages
 import GuestPage from "../../pages/guest/GuestPage";
+import GuestCartPage from "../../pages/guest/GuestCartPage";
+import GuestCheckoutPage from "../../pages/guest/GuestCheckoutPage";
 import AboutPage from "../../pages/guest/AboutPage";
 // Admin — generic pages
 import { Dashboard } from "../../pages/admin/Dashboard";
@@ -47,6 +49,7 @@ import Item from "../../pages/admin/warehouse/Item";
 import Location from "../../pages/admin/warehouse/Location";
 import RequestPage from "../../pages/admin/warehouse/RequestPage";
 import RequestHistoryPage from "../../pages/admin/warehouse/RequestHistoryPage";
+import WarehouseRequestPage from "../../pages/admin/warehouse/Warehouserequestpage";
 
 // Admin — Supplier feature pages
 import CreateSupplier from "../../pages/supplier/CreateSupplier";
@@ -101,6 +104,7 @@ import OrderCODPage from "../../features/order/pages/OrderCODPage";
 // Customer pages
 import CustomerHomePage from "../../pages/customer/HomePage";
 import MyOrdersPage from "../../pages/customer/MyOrdersPage";
+import CheckoutPage from "../../pages/customer/payment/Checkout";
 import TrackDeliveryPage from "../../pages/customer/TrackDeliveryPage";
 import NearbyStoresPage from "../../pages/customer/NearbyStoresPage";
 import RewardsPage from "../../pages/customer/RewardsPage";
@@ -108,21 +112,24 @@ import MembershipPage from "../../pages/customer/MembershipPage";
 import NotificationPage from "../../pages/customer/NotificationPage";
 import CustomerPortalPage from "../../pages/customer/CustomerPortalPage";
 import CreateSupplierProduct from "@/pages/supplier/CreateSupplierProduct";
+import WarehouseRequests from "../../pages/supplier/WarehouseRequests";
 
 import NotificationDashboardPage from "@/features/notification/pages/NotificationDashboardPage";
 
 export const router = createBrowserRouter([
   // ── Public guest routes ────────────────────────────────────────────────────
-  {
-    path: "/",
-    Component: GuestLayout,
-    ErrorBoundary,
-    children: [
-      { index: true, Component: GuestPage },
-      { path: "about", Component: AboutPage },
-      { path: "register", Component: Register },
-      { path: "*", Component: NotFound },
-    ],
+    {
+        path: "/",
+        Component: GuestLayout,
+        ErrorBoundary,
+        children: [
+            { index: true, Component: GuestPage },
+            { path: "about", Component: AboutPage },
+            { path: "cart", Component: GuestCartPage },
+            { path: "checkout", Component: GuestCheckoutPage },
+            { path: "register", Component: Register },
+            { path: "*", Component: NotFound },
+        ],
   },
   // ── Auth ───────────────────────────────────────────────────────────────────
   {
@@ -180,6 +187,7 @@ export const router = createBrowserRouter([
       { path: "warehouse/location", Component: Location },
       { path: "warehouse/request", Component: RequestPage },
       { path: "warehouse/request-history", Component: RequestHistoryPage },
+      { path: "warehouse/warehouse-request", Component: WarehouseRequestPage },
       
       // Customer Management routes
       { path: "customers", Component: AdminCustomerListPage },
@@ -209,6 +217,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, Component: CustomerHomePage },
       { path: "orders", Component: MyOrdersPage },
+      { path: "payment/checkout", Component: CheckoutPage },
       { path: "tracking", Component: TrackDeliveryPage },
       { path: "stores", Component: NearbyStoresPage },
       { path: "rewards", Component: RewardsPage },
@@ -284,6 +293,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, Component: ProductManagement },
       { path: "products", Component: ProductManagement },
+      { path: "warehouse-requests", Component: WarehouseRequests },
       { path: "products/create", Component: CreateSupplierProduct },
       { path: ":supplierId/products", Component: ProductManagement },
       { path: ":supplierId/products/create", Component: CreateSupplierProduct },

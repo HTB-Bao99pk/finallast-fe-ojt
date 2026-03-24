@@ -36,14 +36,17 @@ const invoiceService = {
 
   async postCheckout(params: postCheckoutRequest): Promise<ApiResponse> {
     const response = await api.post(
-      `${INVOICE_URL}/${params.invoiceId}/checkout`
+      undefined,
+      { skipAuth: true, skipAuthRedirect: true }
     );
     return response.data;
   },
 
   async postCreateInvoice(params: postCreateInvoiceRequest): Promise<ApiResponse> {
     const response = await api.post(
-      `${INVOICE_CREATE_URL}/${params.customerId}`
+      `${INVOICE_CREATE_URL}/${params.customerId ?? "guest"}`,
+      undefined,
+      { skipAuth: true, skipAuthRedirect: true }
     );
     return response.data;
   }

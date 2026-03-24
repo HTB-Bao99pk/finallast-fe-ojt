@@ -1,12 +1,17 @@
 // ============================================================
 // Franchise Service - Contract APIs
 // ============================================================
-export const CONTRACT_BASE_URL = "/api/franchise-service/contracts";
-export const CONTRACT_BY_ID_URL = (id: string) => `/api/franchise-service/contracts/${id}`;
-export const CONTRACT_SEARCH_URL = "/api/franchise-service/contracts/search";
-export const CONTRACT_ACTIVATE_URL = (id: string) => `/api/franchise-service/contracts/${id}/activate`;
-export const CONTRACT_RENEW_URL = (id: string) => `/api/franchise-service/contracts/${id}/renew`;
-export const CONTRACT_TERMINATE_URL = (id: string) => `/api/franchise-service/contracts/${id}/terminate`;
+export const FRANCHISE_CONTRACT_BASE_URL = "/api/franchise-service/contracts";
+export const FRANCHISE_CONTRACT_BY_ID_URL = (id: string) =>
+  `/api/franchise-service/contracts/${id}`;
+export const FRANCHISE_CONTRACT_SEARCH_URL =
+  "/api/franchise-service/contracts/search";
+export const FRANCHISE_CONTRACT_ACTIVATE_URL = (id: string) =>
+  `/api/franchise-service/contracts/${id}/activate`;
+export const FRANCHISE_CONTRACT_RENEW_URL = (id: string) =>
+  `/api/franchise-service/contracts/${id}/renew`;
+export const FRANCHISE_CONTRACT_TERMINATE_URL = (id: string) =>
+  `/api/franchise-service/contracts/${id}/terminate`;
 
 // ============================================================
 // Franchise Service APIs
@@ -16,7 +21,6 @@ export const FRANCHISE_STAFF_BY_FRANCHISE_URL = (franchiseId: string) =>
 
 export const FRANCHISE_STAFF_REMOVE_URL =
   "/api/franchise-service/franchise-staff/remove";
-
 
 // ============================================================
 // Product Service - Order APIs
@@ -53,7 +57,6 @@ export const ORDER_PAYMENT_CALLBACK_URL = (id: string) =>
 export const ORDER_ESTIMATE_TIME_URL = (id: string) =>
   `/api/products/orders/${id}/estimate-time`;
 
-
 // ============================================================
 // Auth Service - Admin Customer Management APIs
 // ============================================================
@@ -81,7 +84,6 @@ export const ADMIN_CUSTOMER_UNLOCK_URL = (userId: string) =>
 export const ADMIN_CUSTOMER_STATUS_URL = (userId: string) =>
   `/api/auth-service/admin/customers/${userId}/profile/status`;
 
-
 // ============================================================
 // Auth Service - User Management APIs
 // ============================================================
@@ -100,16 +102,15 @@ export const DELETE_USER_URL = (userId: string) =>
 export const GET_CURRENT_USER_URL =
   "/api/auth-service/users/me";
 
-
 // ============================================================
-// Supplier Service APIs (MERGED - NO DATA LOSS)
+// Supplier Service APIs
 // ============================================================
 
-// 🔹 Legacy (giữ lại để không mất code bên kia)
+// 🔹 Legacy (giữ lại)
 export const SUPPLIER_URL = "/suppliers";
 export const SUPPLIER_PRODUCT_URL = "/suppliers/products";
 
-// 🔹 Gateway / Production (chuẩn hệ thống)
+// 🔹 Gateway / Production
 export const SUPPLIER_SERVICE_BASE =
   "/api/supplier-service";
 
@@ -119,11 +120,9 @@ export const SUPPLIER_SERVICE_URL =
 export const SUPPLIER_SERVICE_PRODUCT_URL =
   "/api/supplier-service/suppliers/products";
 
-  
 // ============================================================
-// Contract Service APIs
+// Contract Service APIs (bổ sung thêm - KHÔNG mất)
 // ============================================================
-
 export const CONTRACT_BASE_URL = "/api/contracts";
 
 export const CONTRACT_BY_ID_URL = (id: string) =>
@@ -140,6 +139,7 @@ export const CONTRACT_RENEW_URL = (id: string) =>
 
 export const CONTRACT_TERMINATE_URL = (id: string) =>
   `/api/contracts/${id}/terminate`;
+
 
   // ============================================================
     // Notification Service APIs
@@ -161,3 +161,11 @@ export const CONTRACT_TERMINATE_URL = (id: string) =>
         "/api/notification-service/logs/by-status";
     export const NOTIFICATION_LOGS_BY_TYPE_URL =
         "/api/notification-service/logs/by-type";
+
+// ============================================================
+// Invoice / Payment APIs
+// ============================================================
+export const INVOICE_URL = "/api/invoice";
+export const INVOICE_CREATE_URL = "/api/invoice/create";
+export const PAYMENT_URL = "/api/payment";
+

@@ -100,6 +100,7 @@ export function AuthProvider({ children }) {
                         role: normalizeRole(currentUserData.roleName),
                         roleName: currentUserData.roleName,
                         franchiseId: currentUserData.franchiseId,
+                        supplierId: currentUserData.supplierId,
                         status: currentUserData.status,
                     };
                     setUser(userObj);
@@ -138,6 +139,7 @@ export function AuthProvider({ children }) {
                 id: userData?.id,
                 username: userData?.username,
                 role,
+                supplierId: userData?.supplierId,
             };
 
             if (token) localStorage.setItem('auth_token', token);
@@ -178,6 +180,7 @@ export function AuthProvider({ children }) {
             id: userData?.id,
             username,
             role,
+            supplierId: userData?.supplierId || authPayload?.supplierId,
             raw: authPayload
         };
 

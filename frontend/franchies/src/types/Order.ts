@@ -73,6 +73,22 @@ export interface CreateOrderRequest {
   notes?: string;
 }
 
+export interface UpdateOrderRequest {
+  franchiseId?: string;
+  supplierId?: string;
+  items?: Array<{
+    productId: string;
+    quantity?: number;
+    price?: number;
+    notes?: string;
+  }>;
+  requestedDeliveryDate?: string;
+  notes?: string;
+  status?: string;
+  assignedStaffId?: string;
+  metadata?: Record<string, unknown>;
+}
+
 export interface UpdateOrderStatusRequest {
   status: string;
   reason?: string;
