@@ -1,22 +1,7 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Edit, Search, Mail, Phone, MapPin, RefreshCw, UserPlus } from "lucide-react";
-import { http } from "../../../utils/axiosClient";
-import { getLoggedInBranchId } from "../../../utils/branch";
-
-async function getAllStaffs(page = 0, size = 10) {
-    const branchId = getLoggedInBranchId();
-    const q = new URLSearchParams({ page: String(page), size: String(size) });
-    if (branchId) q.set("branchId", branchId);
-    return http(`/shift-service/staffs?${q.toString()}`);
-}
-
-async function updateStaffStatus(id, status) {
-    return http(`/staffs/${id}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status }),
-    });
-}
+import { getAllStaffs, updateStaffStatus as updateStaffStatusAPI } from "@/services/staffService";
 
 const STATUS_CFG = {
     ACTIVE: {
@@ -47,11 +32,11 @@ function StatusCell({ staffId, initialStatus, onChanged }) {
     async function doToggle() {
         setLoading(true);
         try {
-            await updateStaffStatus(staffId, cfg.next);
+            await updateStaffStatusAPI(staffId, cfg.next);
             setStatus(cfg.next);
             onChanged?.(cfg.next);
         } catch (e) {
-            alert("Error: " + e.message);
+            alert("Error: " + (e as any)?.message);
         } finally {
             setLoading(false);
             setConfirm(false);
@@ -88,6 +73,7 @@ function StatusCell({ staffId, initialStatus, onChanged }) {
 
 export default function StaffList() {
     const navigate = useNavigate();
+    const location = useLocation();
     const [staffs,       setStaffs]       = useState([]);
     const [loading,      setLoading]      = useState(true);
     const [searchTerm,   setSearchTerm]   = useState("");
@@ -96,18 +82,23 @@ export default function StaffList() {
     const fetchStaffs = async () => {
         setLoading(true);
         try {
+            console.log("Fetching staffs from API...");
             const data = await getAllStaffs();
+            console.log("Staffs fetched successfully:", data);
             const list = data?.content || (Array.isArray(data) ? data : []);
             setStaffs(list);
         } catch (e) {
-            console.error(e);
+            console.error("Error fetching staffs:", e);
             setStaffs([]);
         } finally {
             setLoading(false);
         }
     };
 
-    useEffect(() => { fetchStaffs(); }, []);
+    // Fetch on mount and when navigating back to this page
+    useEffect(() => {
+        fetchStaffs();
+    }, [location.pathname]);
 
     const activeCount   = staffs.filter(s => s.status === "ACTIVE").length;
     const inactiveCount = staffs.filter(s => s.status === "INACTIVE").length;

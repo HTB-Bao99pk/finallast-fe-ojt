@@ -1,25 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, UserPlus, Mail, Phone, MapPin, Calendar, Users } from "lucide-react";
 import { toast } from "sonner";
-import { http } from "../../../utils/axiosClient";
-import { getLoggedInBranchId } from "../../../utils/branch";
-
-async function createStaff(payload) {
-    const branchId = getLoggedInBranchId();
-    return http('/staffs', {
-        method: 'POST',
-        body: JSON.stringify({ ...payload, ...(branchId ? { branchId } : {}) }),
-    });
-}
-
-const CURRENT_BRANCH_ID = getLoggedInBranchId() || "";
-
-const BRANCHES = [
-    { value: "BR-001", label: "Ho Chi Minh Branch (BR-001)" },
-    { value: "BR-002", label: "Da Nang Branch (BR-002)" },
-    { value: "BR-003", label: "Hanoi Branch (BR-003)" },
-];
+import { createStaff as createStaffAPI } from "@/services/staffService";
+import { apiUtils } from "@/api/axios";
 
 const maxDob = () => {
     const d = new Date();
@@ -27,37 +11,137 @@ const maxDob = () => {
     return d.toISOString().slice(0, 10);
 };
 
+// Helper to get manager user ID from authentication context
+const getManagerUserId = (): string | null => {
+    try {
+        const authUser = localStorage.getItem("auth_user");
+        if (authUser) {
+            const user = JSON.parse(authUser);
+            return user?.id || user?.userId || null;
+        }
+    } catch (e) {
+        console.error("Failed to get manager user ID:", e);
+    }
+    return null;
+};
+
 export default function CreateStaff() {
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
+    const [branches, setBranches] = useState([]);
+    const [loadingBranches, setLoadingBranches] = useState(true);
     const [error, setError] = useState(null);
     const [fieldErrors, setFieldErrors] = useState({});
     const [form, setForm] = useState({
         name: "",
         email: "",
         phone: "",
-        branchId: CURRENT_BRANCH_ID,
+        branchId: "",
         dateOfBirth: "",
         gender: "MALE",
     });
+
+    // Fetch branches on mount
+    useEffect(() => {
+        (async () => {
+            try {
+                setLoadingBranches(true);
+                const response = await apiUtils.get("/api/franchise-service/franchises/manager");
+                const responseData = (response as any)?.data || (response as any)?.result || response;
+                const branchList = responseData?.content || [];
+
+                if (Array.isArray(branchList)) {
+                    setBranches(
+                        branchList.map((b: any) => ({
+                            value: b.franchiseId,
+                            label: `${b.franchiseName || b.name || "Unknown"} (${b.franchiseCode || b.id})`
+                        }))
+                    );
+
+                    // Set first branch as default if available
+                    if (branchList.length > 0) {
+                        setForm((prev) => ({
+                            ...prev,
+                            branchId: branchList[0].franchiseId
+                        }));
+                    }
+                }
+            } catch (err) {
+                console.error("Failed to fetch branches:", err);
+                toast.error("Failed to load branches");
+            } finally {
+                setLoadingBranches(false);
+            }
+        })();
+    }, []);
 
     const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
+        // Validate form
+        if (!form.branchId) {
+            toast.error("Please select a branch");
+            return;
+        }
+
+        if (!form.name || !form.email || !form.phone || !form.dateOfBirth) {
+            toast.error("Please fill in all required fields");
+            return;
+        }
+
         setLoading(true);
         setFieldErrors({});
         setError(null);
 
         try {
-            await createStaff(form);
+            // Prepare payload with all required fields matching backend StaffCreateRequest
+            const payload = {
+                name: form.name.trim(),
+                email: form.email.trim(),
+                phone: form.phone.trim(),
+                gender: form.gender.toUpperCase(),
+                branchId: form.branchId.trim(),
+                dateOfBirth: form.dateOfBirth, // Already in YYYY-MM-DD format from input
+            };
+
+            console.log("Submitting staff payload:", JSON.stringify(payload, null, 2));
+            const response = await createStaffAPI(payload);
+            console.log("Staff creation response:", response);
+            console.log("Staff created with ID:", response?.id || "Unknown");
             toast.success("Staff created successfully!");
-            navigate("/manager/staff");
-        } catch (err) {
-            if (err.result) {
+            // Wait a moment for backend to process, then navigate
+            setTimeout(() => {
+                console.log("Navigating to staff list...");
+                navigate("/manager/staff");
+            }, 500);
+        } catch (err: any) {
+            console.error("Error creating staff:", err);
+            console.error("Error details:", {
+                status: err?.response?.status,
+                statusText: err?.response?.statusText,
+                data: err?.response?.data,
+                message: err?.message,
+            });
+
+            // Handle validation errors from backend
+            if (err?.response?.status === 400 && err?.response?.data?.fieldErrors) {
+                setFieldErrors(err.response.data.fieldErrors);
+                const errorMessages = Object.entries(err.response.data.fieldErrors)
+                    .map(([key, value]) => `${key}: ${value}`)
+                    .join(", ");
+                toast.error(errorMessages || "Please check your input and try again.");
+            } else if (err?.result && typeof err.result === "object") {
                 setFieldErrors(err.result);
+                const errorMessages = Object.values(err.result).join(", ");
+                toast.error(errorMessages || "Failed to create staff. Please check your input.");
+            } else if (err?.response?.data?.message) {
+                toast.error(err.response.data.message);
+            } else if (err?.message) {
+                toast.error(err.message);
             } else {
-                toast.error(err.message || "Failed to create staff.");
+                toast.error("Failed to create staff. Please try again.");
             }
         } finally {
             setLoading(false);
@@ -137,12 +221,28 @@ export default function CreateStaff() {
                         <p className="text-xs text-gray-400 mt-1">Must be 18 years old or older</p>
                     </div>
                     <div className="col-span-2 md:col-span-1">
-                        <label className={labelCls}>Branch</label>
+                        <label className={labelCls}>Branch <span className="text-red-500">*</span></label>
                         <div className="relative">
                             <MapPin className="absolute left-3 top-2.5 text-gray-400" size={17} />
-                            <select name="branchId" value={CURRENT_BRANCH_ID} disabled className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg appearance-none bg-gray-100 text-gray-500 cursor-not-allowed font-medium text-sm">
-                                {BRANCHES.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
-                            </select>
+                            {loadingBranches ? (
+                                <select disabled className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg appearance-none bg-gray-100 text-gray-500 cursor-not-allowed font-medium text-sm">
+                                    <option>Loading branches...</option>
+                                </select>
+                            ) : (
+                                <select
+                                    name="branchId"
+                                    value={form.branchId}
+                                    onChange={handleChange}
+                                    required
+                                    className={`${inputCls} bg-white appearance-none`}
+                                >
+                                    <option value="">Select a branch</option>
+                                    {branches.map((b) => (
+                                        <option key={b.value} value={b.value}>{b.label}</option>
+                                    ))}
+                                </select>
+                            )}
+                            {!form.branchId && <p className="text-xs text-red-500 font-medium mt-1">Branch is required</p>}
                         </div>
                     </div>
                 </div>
