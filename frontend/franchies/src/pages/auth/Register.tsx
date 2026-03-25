@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { registerCustomer } from '../../services/authService';
+import { getErrorMessage } from '../../utils/errorMessage';
 
 type RegisterForm = {
   name: string;
@@ -93,7 +94,7 @@ export function Register() {
 
       setSuccess(true);
     } catch (err) {
-      setError((err as any)?.message || 'Không thể hoàn tất đăng ký lúc này. Vui lòng thử lại.');
+      setError(getErrorMessage(err) || 'Khong the hoan tat dang ky luc nay. Vui long thu lai.');
     } finally {
       setLoading(false);
     }
@@ -420,3 +421,4 @@ export function Register() {
     </main>
   );
 }
+
