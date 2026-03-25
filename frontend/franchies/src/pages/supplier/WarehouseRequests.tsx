@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getRequests, updateRequestStatus } from "@/services/warehouseService";
 import { useAuth } from "@/context/AuthContext";
 import "./WarehouseRequests.css";
@@ -16,6 +16,15 @@ type WarehouseRequest = {
   supplierId?: string | number;
 };
 
+type RequestsResponseShape = {
+  data?: {
+    data?: {
+      content?: WarehouseRequest[];
+    };
+    content?: WarehouseRequest[];
+  };
+};
+
 const formatDateTime = (value?: string) => {
   if (!value) return "-";
   const date = new Date(value);
@@ -31,43 +40,80 @@ const formatMoney = (value?: number) =>
 
 export default function WarehouseRequests() {
   const { currentUser } = useAuth();
-  const currentSupplierId = currentUser?.id ? String(currentUser.id) : "";
+  const currentSupplierId = currentUser?.supplierId
+    ? String(currentUser.supplierId)
+    : (currentUser?.id ? String(currentUser.id) : "");
 
   const [requests, setRequests] = useState<WarehouseRequest[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReasonInput, setRejectReasonInput] = useState("");
+  const [supplierIdFilter, setSupplierIdFilter] = useState(currentSupplierId);
+  const [appliedSupplierIdFilter, setAppliedSupplierIdFilter] = useState(currentSupplierId);
+  const fetchedKeyRef = useRef<string>("");
 
-  const loadRequests = async () => {
+  useEffect(() => {
+    if (!currentSupplierId) return;
+    setSupplierIdFilter((prev) => (prev ? prev : currentSupplierId));
+    setAppliedSupplierIdFilter((prev) => (prev ? prev : currentSupplierId));
+  }, [currentSupplierId]);
+
+  const loadRequests = useCallback(async (supplierIdParam?: string) => {
     setLoading(true);
     setError("");
     try {
-      const res: any = await getRequests({ page: 1, size: 1000 });
-      const data = res?.data?.data?.content || res?.data?.content || res?.data?.data || res?.data || res || [];
+      const normalizedSupplierId = (supplierIdParam || "").trim();
+      const res = (await getRequests({
+        page: 1,
+        size: 1000,
+        supplierId: normalizedSupplierId || undefined,
+      })) as RequestsResponseShape | WarehouseRequest[];
+
+      const payload = Array.isArray(res) ? res : (
+        res?.data?.data?.content || res?.data?.content || res?.data?.data || res?.data || []
+      );
+      const data = Array.isArray(payload) ? payload : [];
       const list = Array.isArray(data) ? data : [];
 
-      const filteredBySupplier = currentSupplierId
-        ? list.filter((item: any) => {
+      // Fallback local filter in case backend ignores supplierId query.
+      const filteredBySupplier = normalizedSupplierId
+        ? list.filter((item) => {
             if (item?.supplierId === undefined || item?.supplierId === null || item?.supplierId === "") {
               return true;
             }
-            return String(item.supplierId) === currentSupplierId;
+            return String(item.supplierId) === normalizedSupplierId;
           })
         : list;
 
       setRequests(filteredBySupplier as WarehouseRequest[]);
-    } catch (err: any) {
-      setError(err?.message || "Failed to load warehouse requests");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to load warehouse requests";
+      setError(message);
       setRequests([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    void loadRequests();
-  }, []);
+    const key = appliedSupplierIdFilter || "__all__";
+    if (fetchedKeyRef.current === key) return;
+    fetchedKeyRef.current = key;
+    void loadRequests(appliedSupplierIdFilter);
+  }, [appliedSupplierIdFilter, loadRequests]);
+
+  const applySupplierFilter = () => {
+    const nextValue = supplierIdFilter.trim();
+    setAppliedSupplierIdFilter(nextValue);
+    fetchedKeyRef.current = "";
+  };
+
+  const clearSupplierFilter = () => {
+    setSupplierIdFilter("");
+    setAppliedSupplierIdFilter("");
+    fetchedKeyRef.current = "";
+  };
 
   const handleApprove = async (requestId: string | number) => {
     const isConfirmed = window.confirm("Are you sure you want to approve this request?");
@@ -78,8 +124,9 @@ export default function WarehouseRequests() {
       await loadRequests();
       setRejectingId(null);
       setRejectReasonInput("");
-    } catch (err: any) {
-      window.alert(err?.message || "Failed to approve request");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to approve request";
+      window.alert(message);
     }
   };
 
@@ -108,8 +155,9 @@ export default function WarehouseRequests() {
       await loadRequests();
       setRejectingId(null);
       setRejectReasonInput("");
-    } catch (err: any) {
-      window.alert(err?.message || "Failed to reject request");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to reject request";
+      window.alert(message);
     }
   };
 
@@ -123,6 +171,22 @@ export default function WarehouseRequests() {
       </div>
 
       {error ? <div className="swr-error">{error}</div> : null}
+
+      <div className="swr-filter-row">
+        <input
+          type="text"
+          className="swr-filter-input"
+          value={supplierIdFilter}
+          onChange={(event) => setSupplierIdFilter(event.target.value)}
+          placeholder="Filter by supplierId (e.g. 1001)"
+        />
+        <button type="button" className="swr-btn swr-btn-secondary" onClick={clearSupplierFilter}>
+          Clear
+        </button>
+        <button type="button" className="swr-btn swr-btn-approve" onClick={applySupplierFilter}>
+          Apply
+        </button>
+      </div>
 
       <div className="swr-card">
         <div className="swr-table-wrap">

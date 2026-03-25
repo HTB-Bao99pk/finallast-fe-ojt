@@ -78,7 +78,7 @@ export default function SupplierDetail() {
         deliveryDateTimes: editingProduct.deliveryDateTimes,
         isActive: editingProduct.isActive,
       };
-      await updateSupplierProduct(id, editingProduct.productId, updateData);
+      await updateSupplierProduct(id, editingProduct.id, updateData);
       fetchProducts({ page: 0, size: 10, isActive: filterActive });
       setIsEditModalOpen(false);
       alert("Update product successfully!");

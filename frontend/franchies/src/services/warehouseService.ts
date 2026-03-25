@@ -91,13 +91,44 @@ export const updateLocation = (id: number, data: any) =>
 
 export const deleteLocation = (id: number) => apiUtils.delete(`${BASE}/locations/${id}`);
 
-export const getRequests = (query: any = {}) => {
+// export const getRequests = (query: {
+//   type?: string;
+//   status?: string;
+//   fromDate?: string;
+//   toDate?: string;
+//   page?: number;
+//   size?: number;
+//   warehouseId?: number | string;
+// } = {}) => {
+//   return apiUtils.get(`${BASE}/requests`, {
+//     type: query.type || undefined,
+//     status: query.status || undefined,
+//     fromDate: query.fromDate || undefined,
+//     toDate: query.toDate || undefined,
+//     page: query.page ?? 1,
+//     size: query.size ?? 10,
+//     warehouseId: query.warehouseId !== undefined ? Number(query.warehouseId) : undefined,
+//   });
+// };
+export const getRequests = (query: {
+  page?: number;
+  size?: number;
+  type?: string;
+  status?: string;
+  fromDate?: string;
+  toDate?: string;
+  warehouseId?: number | string;
+  supplierId?: number | string;
+} = {}) => {
   return apiUtils.get(`${BASE}/requests`, {
-    page: query.page || 1,
-    size: query.size || 10,
+    page: query.page ?? 1,
+    size: query.size ?? 10,
     type: query.type || undefined,
     status: query.status || undefined,
-    warehouseId: query.warehouseId ? Number(query.warehouseId) : undefined,
+    fromDate: query.fromDate || undefined,
+    toDate: query.toDate || undefined,
+    warehouseId: query.warehouseId !== undefined ? Number(query.warehouseId) : undefined,
+    supplierId: query.supplierId ?? undefined,
   });
 };
 
