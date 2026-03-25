@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
-import loyaltyService from "../../services/LoyaltyService";
+import loyaltyService from "../../services/loyaltyService";
 import type {
   CreateLoyaltyTierRequest,
   LoyaltyRuleRequest,

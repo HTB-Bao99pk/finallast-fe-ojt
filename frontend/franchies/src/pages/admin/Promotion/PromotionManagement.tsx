@@ -628,14 +628,13 @@ const PromotionManagement: React.FC = () => {
                     <span className="discount-badge discount-type">{promotion.discountType || 'N/A'}</span>
                   </td>
                   <td>
-                    <select 
+                    <select
                       className={`status-select status-${promotion.status?.toLowerCase()}`}
                       value={promotion.status || 'DRAFT'}
                       onChange={(e) => handleUpdateStatus(promotion, e.target.value)}
                     >
                       <option value="DRAFT">DRAFT</option>
                       <option value="ACTIVE">ACTIVE</option>
-                      <option value="INACTIVE">INACTIVE</option>
                       <option value="EXPIRED">EXPIRED</option>
                     </select>
                   </td>
