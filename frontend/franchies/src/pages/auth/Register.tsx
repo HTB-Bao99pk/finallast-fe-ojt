@@ -149,7 +149,7 @@ export function Register() {
 
               {/* Full Name Field */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="name">
+                <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="name">
                   Full Name
                 </label>
                 <div className="relative">
@@ -160,7 +160,7 @@ export function Register() {
                     value={form.name}
                     onChange={handleChange('name')}
                     placeholder="Nguyễn Văn A"
-                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
+                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
                     required
                   />
                 </div>
@@ -168,7 +168,7 @@ export function Register() {
 
               {/* Email Field */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="email">
+                <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="email">
                   Email
                 </label>
                 <div className="relative">
@@ -179,7 +179,7 @@ export function Register() {
                     value={form.email}
                     onChange={handleChange('email')}
                     placeholder="name@heritage.coffee"
-                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
+                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
                     required
                   />
                 </div>
@@ -188,7 +188,7 @@ export function Register() {
               {/* Password Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="password">
+                  <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="password">
                     Password
                   </label>
                   <div className="relative">
@@ -199,7 +199,7 @@ export function Register() {
                       value={form.password}
                       onChange={handleChange('password')}
                       placeholder="••••••••"
-                      className="w-full pl-12 pr-10 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
+                      className="w-full pl-12 pr-10 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
                       required
                     />
                     <button
@@ -213,7 +213,7 @@ export function Register() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="confirmPassword">
+                  <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="confirmPassword">
                     Confirm Password
                   </label>
                   <div className="relative">
@@ -224,7 +224,7 @@ export function Register() {
                       value={form.confirmPassword}
                       onChange={handleChange('confirmPassword')}
                       placeholder="••••••••"
-                      className="w-full pl-12 pr-10 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
+                      className="w-full pl-12 pr-10 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
                       required
                     />
                     <button
@@ -240,7 +240,7 @@ export function Register() {
 
               {/* Address Field */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="address">
+                <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="address">
                   Address (Optional)
                 </label>
                 <div className="relative">
@@ -251,14 +251,14 @@ export function Register() {
                     value={form.address}
                     onChange={handleChange('address')}
                     placeholder="Ví dụ: 74 Pasteur, Q.1, TP. HCM"
-                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
+                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
                   />
                 </div>
               </div>
 
               {/* Phone Field */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="phone">
+                <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="phone">
                   Phone Number
                 </label>
                 <div className="relative">
@@ -269,7 +269,7 @@ export function Register() {
                     value={form.phone}
                     onChange={handleChange('phone')}
                     placeholder="Ví dụ: 0986123456"
-                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
+                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
                     required
                   />
                 </div>
@@ -277,14 +277,14 @@ export function Register() {
 
               {/* Franchise Selection */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="franchiseId">
+                <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="franchiseId">
                   Cửa hàng liên kết
                 </label>
                 <select
                   id="franchiseId"
                   value={form.franchiseId}
                   onChange={(event) => setForm((prev) => ({ ...prev, franchiseId: event.target.value }))}
-                  className="w-full px-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
+                  className="w-full px-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
                 >
                   {FRANCHISE_OPTIONS.map((franchise) => (
                     <option key={franchise.id} value={franchise.id}>
