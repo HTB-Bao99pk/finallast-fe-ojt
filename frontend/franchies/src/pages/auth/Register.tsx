@@ -12,8 +12,8 @@ import {
   MapPin,
   Phone,
   User,
-  ShieldCheck,
   X,
+  Apple,
 } from 'lucide-react';
 import { registerCustomer } from '../../services/authService';
 import { getErrorMessage } from '../../utils/errorMessage';
@@ -22,7 +22,6 @@ type RegisterForm = {
   name: string;
   email: string;
   password: string;
-  confirmPassword: string;
   address: string;
   phone: string;
   franchiseId: string;
@@ -39,13 +38,11 @@ export function Register() {
     name: '',
     email: '',
     password: '',
-    confirmPassword: '',
     address: '',
     phone: '',
     franchiseId: FRANCHISE_OPTIONS[0].id,
   });
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -61,13 +58,8 @@ export function Register() {
     event.preventDefault();
     setError('');
 
-    if (!form.name || !form.email || !form.password || !form.confirmPassword || !form.phone) {
-      setError('Vui lòng điền đủ thông tin bắt buộc.');
-      return;
-    }
-
-    if (form.password !== form.confirmPassword) {
-      setError('Mật khẩu và xác nhận mật khẩu phải giống nhau.');
+    if (!form.name || !form.email || !form.password || !form.phone) {
+      setError('Vui lòng điển đủ thông tin bắt buộc.');
       return;
     }
 
@@ -135,7 +127,7 @@ export function Register() {
             <h1 className="font-extrabold text-3xl text-gray-900 mb-2 tracking-tight">
               Tham gia Capital Coffee
             </h1>
-            <p className="text-gray-600 font-medium">Experience the art of heritage coffee.</p>
+            <p className="text-gray-600 font-medium">Trải nghiệm nghệ thuật cà phê di sản.</p>
           </div>
 
           {!success ? (
@@ -150,7 +142,7 @@ export function Register() {
               {/* Full Name Field */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="name">
-                  Full Name
+                  Họ và Tên
                 </label>
                 <div className="relative">
                   <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
@@ -185,63 +177,36 @@ export function Register() {
                 </div>
               </div>
 
-              {/* Password Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="password">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-                    <input
-                      id="password"
-                      type={showPassword ? 'text' : 'password'}
-                      value={form.password}
-                      onChange={handleChange('password')}
-                      placeholder="••••••••"
-                      className="w-full pl-12 pr-10 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="confirmPassword">
-                    Confirm Password
-                  </label>
-                  <div className="relative">
-                    <ShieldCheck className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-                    <input
-                      id="confirmPassword"
-                      type={showConfirmPassword ? 'text' : 'password'}
-                      value={form.confirmPassword}
-                      onChange={handleChange('confirmPassword')}
-                      placeholder="••••••••"
-                      className="w-full pl-12 pr-10 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
-                    >
-                      {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
+              {/* Password Field */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="password">
+                  Mật khẩu
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
+                  <input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={form.password}
+                    onChange={handleChange('password')}
+                    placeholder="••••••••"
+                    className="w-full pl-12 pr-10 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 
               {/* Address Field */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="address">
-                  Address (Optional)
+                  Địa chỉ
                 </label>
                 <div className="relative">
                   <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
@@ -259,7 +224,7 @@ export function Register() {
               {/* Phone Field */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="phone">
-                  Phone Number
+                  Số điện thoại
                 </label>
                 <div className="relative">
                   <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
@@ -305,13 +270,13 @@ export function Register() {
                   />
                 </div>
                 <label className="text-xs text-gray-600 leading-tight" htmlFor="terms">
-                  I agree to the{' '}
+                  Tôi đồng ý với{' '}
                   <a href="#" className="text-[#006a33] font-bold hover:underline">
-                    Terms of Service
+                    Điều khoản Dịch vụ
                   </a>{' '}
-                  and{' '}
+                  và{' '}
                   <a href="#" className="text-[#006a33] font-bold hover:underline">
-                    Privacy Policy
+                    Chính sách Bảo mật
                   </a>.
                 </label>
               </div>
@@ -365,7 +330,7 @@ export function Register() {
                   <div className="w-full border-t border-gray-300"></div>
                 </div>
                 <div className="relative flex justify-center text-xs uppercase tracking-widest font-bold">
-                  <span className="bg-white px-4 text-gray-500">Or join with</span>
+                  <span className="bg-white px-4 text-gray-500">HOẶC ĐĂNG KÝ BẰNG</span>
                 </div>
               </div>
 
@@ -386,7 +351,7 @@ export function Register() {
                   type="button"
                   className="flex items-center justify-center space-x-2 py-3 px-4 bg-white border border-gray-300 rounded-full hover:bg-gray-50 transition-colors duration-200"
                 >
-                  <span className="text-xl">🍎</span>
+                  <Apple className="w-5 h-5 text-gray-900" />
                   <span className="text-sm font-bold">Apple</span>
                 </button>
               </div>
@@ -406,7 +371,7 @@ export function Register() {
                   }}
                   className="text-[#006a33] font-bold ml-1 hover:underline decoration-2 underline-offset-4"
                 >
-                  Sign In
+                  Đăng nhập
                 </a>
               </p>
             </div>
