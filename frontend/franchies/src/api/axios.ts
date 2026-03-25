@@ -108,8 +108,8 @@ api.interceptors.request.use(
       config.headers?.["X-Skip-Auth"] === "1";
 
     const manualAuthorization =
-      config.headers.get("Authorization") ||
-      config.headers.get("authorization");
+      config.headers["Authorization"] ||
+      config.headers["authorization"];
 
     const isPublicAuthEndpoint =
       /\/auth-service(?:\/auth)?\/login|\/auth-service\/register|\/auth-service\/refresh|\/auth\/login|\/auth\/register|api-auth-service\/login|api-auth-service\/register/i.test(
@@ -119,22 +119,22 @@ api.interceptors.request.use(
     if (skipAuth) {
       // Allow caller-provided Authorization for special flows.
       if (!manualAuthorization) {
-        config.headers.delete("Authorization");
-        config.headers.delete("authorization");
+        delete config.headers["Authorization"];
+        delete config.headers["authorization"];
       }
     } else if (token && !isPublicAuthEndpoint) {
-      config.headers.set("Authorization", `Bearer ${token}`);
+      config.headers["Authorization"] = `Bearer ${token}`;
     } else {
-      config.headers.delete("Authorization");
-      config.headers.delete("authorization");
+      delete config.headers["Authorization"];
+      delete config.headers["authorization"];
     }
 
     if (config.data instanceof FormData) {
-      config.headers.delete("Content-Type");
+      delete config.headers["Content-Type"];
     }
 
     if (/ngrok(?:-free)?\.app|ngrok\.io/i.test(fullUrl)) {
-      config.headers.set("ngrok-skip-browser-warning", "1");
+      config.headers["ngrok-skip-browser-warning"] = "1";
     }
 
     return config;

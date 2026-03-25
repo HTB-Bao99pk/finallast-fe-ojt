@@ -6,7 +6,7 @@ import {
   CONTRACT_RENEW_URL,
   CONTRACT_TERMINATE_URL,
   CONTRACT_SEARCH_URL,
-} from '../constants/apiEndPoint';
+} from '../constants/apiEndPoints';
 import type { ApiResponse } from '../types/ApiResponse';
 import type { AxiosResponse } from 'axios';
 

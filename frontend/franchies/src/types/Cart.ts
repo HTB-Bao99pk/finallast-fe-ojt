@@ -1,8 +1,8 @@
 // Request types
 export interface CreateAddCartRequest {
-  customerId: string;  // UUID as string
-  productId: string;   // UUID as string
-  variantId: string;   // UUID as string - required by backend
+  customerId: string;  
+  productId: string;   
+  variantId: string;   
   quantity: number;
 }
 

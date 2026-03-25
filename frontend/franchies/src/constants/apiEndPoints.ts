@@ -13,9 +13,9 @@ export const CART_ADD_URL = "/api/products/cart/add";
 export const CART_ITEM_URL = "/api/products/cart/item";
 export const CART_ITEM_DELETE_URL = "/api/products/cart/item";
 
-export const INVOICE_URL = "/api/products/invoices";
-export const INVOICE_CREATE_URL = "/api/products/invoices/create";
-export const INVOICE_CHECKOUT_URL = "/api/products/invoices";
+export const INVOICE_URL = "/api/invoices";
+export const INVOICE_CREATE_URL = "/api/invoices/create";
+export const INVOICE_CHECKOUT_URL = "/api/invoices";
 
 export const PAYMENT_URL = "/api/payment";
 
@@ -24,6 +24,29 @@ export const MOMO_CREATE_URL = "/api/momo/create";
 export const MOMO_RETURN_URL = "/api/momo/return";
 
 export const NOTIFICATION_URL = "/api/notifications";
+
+// ============================================================
+// Notification Service APIs
+// ============================================================
+export const NOTIFICATION_BASE_URL = "/api/notification-service";
+
+// Templates
+export const NOTIFICATION_TEMPLATES_URL =
+  "/api/notification-service/templates";
+export const NOTIFICATION_TEMPLATE_BY_ID_URL = (id: number) =>
+  `/api/notification-service/templates/${id}`;
+
+// Logs
+export const NOTIFICATION_LOGS_URL =
+  "/api/notification-service/logs";
+export const NOTIFICATION_LOGS_STATS_URL =
+  "/api/notification-service/logs/statistics";
+export const NOTIFICATION_LOGS_BY_STATUS_URL =
+  "/api/notification-service/logs/by-status";
+export const NOTIFICATION_LOGS_BY_TYPE_URL =
+  "/api/notification-service/logs/by-type";
+export const NOTIFICATION_LOGS_BY_EMAIL_URL =
+  "/api/notification-service/logs/by-email";
 
 // Engagement Service - Promotion APIs
 export const PROMOTION_BASE_URL = `${API_ENDPOINT.ENGAGEMENT}/promotions`;
