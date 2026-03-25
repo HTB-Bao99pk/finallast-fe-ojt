@@ -186,10 +186,11 @@ export function InventoryManagement() {
     setErrorMessage("");
     try {
       await createWarehouseRequest({
+        warehouseId: selectedWarehouseId,
         requestType: "IMPORT",
         status: "PENDING",
         franchiseId,
-        supplierId: selectedWarehouseId,
+        supplierId: 0,
         quantity,
         itemName: selectedItem.name,
         totalPrice,

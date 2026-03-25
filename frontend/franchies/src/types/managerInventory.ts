@@ -37,10 +37,16 @@ export interface WarehouseItem {
 }
 
 export interface CreateWarehouseRequestPayload {
+  id?: number;
+  warehouseId: number;
   requestType: string;
-  status: string;
-  franchiseId: string;
-  supplierId: number;
+  status?: string;
+  rejectReason?: string;
+  handledBy?: number;
+  createdDate?: string;
+  updatedDate?: string;
+  franchiseId?: string | null;
+  supplierId?: number | null;
   quantity: number;
   itemName: string;
   totalPrice: number;
