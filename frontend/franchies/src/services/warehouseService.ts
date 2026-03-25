@@ -15,7 +15,7 @@ export const createWarehouse = (data: any) => {
     name:       data.name, 
     address:    data.address, 
     status:     data.status || "ACTIVE", 
-    LocationId: Number(data.locationId) 
+    locationId: Number(data.locationId) 
   };
   return apiUtils.post(`${BASE}/warehouses/add`, body);
 };
