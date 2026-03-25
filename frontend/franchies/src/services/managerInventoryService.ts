@@ -149,44 +149,76 @@ const mapWarehouseItem = (raw: unknown): WarehouseItem => {
   };
 };
 
-export const getMockInventoryByFranchiseId = async (
+const toInventoryStatus = (currentQuantity: number, reorderThreshold: number) => {
+  if (currentQuantity <= 0) return "OUT_OF_STOCK" as const;
+  if (currentQuantity <= reorderThreshold) return "LOW_STOCK" as const;
+  return "IN_STOCK" as const;
+};
+
+const mapInventoryIngredient = (raw: unknown): MockInventoryItem => {
+  const obj = toRecord(raw);
+  const currentQuantity = Number(obj.currentQuantity ?? 0);
+  const reorderThreshold = Number(obj.reorderThreshold ?? 0);
+
+  return {
+    id: pickString(obj.id, obj.name) || "unknown-ingredient",
+    ingredientName: pickString(obj.name) || "Unknown ingredient",
+    unit: pickString(obj.unit) || "N/A",
+    quantity: currentQuantity,
+    minStock: reorderThreshold,
+    status: toInventoryStatus(currentQuantity, reorderThreshold),
+  };
+};
+
+export const getInventoryByFranchiseId = async (
   franchiseId: string
 ): Promise<MockInventoryItem[]> => {
-  const seed = franchiseId.length % 5;
-  const base = [
-    {
-      id: 1,
-      ingredientName: "Coffee Beans",
-      unit: "kg",
-      quantity: 20 + seed,
-      minStock: 10,
-      status: "IN_STOCK" as const,
-    },
-    {
-      id: 2,
-      ingredientName: "Fresh Milk",
-      unit: "liter",
-      quantity: 4 + seed,
-      minStock: 8,
-      status: "LOW_STOCK" as const,
-    },
-    {
-      id: 3,
-      ingredientName: "Sugar",
-      unit: "kg",
-      quantity: 0,
-      minStock: 5,
-      status: "OUT_OF_STOCK" as const,
-    },
-  ];
+  const response = await apiUtils.get<unknown>(
+    `/api/inventory-service/ingredients/franchise/${encodeURIComponent(franchiseId)}`
+  );
 
-  return Promise.resolve(base);
+  const obj = toRecord(response);
+  const data = Array.isArray(obj.data)
+    ? obj.data
+    : Array.isArray(response)
+    ? response
+    : [];
+
+  return data.map(mapInventoryIngredient);
 };
 
 export const resolveManagerFranchiseId = async (
   user?: MaybeUser | null,
   accessToken?: string | null
 ): Promise<ResolvedFranchiseId | null> => {
+  try {
+    const managerFranchises = await apiUtils.get<unknown>(
+      "/api/franchise-service/franchises/manager"
+    );
+    const managerObj = toRecord(managerFranchises);
+    const data = toRecord(managerObj.data);
+    const list = Array.isArray(data.content)
+      ? data.content
+      : Array.isArray(data)
+      ? data
+      : Array.isArray(managerObj.content)
+      ? managerObj.content
+      : Array.isArray(managerObj)
+      ? managerObj
+      : [];
+
+    const first = toRecord(list[0]);
+    const fromManagerFranchise = pickString(first.franchiseId, first.id);
+    if (fromManagerFranchise) {
+      return {
+        franchiseId: fromManagerFranchise,
+        source: "manager-franchise",
+      };
+    }
+  } catch {
+    // fallback sources below
+  }
+
   const fromUser = extractFranchiseIdFromObject(user);
   if (fromUser) {
     return { franchiseId: fromUser, source: "user" };
@@ -242,34 +274,6 @@ export const resolveManagerFranchiseId = async (
     } catch {
       // continue fallback below
     }
-  }
-
-  try {
-    const managerFranchises = await apiUtils.get<unknown>(
-      "/api/franchise-service/franchises/manager"
-    );
-    const managerObj = toRecord(managerFranchises);
-    const data = toRecord(managerObj.data);
-    const list = Array.isArray(data.content)
-      ? data.content
-      : Array.isArray(data)
-      ? data
-      : Array.isArray(managerObj.content)
-      ? managerObj.content
-      : Array.isArray(managerObj)
-      ? managerObj
-      : [];
-
-    const first = toRecord(list[0]);
-    const fromManagerFranchise = pickString(first.franchiseId, first.id);
-    if (fromManagerFranchise) {
-      return {
-        franchiseId: fromManagerFranchise,
-        source: "manager-franchise",
-      };
-    }
-  } catch {
-    // no-op
   }
 
   return null;

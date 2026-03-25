@@ -1,4 +1,5 @@
 import { AUTH_SERVICE_URL } from '../constants/api';
+import { toAppError } from '../utils/errorMessage';
 
 /**
  * ===== AUTH SERVICE API FUNCTIONS =====
@@ -6,11 +7,39 @@ import { AUTH_SERVICE_URL } from '../constants/api';
  * Endpoint base: /api/auth-service/auth/
  */
 
+type AnyObj = Record<string, any>;
+
+const safeParseJson = async (response: Response): Promise<AnyObj> => {
+  try {
+    return (await response.json()) as AnyObj;
+  } catch {
+    return {};
+  }
+};
+
+const throwFetchError = (
+  status: number,
+  errorData: AnyObj,
+  fallback: string,
+): never => {
+  const rawMessage =
+    (typeof errorData?.message === 'string' && errorData.message) ||
+    (typeof errorData?.error === 'string' && errorData.error) ||
+    (typeof errorData?.error?.message === 'string' && errorData.error.message) ||
+    fallback;
+
+  throw toAppError({
+    status,
+    message: rawMessage,
+    raw: errorData,
+  });
+};
+
 // ===== 1. LOGIN =====
 export async function login({ email, password }) {
   const payload = { email, password };
   const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/login`;
-  
+
   try {
     console.log('[authApi.login] Calling:', url, 'with email:', email);
     const response = await fetch(url, {
@@ -20,9 +49,9 @@ export async function login({ email, password }) {
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
+      const errorData = await safeParseJson(response);
       console.error('[authApi.login] Error:', errorData);
-      throw new Error(errorData.message || `Login failed: ${response.status}`);
+      throwFetchError(response.status, errorData, `Login failed: ${response.status}`);
     }
 
     const result = await response.json();
@@ -38,7 +67,7 @@ export async function login({ email, password }) {
 export async function register({ email, password, fullName, role = 'CUSTOMER' }) {
   const payload = { email, password, fullName, role };
   const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/register`;
-  
+
   try {
     console.log('[authApi.register] Calling:', url);
     const response = await fetch(url, {
@@ -48,8 +77,8 @@ export async function register({ email, password, fullName, role = 'CUSTOMER' })
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || `Register failed: ${response.status}`);
+      const errorData = await safeParseJson(response);
+      throwFetchError(response.status, errorData, `Register failed: ${response.status}`);
     }
 
     const result = await response.json();
@@ -65,7 +94,7 @@ export async function register({ email, password, fullName, role = 'CUSTOMER' })
 export async function refreshToken(refreshToken: string) {
   const payload = { refreshToken };
   const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/refresh`;
-  
+
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -73,7 +102,11 @@ export async function refreshToken(refreshToken: string) {
       body: JSON.stringify(payload),
     });
 
-    if (!response.ok) throw new Error('Refresh failed');
+    if (!response.ok) {
+      const errorData = await safeParseJson(response);
+      throwFetchError(response.status, errorData, 'Refresh failed');
+    }
+
     const data = await response.json();
     return data?.data ?? data;
   } catch (error) {
@@ -90,11 +123,15 @@ export async function logout(token: string) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+        Authorization: `Bearer ${token}`,
       },
     });
 
-    if (!response.ok) throw new Error('Logout failed');
+    if (!response.ok) {
+      const errorData = await safeParseJson(response);
+      throwFetchError(response.status, errorData, 'Logout failed');
+    }
+
     const data = await response.json();
     return data?.data ?? data;
   } catch (error) {
@@ -111,11 +148,15 @@ export async function getProfile(token: string) {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+        Authorization: `Bearer ${token}`,
       },
     });
 
-    if (!response.ok) throw new Error('Get profile failed');
+    if (!response.ok) {
+      const errorData = await safeParseJson(response);
+      throwFetchError(response.status, errorData, 'Get profile failed');
+    }
+
     const data = await response.json();
     return data?.data ?? data;
   } catch (error) {
@@ -132,7 +173,7 @@ export async function verifyToken(token: string) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+        Authorization: `Bearer ${token}`,
       },
     });
 
@@ -149,7 +190,7 @@ export async function verifyToken(token: string) {
 export async function forgotPassword(email: string) {
   const payload = { email };
   const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/forgot-password`;
-  
+
   try {
     console.log('[authApi.forgotPassword] Calling:', url);
     const response = await fetch(url, {
@@ -158,7 +199,11 @@ export async function forgotPassword(email: string) {
       body: JSON.stringify(payload),
     });
 
-    if (!response.ok) throw new Error('Forgot password failed');
+    if (!response.ok) {
+      const errorData = await safeParseJson(response);
+      throwFetchError(response.status, errorData, 'Forgot password failed');
+    }
+
     const data = await response.json();
     return data?.data ?? data;
   } catch (error) {
@@ -171,7 +216,7 @@ export async function forgotPassword(email: string) {
 export async function resetPassword(token: string, newPassword: string) {
   const payload = { token, newPassword };
   const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/reset-password`;
-  
+
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -179,7 +224,11 @@ export async function resetPassword(token: string, newPassword: string) {
       body: JSON.stringify(payload),
     });
 
-    if (!response.ok) throw new Error('Reset password failed');
+    if (!response.ok) {
+      const errorData = await safeParseJson(response);
+      throwFetchError(response.status, errorData, 'Reset password failed');
+    }
+
     const data = await response.json();
     return data?.data ?? data;
   } catch (error) {
@@ -192,21 +241,21 @@ export async function resetPassword(token: string, newPassword: string) {
 export async function changePassword(token: string, oldPassword: string, newPassword: string) {
   const payload = { token, oldPassword, newPassword };
   const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/reset-password`;
-  
+
   try {
     console.log('[authApi.changePassword] Calling:', url);
     const response = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify(payload),
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || 'Change password failed');
+      const errorData = await safeParseJson(response);
+      throwFetchError(response.status, errorData, 'Change password failed');
     }
 
     const data = await response.json();
@@ -219,9 +268,9 @@ export async function changePassword(token: string, oldPassword: string, newPass
 
 // ===== 10. REGISTER CUSTOMER =====
 export async function registerCustomer({ name, email, password, address, phone, role, franchiseId }) {
-  const payload = { name, email, password, address, phone, franchiseId };
+  const payload = { name, email, password, address, phone, role, franchiseId };
   const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/register`;
-  
+
   try {
     console.log('[authApi.registerCustomer] Calling:', url);
     const response = await fetch(url, {
@@ -231,13 +280,8 @@ export async function registerCustomer({ name, email, password, address, phone, 
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      // Handle duplicate phone error specifically
-      const errorMessage = errorData.message || `Register failed: ${response.status}`;
-      if (errorMessage.includes('users_phone_key') || errorMessage.includes('duplicate key')) {
-        throw new Error('Số điện thoại này đã được đăng ký. Vui lòng sử dụng số điện thoại khác.');
-      }
-      throw new Error(errorMessage);
+      const errorData = await safeParseJson(response);
+      throwFetchError(response.status, errorData, `Register failed: ${response.status}`);
     }
 
     const result = await response.json();
@@ -264,4 +308,16 @@ export async function checkPhoneExists(phone: string) {
   }
 }
 
-export default { login, register, registerCustomer, checkPhoneExists, refreshToken, logout, getProfile, verifyToken, forgotPassword, resetPassword, changePassword };
+export default {
+  login,
+  register,
+  registerCustomer,
+  checkPhoneExists,
+  refreshToken,
+  logout,
+  getProfile,
+  verifyToken,
+  forgotPassword,
+  resetPassword,
+  changePassword,
+};

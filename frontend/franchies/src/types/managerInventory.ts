@@ -1,7 +1,7 @@
 export type InventoryStockStatus = "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
 
 export interface MockInventoryItem {
-  id: number;
+  id: string;
   ingredientName: string;
   unit: string;
   quantity: number;
