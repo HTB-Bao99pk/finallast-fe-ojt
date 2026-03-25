@@ -36,11 +36,12 @@ interface MenuItem {
 }
 
 const menuByRole: Record<UserRole, MenuItem[]> = {
-  admin: [
-    { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={20} />, path: "/admin/dashboard" },
-    { id: "franchises", label: "Franchises", icon: <Building2 size={20} />, path: "/admin/franchises" },
-    { id: "contracts", label: "Contracts", icon: <FileText size={20} />, path: "/admin/contracts" },
-    { id: "products", label: "Products", icon: <Package size={20} />, path: "/admin/products" },
+    admin: [
+      { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={20} />, path: "/admin/dashboard" },
+      { id: "franchises", label: "Franchises", icon: <Building2 size={20} />, path: "/admin/franchises" },
+      { id: "contracts", label: "Contracts", icon: <FileText size={20} />, path: "/admin/contracts" },
+      { id: "orders", label: "Orders", icon: <ClipboardList size={20} />, path: "/admin/orders" },
+      { id: "products", label: "Products", icon: <Package size={20} />, path: "/admin/products" },
     { id: "warehouseMapping", label: "Warehouse Mapping", icon: <Warehouse size={20} />, path: "/admin/warehouse-mapping" },
     { id: "warehouse", label: "Warehouse", icon: <Warehouse size={20} />, path: "/admin/warehouse" },
     { id: "suppliers", label: "Suppliers", icon: <Truck size={20} />, path: "/admin/suppliers" },
