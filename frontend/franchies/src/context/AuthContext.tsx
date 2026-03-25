@@ -233,7 +233,8 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
             localStorage.setItem(syncKey, '1');
           }
         } catch (syncError) {
-          console.warn('[AuthContext.login] Customer engagement sync failed:', syncError);
+          console.error('[AuthContext.login] Customer engagement sync failed:', syncError);
+          // throw new Error('Lỗi hệ thống. Vui lòng thử lại sau');
         }
       }
 

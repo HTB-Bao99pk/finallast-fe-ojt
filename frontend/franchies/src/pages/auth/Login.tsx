@@ -25,7 +25,7 @@ export function Login() {
     const redirectMap = {
       ADMIN: '/admin',
       MANAGER: '/manager',
-      CUSTOMER: '/customer/portal/dashboard',
+      CUSTOMER: '/home',
       STAFF: '/staff',
       SUPPLIER: '/supplier',
     };
