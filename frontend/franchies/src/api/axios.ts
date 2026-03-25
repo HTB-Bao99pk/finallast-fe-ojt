@@ -4,6 +4,7 @@ import type {
   InternalAxiosRequestConfig,
 } from "axios";
 import { API_GATEWAY } from "../constants/api";
+import { toAppError } from "../utils/errorMessage";
 
 const apiUrl = import.meta.env.DEV ? "/api" : API_GATEWAY;
 
@@ -182,7 +183,7 @@ api.interceptors.response.use(
       console.error("API Error:", error.message);
     }
 
-    return Promise.reject(error);
+    return Promise.reject(toAppError(error));
   }
 );
 

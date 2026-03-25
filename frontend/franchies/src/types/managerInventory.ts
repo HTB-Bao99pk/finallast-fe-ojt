@@ -1,0 +1,53 @@
+export type InventoryStockStatus = "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
+
+export interface MockInventoryItem {
+  id: number;
+  ingredientName: string;
+  unit: string;
+  quantity: number;
+  minStock: number;
+  status: InventoryStockStatus;
+}
+
+export interface FranchiseWarehouseMappingItem {
+  id: string;
+  warehouseId: string;
+  status: string;
+  assignedAt?: string;
+}
+
+export interface WarehouseDetail {
+  id: number;
+  name: string;
+  address: string;
+  status: string;
+}
+
+export interface WarehouseItem {
+  id: number;
+  name: string;
+  description?: string;
+  quantity: number;
+  reorderLevel: number;
+  price: number;
+  supplierName?: string;
+  status: string;
+  categoryName?: string;
+  imageUrls?: string[];
+}
+
+export interface CreateWarehouseRequestPayload {
+  requestType: string;
+  status: string;
+  franchiseId: string;
+  supplierId: number;
+  quantity: number;
+  itemName: string;
+  totalPrice: number;
+}
+
+export interface ResolvedFranchiseId {
+  franchiseId: string;
+  source: "user" | "storage" | "token" | "staff-mapping" | "manager-franchise";
+  staffId?: string;
+}

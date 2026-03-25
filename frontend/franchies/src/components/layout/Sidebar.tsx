@@ -58,6 +58,7 @@ const menuByRole: Record<UserRole, MenuItem[]> = {
     { id: "shifts", label: "Shifts", icon: <Clock3 size={20} />, path: "/manager/shifts" },
     { id: "attendance", label: "Attendance", icon: <UserCheck size={20} />, path: "/manager/attendance" },
     { id: "supplierRequest", label: "Supplier Request", icon: <Truck size={20} />, path: "/manager/supplier-request" },
+    { id: "inventory", label: "Inventory", icon: <Warehouse size={20} />, path: "/manager/inventory" },
     { id: "checkout", label: "Checkout", icon: <Package size={20} />, path: "/manager/checkout" },
   ],
   staff: [
