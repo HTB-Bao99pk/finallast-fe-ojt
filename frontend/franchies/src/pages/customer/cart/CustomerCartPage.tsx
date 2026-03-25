@@ -1,82 +1,255 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../../context/AuthContext";
+import CartService from "../../../services/CartService";
+import type { CartResponse } from "../../../types/Cart";
 
-const CART_STORAGE_KEY = "customer_cart";
+// Helper to get user UUID from auth context
+const getUserId = (user: any): string | null => {
+  const rawUser = user?.raw as Record<string, unknown> | undefined;
+  const nestedRawUser =
+    (rawUser?.user as Record<string, unknown> | undefined) ?? {};
 
-const readCustomerCart = () => {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(CART_STORAGE_KEY);
-  if (!raw) return [];
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return [];
-  }
+  return (
+    (typeof rawUser?.userId === "string" && rawUser.userId) ||
+    (typeof rawUser?.id === "string" && rawUser.id) ||
+    (typeof nestedRawUser.userId === "string" && nestedRawUser.userId) ||
+    (typeof nestedRawUser.id === "string" && nestedRawUser.id) ||
+    null
+  );
 };
-
-const cartTotal = (items) =>
-  items.reduce((sum, item) => sum + (item.price ?? 0) * (item.quantity ?? 0), 0);
 
 export default function CustomerCartPage() {
   const navigate = useNavigate();
-  const [cartItems, setCartItems] = useState(() => readCustomerCart());
+  const { isAuthenticated, user } = useAuth();
+  const [cartData, setCartData] = useState<CartResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const userId = getUserId(user);
+
+  // Load cart from API
+  const loadCart = async () => {
+    if (!isAuthenticated || !userId) {
+      setCartData(null);
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      setError(null);
+      const cart = await CartService.getCart(userId);
+      setCartData(cart);
+    } catch (err) {
+      console.error("Error loading cart:", err);
+      setError("Không thể tải giỏ hàng. Vui lòng thử lại.");
+      setCartData(null);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Remove item from cart
+  const handleRemoveItem = async (cartItemId: number) => {
+    if (!userId) return;
+
+    try {
+      await CartService.removeCartItem(cartItemId);
+      await loadCart(); // Reload cart after removing
+    } catch (err) {
+      console.error("Error removing item:", err);
+      setError("Không thể xóa sản phẩm. Vui lòng thử lại.");
+    }
+  };
+
+  // Update item quantity
+  const handleUpdateQuantity = async (
+    cartItemId: number,
+    newQuantity: number,
+  ) => {
+    if (!userId || newQuantity <= 0) return;
+
+    try {
+      await CartService.updateCartItem({
+        cartItemId,
+        quantity: newQuantity,
+      });
+      await loadCart(); // Reload cart after updating
+    } catch (err) {
+      console.error("Error updating quantity:", err);
+      setError("Không thể cập nhật số lượng. Vui lòng thử lại.");
+    }
+  };
 
   useEffect(() => {
-    const handleStorage = () => setCartItems(readCustomerCart());
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, []);
+    loadCart();
+  }, [isAuthenticated, userId]);
 
   const handleCheckout = () => {
-    const payload = encodeURIComponent(JSON.stringify(readCustomerCart()));
-    navigate(`/checkout?items=${payload}`);
+    if (!cartData || cartData.items.length === 0) return;
+
+    // Navigate to checkout with cart data
+    navigate("/checkout", {
+      state: {
+        cartData,
+        fromApi: true,
+      },
+    });
   };
+
+  // Show login required message if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <section className="min-h-[70vh] max-w-5xl mx-auto px-4 py-10 sm:px-6 lg:px-8 space-y-6">
+        <header className="flex flex-col gap-2">
+          <p className="text-sm font-semibold uppercase tracking-wide text-amber-600">
+            Customer cart
+          </p>
+          <h1 className="text-3xl font-bold text-gray-900">
+            Giỏ hàng khách hàng
+          </h1>
+          <p className="text-sm text-gray-500">
+            Vui lòng đăng nhập để xem giỏ hàng của bạn.
+          </p>
+        </header>
+        <div className="rounded-2xl border border-gray-300 bg-white/70 p-8 text-center">
+          <button
+            onClick={() => navigate("/login")}
+            className="rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition"
+          >
+            Đăng nhập
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const cartItems = cartData?.items || [];
+  const total = cartData?.subtotal || 0;
 
   return (
     <section className="min-h-[70vh] max-w-5xl mx-auto px-4 py-10 sm:px-6 lg:px-8 space-y-6">
       <header className="flex flex-col gap-2">
-        <p className="text-sm font-semibold uppercase tracking-wide text-amber-600">Customer cart</p>
-        <h1 className="text-3xl font-bold text-gray-900">Giỏ hàng khách hàng</h1>
+        <p className="text-sm font-semibold uppercase tracking-wide text-emerald-600">
+          Customer cart
+        </p>
+        <h1 className="text-3xl font-bold text-gray-900">Giỏ hàng của bạn</h1>
         <p className="text-sm text-gray-500">
-          Bạn đang duyệt đơn hàng dưới tư cách khách, chưa cần đăng nhập. Dữ liệu lưu trong bộ nhớ trình duyệt.
+          Quản lý các sản phẩm trong giỏ hàng và tiến hành thanh toán.
         </p>
       </header>
 
-      {cartItems.length === 0 ? (
+      {/* Loading state */}
+      {isLoading && (
         <div className="rounded-2xl border border-dashed border-gray-300 bg-white/70 p-8 text-center text-sm text-gray-500">
-          Không tìm thấy món nào trong giỏ hàng. Vui lòng chọn sản phẩm từ trang chủ.
+          Đang tải giỏ hàng...
         </div>
-      ) : (
+      )}
+
+      {/* Error state */}
+      {error && (
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center text-sm text-red-600">
+          {error}
+          <button
+            onClick={() => loadCart()}
+            className="ml-4 underline hover:no-underline"
+          >
+            Thử lại
+          </button>
+        </div>
+      )}
+
+      {/* Empty cart */}
+      {!isLoading && !error && cartItems.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-gray-300 bg-white/70 p-8 text-center text-sm text-gray-500">
+          <p className="mb-4">Giỏ hàng của bạn đang trống.</p>
+          <button
+            onClick={() => navigate("/customer")}
+            className="rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition"
+          >
+            Khám phá sản phẩm
+          </button>
+        </div>
+      )}
+
+      {/* Cart items */}
+      {!isLoading && !error && cartItems.length > 0 && (
         <div className="space-y-4">
           {cartItems.map((item) => (
-            <div key={`${item.productId}-${item.size}`} className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm">
-              <div>
-                <p className="font-semibold text-gray-900">{item.title}</p>
-                <p className="text-xs text-gray-500">
-                  {item.size ?? "Kích cỡ mặc định"} · {item.quantity ?? 1}x
+            <div
+              key={item.cartItemId}
+              className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm"
+            >
+              <div className="flex-grow">
+                <p className="font-semibold text-gray-900">
+                  {item.productName}
+                </p>
+                <p className="text-sm text-gray-500">
+                  {item.productPrice.toLocaleString("vi-VN")}đ / sản phẩm
                 </p>
               </div>
-              <span className="text-sm font-semibold text-gray-900">
-                {(item.price * (item.quantity ?? 1)).toLocaleString("vi-VN")}đ
-              </span>
+
+              <div className="flex items-center gap-4">
+                {/* Quantity controls */}
+                <div className="flex items-center gap-2 rounded-full border border-gray-200 px-3 py-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleUpdateQuantity(item.cartItemId, item.quantity - 1)
+                    }
+                    disabled={item.quantity <= 1}
+                    className="text-lg font-bold text-gray-500 disabled:opacity-50"
+                  >
+                    –
+                  </button>
+                  <span className="w-8 text-center text-sm font-semibold">
+                    {item.quantity}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleUpdateQuantity(item.cartItemId, item.quantity + 1)
+                    }
+                    className="text-lg font-bold text-gray-500"
+                  >
+                    +
+                  </button>
+                </div>
+
+                <span className="text-sm font-semibold text-gray-900 min-w-[80px] text-right">
+                  {item.totalPrice.toLocaleString("vi-VN")}đ
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => handleRemoveItem(item.cartItemId)}
+                  className="text-xs font-semibold text-red-500 hover:text-red-600 min-w-[30px]"
+                >
+                  Xóa
+                </button>
+              </div>
             </div>
           ))}
-          <div className="flex items-center justify-between rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-gray-900">
-            <span>Tổng</span>
-            <span>{cartTotal(cartItems).toLocaleString("vi-VN")}đ</span>
+
+          {/* Total */}
+          <div className="flex items-center justify-between rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-gray-900">
+            <span>Tổng cộng · {cartItems.length} sản phẩm</span>
+            <span className="text-lg">{total.toLocaleString("vi-VN")}đ</span>
           </div>
+
+          {/* Action buttons */}
           <div className="flex flex-wrap gap-3">
             <button
               onClick={handleCheckout}
-              className="rounded-2xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 transition"
+              className="rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition"
             >
-              Giao đến thanh toán
+              Tiến hành thanh toán
             </button>
             <button
-              onClick={() => navigate("/")}
+              onClick={() => navigate("/customer")}
               className="rounded-2xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition"
             >
-              Trở lại sản phẩm
+              Tiếp tục mua sắm
             </button>
           </div>
         </div>

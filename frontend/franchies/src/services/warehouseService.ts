@@ -132,20 +132,36 @@ export const getRequests = (query: {
   });
 };
 
-export const createRequest = (data: any) => {
-  const body = {
-    requestType: data.requestType,
-    itemName: data.itemName,
-    quantity: Number(data.quantity),
-    status: data.status || "PENDING",
-    franchiseId: data.franchiseId ? Number(data.franchiseId) : null,
-    supplierId: data.supplierId ? Number(data.supplierId) : null,
-    warehouseId: data.warehouseId ? Number(data.warehouseId) : null,
-    categoryId: data.categoryId ? Number(data.categoryId) : null,
-    rejectReason: null,
-    handledBy: null,
+const buildWarehouseRequestBody = (data: any, warehouseId: number) => {
+  const now = new Date().toISOString();
+  return {
+    id: Number(data?.id ?? 0),
+    warehouseId,
+    requestType: String(data?.requestType || ""),
+    status: String(data?.status || "PENDING"),
+    rejectReason: data?.rejectReason ?? "",
+    handledBy: Number(data?.handledBy ?? 0),
+    createdDate: String(data?.createdDate || now),
+    updatedDate: String(data?.updatedDate || now),
+    franchiseId: data?.franchiseId ?? null,
+    supplierId:
+      data?.supplierId === undefined || data?.supplierId === null || data?.supplierId === ""
+        ? 0
+        : Number(data?.supplierId),
+    quantity: Number(data?.quantity ?? 0),
+    itemName: String(data?.itemName || ""),
+    totalPrice: Number(data?.totalPrice ?? 0),
   };
-  return apiUtils.post(`${BASE}/requests`, body);
+};
+
+export const createRequest = (data: any) => {
+  const warehouseId = Number(data?.warehouseId);
+  if (!Number.isFinite(warehouseId) || warehouseId <= 0) {
+    throw new Error("warehouseId is required to create request.");
+  }
+
+  const body = buildWarehouseRequestBody(data, warehouseId);
+  return apiUtils.post(`${BASE}/requests/${warehouseId}`, body);
 };
 
 export const updateRequestStatus = (
@@ -194,24 +210,31 @@ export const getSupplierProducts = (
   });
 
 export const createWarehouseServiceRequest = (data: {
+  id?: number;
+  warehouseId: string | number;
   requestType: string;
   status?: string;
+  rejectReason?: string;
+  handledBy?: number;
+  createdDate?: string;
+  updatedDate?: string;
   franchiseId?: string | number | null;
   supplierId?: string | number | null;
   quantity: number;
   itemName: string;
   totalPrice: number;
-  warehouseId?: string | number | null;
 }) => {
   const body = {
-    requestType: data.requestType,
-    status: data.status || "PENDING",
+    ...buildWarehouseRequestBody(data, Number(data.warehouseId)),
     franchiseId: data.franchiseId ?? null,
-    supplierId: data.supplierId ?? null,
-    quantity: Number(data.quantity || 0),
-    itemName: data.itemName,
-    totalPrice: Number(data.totalPrice || 0),
-    warehouseId: data.warehouseId != null ? Number(data.warehouseId) : null,
+    supplierId:
+      data.supplierId === undefined || data.supplierId === null || data.supplierId === ""
+        ? 0
+        : Number(data.supplierId),
   };
-  return apiUtils.post(`${BASE}/requests`, body);
+  const warehouseId = Number(data.warehouseId);
+  if (!Number.isFinite(warehouseId) || warehouseId <= 0) {
+    throw new Error("warehouseId is required to create request.");
+  }
+  return apiUtils.post(`${BASE}/requests/${warehouseId}`, body);
 };

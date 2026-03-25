@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Star, ShoppingCart } from 'lucide-react';
+import { toast, ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
+import './toastStyles.css';
 import { useAuth } from '../../context/AuthContext';
 import { getProductById, getProducts, getProductVariants } from '../../services/productService';
+import CartService from '../../services/CartService';
+import type { CartResponse, CartItemResponse } from '../../types/Cart';
 const fallbackProducts = [
     {
         id: 1,
@@ -406,37 +411,20 @@ function ProductModal({ product, onClose, onOrder, onAddToCart }) {
   );
 }
 // ── Page ──────────────────────────────────────────────────────────────────────
-const CART_STORAGE_KEY = "customer_cart";
 
-const mergeCartItem = (items, nextItem) => {
-    const key = (item) => `${item.productId}::${item.size ?? ""}`;
-    const map = new Map(items.map((item) => [key(item), item]));
-    const existing = map.get(key(nextItem));
-    if (existing) {
-        existing.quantity = (existing.quantity ?? 0) + nextItem.quantity;
-    } else {
-        map.set(key(nextItem), { ...nextItem });
-    }
-    return Array.from(map.values());
+// Helper to get user UUID from auth context
+const getUserId = (user: any): string | null => {
+    const rawUser = user?.raw as Record<string, unknown> | undefined;
+    const nestedRawUser = (rawUser?.user as Record<string, unknown> | undefined) ?? {};
+
+    return (
+        (typeof rawUser?.userId === 'string' && rawUser.userId) ||
+        (typeof rawUser?.id === 'string' && rawUser.id) ||
+        (typeof nestedRawUser.userId === 'string' && nestedRawUser.userId) ||
+        (typeof nestedRawUser.id === 'string' && nestedRawUser.id) ||
+        null
+    );
 };
-
-const readGuestCart = () => {
-    if (typeof window === "undefined") return [];
-    const raw = localStorage.getItem(CART_STORAGE_KEY);
-    if (!raw) return [];
-    try {
-        return JSON.parse(raw);
-    } catch {
-        return [];
-    }
-};
-
-const writeGuestCart = (items) => {
-    if (typeof window === "undefined") return;
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
-};
-
-const getCartItemKey = (item) => `${item.productId}::${item.size ?? ""}`;
 
 export default function GuestPage() {
     const navigate = useNavigate();
@@ -444,9 +432,14 @@ export default function GuestPage() {
     const [activeCategory, setActiveCategory] = useState("Tất cả");
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [selectedProductId, setSelectedProductId] = useState(null);
-    const [feedback, setFeedback] = useState("");
-    const [products, setProducts] = useState(fallbackProducts);
-    const [cartItems, setCartItems] = useState(() => readGuestCart());
+    const [products, setProducts] = useState([]);
+    const [isLoadingProducts, setIsLoadingProducts] = useState(true);
+    const [hasProductError, setHasProductError] = useState(false);
+    // Replace localStorage cart with API cart
+    const [cartData, setCartData] = useState<CartResponse | null>(null);
+    const [isLoadingCart, setIsLoadingCart] = useState(false);
+
+    const userId = getUserId(user);
 
     const rawUser = user?.raw as Record<string, unknown> | undefined;
     const nestedRawUser = (rawUser?.user as Record<string, unknown> | undefined) ?? {};
@@ -461,26 +454,79 @@ export default function GuestPage() {
         navigate('/home');
     };
 
+    // Load cart from API instead of localStorage
+    const loadCart = async () => {
+        if (!isAuthenticated || !userId) {
+            setCartData(null);
+            return;
+        }
+
+        try {
+            setIsLoadingCart(true);
+            const cart = await CartService.getCart(userId);
+            setCartData(cart);
+        } catch (error) {
+            console.error('Error loading cart:', error);
+            setCartData(null);
+        } finally {
+            setIsLoadingCart(false);
+        }
+    };
+
     useEffect(() => {
-        const handleStorage = () => setCartItems(readGuestCart());
-        window.addEventListener("storage", handleStorage);
-        return () => window.removeEventListener("storage", handleStorage);
-    }, []);
+        loadCart();
+    }, [isAuthenticated, userId]);
 
     useEffect(() => {
         let cancelled = false;
 
         const loadProducts = async () => {
             try {
+                setIsLoadingProducts(true);
+                setHasProductError(false);
+
+                console.log('🚀 Loading products from API...');
+                console.log('API Base URL:', import.meta.env.DEV ? '/api' : 'https://api-gate-way.onrender.com');
+
                 const response = await getProducts({ page: 0, size: 100, status: 'ACTIVE' });
                 const items = Array.isArray(response?.content) ? response.content : [];
+
+                console.log('📦 API Response:', response);
+                console.log('📊 Products found:', items.length);
+
                 if (!cancelled) {
-                    const mapped = items.map((item) => mapProductToViewModel(item));
-                    setProducts(mapped);
+                    if (items.length > 0) {
+                        const mapped = items.map((item) => mapProductToViewModel(item));
+                        setProducts(mapped);
+                        console.log('✅ Successfully loaded products from database:', mapped.length);
+                        toast.success(`🎉 Đã tải thành công ${mapped.length} sản phẩm từ database`, {
+                            position: "top-right",
+                            autoClose: 3000,
+                        });
+                    } else {
+                        // If no products from API, use fallback
+                        console.log('⚠️ No products from API, using fallback data');
+                        setProducts(fallbackProducts);
+                        setHasProductError(true);
+                        toast.warning("⚠️ Database trống, đang sử dụng dữ liệu mẫu", {
+                            position: "top-right",
+                            autoClose: 5000,
+                        });
+                    }
                 }
-            } catch (_error) {
+            } catch (error) {
+                console.error('❌ Error loading products:', error);
                 if (!cancelled) {
                     setProducts(fallbackProducts);
+                    setHasProductError(true);
+                    toast.error(`❌ Lỗi kết nối database: ${error.message || 'Unknown error'}`, {
+                        position: "top-right",
+                        autoClose: 8000,
+                    });
+                }
+            } finally {
+                if (!cancelled) {
+                    setIsLoadingProducts(false);
                 }
             }
         };
@@ -516,42 +562,145 @@ export default function GuestPage() {
         };
     }, [selectedProductId]);
 
-    const handleAddToCart = (product, size, quantity) => {
-        const guestItem = {
-            productId: String(product?.id ?? ""),
-            supplierId: product?.supplierId ?? "",
-            size,
-            quantity,
-            price: product?.price ?? 0,
-            title: product?.name,
-        };
-        const updated = mergeCartItem(readGuestCart(), guestItem);
-        writeGuestCart(updated);
-        setFeedback("Đã thêm vào giỏ hàng");
-        setCartItems(updated);
-        window.setTimeout(() => setFeedback(""), 2000);
+    const handleAddToCart = async (product, size, quantity) => {
+        if (!isAuthenticated || !userId) {
+            toast.error("Vui lòng đăng nhập để thêm vào giỏ hàng", {
+                position: "top-right",
+                autoClose: 3000,
+            });
+            return;
+        }
+
+        try {
+            // Find variant ID based on size
+            const variants = await getProductVariants(String(product.id));
+            const variant = variants?.find(v => v.variantName === size) || variants?.[0];
+
+            if (!variant) {
+                toast.error("❌ Không tìm thấy sản phẩm phù hợp", {
+                    position: "top-right",
+                    autoClose: 3000,
+                });
+                return;
+            }
+
+            await CartService.addToCart({
+                customerId: userId,
+                productId: String(product.id),
+                variantId: String(variant.id),
+                quantity
+            });
+
+            toast.success(`🛒 Đã thêm "${product.name}" vào giỏ hàng`, {
+                position: "top-right",
+                autoClose: 2000,
+            });
+            await loadCart(); // Reload cart after adding
+        } catch (error) {
+            console.error('Error adding to cart:', error);
+            toast.error("Có lỗi xảy ra khi thêm vào giỏ hàng", {
+                position: "top-right",
+                autoClose: 3000,
+            });
+        }
     };
 
-    const handleRemoveFromCart = (target) => {
-        const updated = cartItems.filter((item) => getCartItemKey(item) !== getCartItemKey(target));
-        writeGuestCart(updated);
-        setCartItems(updated);
+    const handleRemoveFromCart = async (cartItemId: number) => {
+        if (!isAuthenticated || !userId) return;
+
+        try {
+            await CartService.removeCartItem(cartItemId);
+            await loadCart(); // Reload cart after removing
+            toast.success("🗑️ Đã xóa sản phẩm khỏi giỏ hàng", {
+                position: "top-right",
+                autoClose: 2000,
+            });
+        } catch (error) {
+            console.error('Error removing from cart:', error);
+            toast.error("❌ Có lỗi xảy ra khi xóa sản phẩm", {
+                position: "top-right",
+                autoClose: 3000,
+            });
+        }
     };
 
-    const handleOrder = (product, size, quantity) => {
-        const guestItem = {
-            productId: String(product?.id ?? ""),
-            supplierId: product?.supplierId ?? "",
-            size,
-            quantity,
-            price: product?.price ?? 0,
-            title: product?.name,
-        };
-        const updated = mergeCartItem(readGuestCart(), guestItem);
-        writeGuestCart(updated);
-        setCartItems(updated);
-        const items = encodeURIComponent(JSON.stringify(updated));
-        navigate(`/checkout?items=${items}`);
+    const handleOrder = async (product, size, quantity) => {
+        if (!isAuthenticated || !userId) {
+            toast.error("Vui lòng đăng nhập để đặt hàng", {
+                position: "top-right",
+                autoClose: 3000,
+            });
+            return;
+        }
+
+        try {
+            // Add to cart first
+            await handleAddToCart(product, size, quantity);
+
+            // Navigate to cart/checkout
+            navigate('/cart');
+        } catch (error) {
+            console.error('Error processing order:', error);
+            toast.error("Có lỗi xảy ra khi đặt hàng", {
+                position: "top-right",
+                autoClose: 3000,
+            });
+        }
+    };
+
+    // Get cart items and totals
+    const cartItems = cartData?.items || [];
+    const cartTotal = cartData?.subtotal || 0;
+
+    const handleTestAPI = async () => {
+        console.log('🧪 Testing API endpoints manually...');
+
+        try {
+            toast.info("🧪 Đang test API endpoints...", {
+                position: "top-right",
+                autoClose: 2000,
+            });
+
+            // Test 1: Get products
+            const productsResponse = await getProducts({ page: 0, size: 5 });
+            console.log('✅ Products API test:', productsResponse);
+
+            // Test 2: If we have products, test getting details
+            if (productsResponse?.content?.length > 0) {
+                const firstProduct = productsResponse.content[0];
+                try {
+                    const productDetail = await getProductById(String(firstProduct.id));
+                    console.log('✅ Product Detail API test:', productDetail);
+
+                    // Test 3: Get variants
+                    const variants = await getProductVariants(String(firstProduct.id));
+                    console.log('✅ Product Variants API test:', variants);
+
+                    toast.success("✅ Tất cả API endpoints hoạt động tốt!", {
+                        position: "top-right",
+                        autoClose: 5000,
+                    });
+                } catch (detailError) {
+                    console.error('❌ Product detail/variants API failed:', detailError);
+                    toast.warning(`⚠️ Products API OK, detail/variants API failed: ${detailError.message}`, {
+                        position: "top-right",
+                        autoClose: 8000,
+                    });
+                }
+            } else {
+                toast.warning("⚠️ Products API responds but returns no data", {
+                    position: "top-right",
+                    autoClose: 5000,
+                });
+            }
+
+        } catch (error) {
+            console.error('❌ API Test failed:', error);
+            toast.error(`❌ API Test failed: ${error.message || 'Unknown error'}`, {
+                position: "top-right",
+                autoClose: 8000,
+            });
+        }
     };
 
     const filtered = activeCategory === 'Tất cả' ? products : products.filter((p) => p.category === activeCategory);
@@ -647,25 +796,52 @@ export default function GuestPage() {
             <main className="pt-28 pb-20 min-h-screen w-full">
                 <div className="max-w-screen-2xl mx-auto px-6">
                     {/* Header */}
-                    <header className="mb-12 text-center md:text-left">
+                    {/* <header className="mb-12 text-center md:text-left">
                         <h1 className="text-4xl md:text-5xl font-extrabold tracking-tighter text-on-surface mb-2 font-headline">
                             Menu
                         </h1>
                         <p className="font-label text-sm uppercase tracking-[0.2em] text-on-surface-variant font-medium">
                             Our Heritage Coffee Collection
                         </p>
-                    </header>
+                    </header> */}
 
                     {/* Product list */}
                     <section className="space-y-8">
-                    {/* Category filter */}
+                    {/* Category filter & Status */}
                     <div className="mb-4">
-                        {feedback && (
-                            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm font-headline">
-                                <ShoppingCart className="w-4 h-4" />
-                                {feedback}
+                        {/* Status Messages */}
+                        {isLoadingProducts && (
+                            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 shadow-sm font-headline">
+                                <div className="w-4 h-4 border-2 border-blue-200 border-t-blue-700 rounded-full animate-spin"></div>
+                                Đang tải danh sách sản phẩm...
                             </div>
                         )}
+
+                        {hasProductError && !isLoadingProducts && (
+                            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-yellow-50 px-4 py-2 text-sm font-semibold text-yellow-700 shadow-sm font-headline">
+                                <span className="material-symbols-outlined text-sm">warning</span>
+                                Đang hiển thị dữ liệu mẫu (không kết nối được database)
+                            </div>
+                        )}
+
+                        {!hasProductError && !isLoadingProducts && products.length > 0 && (
+                            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-green-50 px-4 py-2 text-sm font-semibold text-green-700 shadow-sm font-headline">
+                                <span className="material-symbols-outlined text-sm">check_circle</span>
+                                Đang hiển thị {products.length} sản phẩm từ database
+                            </div>
+                        )}
+
+                        {/* Debug Test Button - Remove in production */}
+                        {import.meta.env.DEV && (
+                            <button
+                                onClick={handleTestAPI}
+                                className="mb-3 mr-3 inline-flex items-center gap-2 rounded-full bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 shadow-sm hover:bg-blue-100 transition-colors font-headline"
+                            >
+                                <span className="material-symbols-outlined text-sm">bug_report</span>
+                                Test API Connection
+                            </button>
+                        )}
+
                         <div className="flex flex-wrap gap-2">
                             {categories.map((cat) => (
                                 <button
@@ -688,7 +864,9 @@ export default function GuestPage() {
                     {cartItems.length > 0 && (
                         <div className="mb-6 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
                             <div className="flex flex-wrap items-center justify-between gap-3">
-                                <h3 className="text-base font-semibold text-gray-900 font-headline">Giỏ hàng</h3>
+                                <h3 className="text-base font-semibold text-gray-900 font-headline">
+                                    Giỏ hàng {isLoadingCart && "(Đang tải...)"}
+                                </h3>
                                 <div className="flex gap-2">
                                     <button
                                         onClick={() => navigate("/cart")}
@@ -706,18 +884,18 @@ export default function GuestPage() {
                             </div>
                             <div className="mt-3 space-y-2 text-sm text-gray-600">
                                 {cartItems.slice(0, 3).map((item) => (
-                                    <div key={getCartItemKey(item)} className="flex items-center justify-between gap-2">
+                                    <div key={item.cartItemId} className="flex items-center justify-between gap-2">
                                         <div>
-                                            <p className="font-medium text-gray-800 font-headline">{item.title}</p>
-                                            <p className="text-xs text-gray-500 font-body">{item.size} · {item.quantity}x</p>
+                                            <p className="font-medium text-gray-800 font-headline">{item.productName}</p>
+                                            <p className="text-xs text-gray-500 font-body">{item.quantity}x</p>
                                         </div>
                                         <div className="flex items-center gap-3">
                                             <span className="text-sm font-semibold text-gray-900 font-headline">
-                                                {(item.price * item.quantity).toLocaleString("vi-VN")}đ
+                                                {item.totalPrice.toLocaleString("vi-VN")}đ
                                             </span>
                                             <button
                                                 type="button"
-                                                onClick={() => handleRemoveFromCart(item)}
+                                                onClick={() => handleRemoveFromCart(item.cartItemId)}
                                                 className="text-xs font-semibold text-red-500 hover:text-red-600 font-label"
                                             >
                                                 Xóa
@@ -731,7 +909,7 @@ export default function GuestPage() {
                             </div>
                             <div className="mt-3 flex items-center justify-between text-sm font-semibold text-gray-900 font-headline">
                                 <span>Tổng · {cartItems.length} sản phẩm</span>
-                                <span>{cartItems.reduce((sum, item) => sum + (item.price ?? 0) * (item.quantity ?? 0), 0).toLocaleString("vi-VN")}đ</span>
+                                <span>{cartTotal.toLocaleString("vi-VN")}đ</span>
                             </div>
                         </div>
                     )}
@@ -781,6 +959,21 @@ export default function GuestPage() {
                     onAddToCart={handleAddToCart}
                 />
             )}
+
+            {/* Toast Container */}
+            <ToastContainer
+                position="top-right"
+                autoClose={4000}
+                hideProgressBar={false}
+                newestOnTop={true}
+                closeOnClick
+                rtl={false}
+                pauseOnFocusLoss
+                draggable
+                pauseOnHover
+                theme="light"
+                style={{ zIndex: 9999 }}
+            />
         </div>
     );
 }

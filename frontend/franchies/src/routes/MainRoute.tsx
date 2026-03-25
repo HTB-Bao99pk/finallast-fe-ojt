@@ -4,7 +4,6 @@ import HomePage from "../pages/HomePage";
 import AboutPage from "../pages/AboutPage";
 import RedeemPoints from "../pages/customer/redeem/RedeemPoints";
 import Checkout from "../pages/customer/payment/Checkout";
-import Invoice from "../pages/customer/payment/Inovice";
 import CustomerDashboard from "../pages/customer/dashboardCustomer";
 import CODOrderDetails from "../pages/customer/CODOrderDetails";
 import MemberShip from "../pages/customer/MemberShip";
@@ -12,6 +11,7 @@ import MyOrder from "../pages/customer/MyOrderPage";
 import NearbyStores from "../pages/customer/NerbyStores";
 import RewardOffer from "../pages/customer/RewardOffer";
 import CouponPage from "../pages/customer/coupon/CouponPage";
+import AppliedCouponsPage from "../pages/customer/coupon/AppliedCouponsPage";
 import RedeemHistory from "../pages/customer/redeem/RedeemHistory";
 import TrackDelivery from "../pages/customer/TrackDelivery";
 import StaffScanPage from "../pages/staff/ScanQR/StaffScanQR";
@@ -23,6 +23,7 @@ import PromotionManagement from "../pages/admin/Promotion/PromotionManagement";
 import LoyaltyPage from "../pages/admin/LoyaltyPage";
 import RewardPage from "../pages/admin/Reward/RewardPage";
 import AdminCustomerListPage from "../pages/admin/customer/AdminCustomerListPage";
+import AdminCustomerDetailPage from "../pages/admin/customer/AdminCustomerDetailPage";
 import Forbidden from "../pages/Forbidden";
 import AdminLayout from "../layouts/admin/AdminLayout";
 import CustomerLayout from "../layouts/customer/CustomerLayout";
@@ -80,6 +81,7 @@ import StaffScheduleView from "../pages/staff/StaffScheduleView";
 import StaffAttendanceView from "../pages/staff/StaffAttendanceView";
 import StaffReportView from "../pages/staff/StaffReportView";
 import OrderCODPage from "../pages/staff/OrderCODPage";
+import { OrderManagement } from "../pages/admin/OrderManagement";
 import ProductPage from "../pages/admin/Product/ProductPage";
 import ProductDetail from "../pages/admin/Product/ProductDetail";
 import CreateProduct from "../pages/admin/Product/CreateProduct";
@@ -90,10 +92,9 @@ import HomePageCustomer from "../pages/customer/HomePageCustomer";
 import CustomerPortalPage from "@/pages/customer/CustomerPortalPage";
 import MembershipPage from "../pages/customer/MemberShip";
 import NotificationPage from "../pages/customer/Notification";
-import Cart from "../pages/guest/cart/GuestCartPage";
-import GuestCheckoutPage from "../pages/guest/payment/GuestCheckoutPage";
 import MenuPage from "../pages/MenuPage";
 import WarehouseRequests from "../pages/supplier/WarehouseRequests";
+import CustomerCartPage from "../pages/customer/cart/CustomerCartPage";
 
 const MainRoute: React.FC = () => {
   return (
@@ -112,25 +113,26 @@ const MainRoute: React.FC = () => {
         <Route path="/home" element={<HomePage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/menu" element={<MenuPage />} />
-        <Route path="/checkout" element={<GuestCheckoutPage />} />
       </Route>
 
       <Route element={<ProtectedRoute role={["customer"]} />}>
         {/* Customer menu page - standalone without sidebar */}
         <Route path="/customer" element={<HomePageCustomer />} />
+        <Route path="/cart" element={<CustomerCartPage />} />
 
         {/* Customer portal with sidebar */}
         <Route path="/customer/portal" element={<CustomerLayout />}>
           <Route index element={<CustomerDashboard />} />
           <Route path="dashboard" element={<CustomerDashboard />} />
           <Route path="my-portal" element={<CustomerPortalPage />} />
-          <Route path="cart" element={<Cart />} />
+          {/* <Route path="cart" element={<Cart />} /> */}
           <Route path="my-orders" element={<MyOrder />} />
           <Route path="cod-orders-details" element={<CODOrderDetails />} />
           <Route path="track-delivery" element={<TrackDelivery />} />
           <Route path="nearby-stores" element={<NearbyStores />} />
           <Route path="reward-offers" element={<RewardOffer />} />
           <Route path="coupons" element={<CouponPage />} />
+          <Route path="applied-coupons" element={<AppliedCouponsPage />} />
           <Route path="membership" element={<MemberShip />} />
           <Route path="redeem-history" element={<RedeemHistory />} />
           <Route path="notifications" element={<NotificationPage />} />
@@ -138,7 +140,6 @@ const MainRoute: React.FC = () => {
 
         {/* Other customer routes without sidebar */}
         <Route path="/customer/checkout" element={<Checkout />} />
-        <Route path="/invoice" element={<Invoice />} />
         <Route path="/redeem" element={<RedeemPoints />} />
       </Route>
 
@@ -173,12 +174,15 @@ const MainRoute: React.FC = () => {
           <Route path="products/:id" element={<ProductDetail />} />
           <Route path="products/update/:id" element={<UpdateProduct />} />
           <Route path="products/create" element={<CreateProduct />} />
+          <Route path="orders" element={<OrderManagement />} />
           <Route path="coupons" element={<CouponManagement />} />
           <Route path="promotions" element={<PromotionManagement />} />
           <Route path="loyalty" element={<LoyaltyPage />} />
           <Route path="rewards" element={<RewardPage />} />
           <Route path="redeem" element={<RedemptionHistory />} />
           <Route path="users" element={<AdminCustomerListPage />} />
+          <Route path="users/:customerId/edit" element={<AdminCustomerDetailPage />} />
+          <Route path="users/:customerId/view" element={<AdminCustomerDetailPage />} />
           <Route path="reports" element={<ReportManagerment />} />
           <Route path="notification" element={<Notification />} />
         </Route>

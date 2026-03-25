@@ -1,3 +1,5 @@
+import { DiscountType } from "./coupon";
+
 /**
  * Promotion entity từ backend
  */
@@ -9,7 +11,7 @@ export interface Promotion {
   status: "DRAFT" | "ACTIVE" | "EXPIRED";
   startDate: string;
   endDate: string;
-  discountType?: string;
+  discountType?: DiscountType;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -21,7 +23,7 @@ export interface CreatePromotionRequest {
   franchiseId: string;
   name: string;
   description?: string;
-  discountType?: string;
+  discountType?: DiscountType;
   startDate: string;
   endDate: string;
 }

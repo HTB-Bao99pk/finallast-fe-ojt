@@ -1,6 +1,9 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Star, ShoppingCart } from 'lucide-react';
+import { toast, ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
+import './guestToastStyles.css';
 import { getProducts, getProductById, getProductVariants, type Product, type ProductVariant } from '@/services/productService';
 
 // Mock products array removed - using API instead
@@ -152,37 +155,6 @@ function ProductModal({ product, onClose, onOrder, onAddToCart }) {
   );
 }
 // ── Page ──────────────────────────────────────────────────────────────────────
-const CART_STORAGE_KEY = "guest_cart";
-
-const mergeCartItem = (items, nextItem) => {
-    const key = (item) => `${item.productId}::${item.size ?? ""}`;
-    const map = new Map(items.map((item) => [key(item), item]));
-    const existing = map.get(key(nextItem));
-    if (existing) {
-        existing.quantity = (existing.quantity ?? 0) + nextItem.quantity;
-    } else {
-        map.set(key(nextItem), { ...nextItem });
-    }
-    return Array.from(map.values());
-};
-
-const readGuestCart = () => {
-    if (typeof window === "undefined") return [];
-    const raw = localStorage.getItem(CART_STORAGE_KEY);
-    if (!raw) return [];
-    try {
-        return JSON.parse(raw);
-    } catch {
-        return [];
-    }
-};
-
-const writeGuestCart = (items) => {
-    if (typeof window === "undefined") return;
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
-};
-
-const getCartItemKey = (item) => `${item.productId}::${item.size ?? ""}`;
 
 export default function GuestPage() {
     const navigate = useNavigate();
@@ -195,9 +167,6 @@ export default function GuestPage() {
     const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
     const [detailLoading, setDetailLoading] = useState(false);
     const [detailError, setDetailError] = useState<string | null>(null);
-
-    const [feedback, setFeedback] = useState("");
-    const [cartItems, setCartItems] = useState(() => readGuestCart());
 
     useEffect(() => {
       const loadProducts = async () => {
@@ -236,48 +205,40 @@ export default function GuestPage() {
       loadDetail();
     }, [selectedProductId]);
 
-    useEffect(() => {
-        const handleStorage = () => setCartItems(readGuestCart());
-        window.addEventListener("storage", handleStorage);
-        return () => window.removeEventListener("storage", handleStorage);
-    }, []);
-
     const handleAddToCart = (product, size, quantity) => {
-        const guestItem = {
-            productId: String(product?.id ?? ""),
-            supplierId: (product as any)?.supplierId ?? "",
-            size,
-            quantity,
-            price: product?.price ?? 0,
-            title: product?.name,
-        };
-        const updated = mergeCartItem(readGuestCart(), guestItem);
-        writeGuestCart(updated);
-        setFeedback("Đã thêm vào giỏ hàng");
-        setCartItems(updated);
-        window.setTimeout(() => setFeedback(""), 2000);
-    };
+        // Redirect guest to login page
+        toast.info("🔐 Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng", {
+            position: "top-right",
+            autoClose: 3000,
+        });
 
-    const handleRemoveFromCart = (target) => {
-        const updated = cartItems.filter((item) => getCartItemKey(item) !== getCartItemKey(target));
-        writeGuestCart(updated);
-        setCartItems(updated);
+        // Short delay before redirect for better UX
+        setTimeout(() => {
+            navigate('/login', {
+                state: {
+                    from: '/guest',
+                    message: 'Đăng nhập để thêm sản phẩm vào giỏ hàng'
+                }
+            });
+        }, 1000);
     };
 
     const handleOrder = (product, size, quantity) => {
-        const guestItem = {
-            productId: String(product?.id ?? ""),
-            supplierId: (product as any)?.supplierId ?? "",
-            size,
-            quantity,
-            price: product?.price ?? 0,
-            title: product?.name,
-        };
-        const updated = mergeCartItem(readGuestCart(), guestItem);
-        writeGuestCart(updated);
-        setCartItems(updated);
-        const items = encodeURIComponent(JSON.stringify(updated));
-        navigate(`/checkout?items=${items}`);
+        // Redirect guest to login page
+        toast.info("🔐 Vui lòng đăng nhập để đặt hàng", {
+            position: "top-right",
+            autoClose: 3000,
+        });
+
+        // Short delay before redirect for better UX
+        setTimeout(() => {
+            navigate('/login', {
+                state: {
+                    from: '/guest',
+                    message: 'Đăng nhập để đặt hàng sản phẩm'
+                }
+            });
+        }, 1000);
     };
 
     const categories = useMemo(() => {
@@ -338,25 +299,48 @@ export default function GuestPage() {
             <main className="pt-28 pb-20 min-h-screen w-full">
                 <div className="max-w-screen-2xl mx-auto px-6">
                     {/* Header */}
-                    <header className="mb-12 text-center md:text-left">
+                    {/* <header className="mb-12 text-center md:text-left">
                         <h1 className="text-4xl md:text-5xl font-extrabold tracking-tighter text-on-surface mb-2 font-headline">
                             Menu
                         </h1>
                         <p className="font-label text-sm uppercase tracking-[0.2em] text-on-surface-variant font-medium">
                             Our Heritage Coffee Collection
                         </p>
-                    </header>
+                    </header> */}
 
                     {/* Product list */}
                     <section className="space-y-8">
+
+                    {/* Guest Info Notice */}
+                    <div className="mb-6 rounded-2xl border border-blue-200 bg-blue-50 p-4 shadow-sm">
+                        <div className="flex items-center gap-3">
+                            <span className="material-symbols-outlined text-blue-600">info</span>
+                            <div>
+                                <h3 className="text-sm font-semibold text-blue-900 font-headline">
+                                    Chế độ xem khách
+                                </h3>
+                                <p className="text-xs text-blue-700 font-body">
+                                    Để thêm sản phẩm vào giỏ hàng và đặt mua, vui lòng{' '}
+                                    <button
+                                        onClick={() => navigate('/login')}
+                                        className="underline hover:no-underline font-semibold"
+                                    >
+                                        đăng nhập
+                                    </button>
+                                    {' '}hoặc{' '}
+                                    <button
+                                        onClick={() => navigate('/register')}
+                                        className="underline hover:no-underline font-semibold"
+                                    >
+                                        đăng ký tài khoản
+                                    </button>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
                     {/* Category filter */}
                     <div className="mb-4">
-                        {feedback && (
-                            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm font-headline">
-                                <ShoppingCart className="w-4 h-4" />
-                                {feedback}
-                            </div>
-                        )}
                         <div className="flex flex-wrap gap-2">
                             {categories.map((cat) => (
                                 <button
@@ -375,57 +359,8 @@ export default function GuestPage() {
                         </div>
                     </div>
 
-                    {/* Cart preview */}
-                    {cartItems.length > 0 && (
-                        <div className="mb-6 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <h3 className="text-base font-semibold text-gray-900 font-headline">Giỏ hàng khách (không đăng nhập)</h3>
-                                <div className="flex gap-2">
-                                    <button
-                                        onClick={() => navigate("/cart")}
-                                        className="rounded-full border border-emerald-600 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-700 hover:bg-emerald-50 transition font-label"
-                                    >
-                                        Chi tiết giỏ
-                                    </button>
-                                    <button
-                                        onClick={() => navigate("/cart")}
-                                        className="rounded-full border border-gray-200 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-gray-700 hover:bg-gray-50 transition font-label"
-                                    >
-                                        Thanh toán
-                                    </button>
-                                </div>
-                            </div>
-                            <div className="mt-3 space-y-2 text-sm text-gray-600">
-                                {cartItems.slice(0, 3).map((item) => (
-                                    <div key={getCartItemKey(item)} className="flex items-center justify-between gap-2">
-                                        <div>
-                                            <p className="font-medium text-gray-800 font-headline">{item.title}</p>
-                                            <p className="text-xs text-gray-500 font-body">{item.size} · {item.quantity}x</p>
-                                        </div>
-                                        <div className="flex items-center gap-3">
-                                            <span className="text-sm font-semibold text-gray-900 font-headline">
-                                                {(item.price * item.quantity).toLocaleString("vi-VN")}đ
-                                            </span>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleRemoveFromCart(item)}
-                                                className="text-xs font-semibold text-red-500 hover:text-red-600 font-label"
-                                            >
-                                                Xóa
-                                            </button>
-                                        </div>
-                                    </div>
-                                ))}
-                                {cartItems.length > 3 && (
-                                    <p className="text-xs text-gray-500 font-body">Và {cartItems.length - 3} món khác...</p>
-                                )}
-                            </div>
-                            <div className="mt-3 flex items-center justify-between text-sm font-semibold text-gray-900 font-headline">
-                                <span>Tổng · {cartItems.length} sản phẩm</span>
-                                <span>{cartItems.reduce((sum, item) => sum + (item.price ?? 0) * (item.quantity ?? 0), 0).toLocaleString("vi-VN")}đ</span>
-                            </div>
-                        </div>
-                    )}
+                    {/* Cart preview - Hidden for guest users who need to login */}
+                    {/* Guest users are redirected to login instead of using cart */}
 
                     {/* Grid */}
                     {listLoading && (
@@ -486,6 +421,21 @@ export default function GuestPage() {
                     onAddToCart={handleAddToCart}
                 />
             )}
+
+            {/* Toast Container */}
+            <ToastContainer
+                position="top-right"
+                autoClose={4000}
+                hideProgressBar={false}
+                newestOnTop={true}
+                closeOnClick
+                rtl={false}
+                pauseOnFocusLoss
+                draggable
+                pauseOnHover
+                theme="light"
+                style={{ zIndex: 9999 }}
+            />
         </div>
     );
 }
