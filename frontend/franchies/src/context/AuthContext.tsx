@@ -3,6 +3,7 @@ import React, { useCallback, useContext, useEffect, useMemo, useState } from 're
 import { http } from '../api/axios';
 import { CUSTOMER_ENGAGEMENT_REGISTER_URL } from '../constants/apiEndPoints';
 import { getRoleFromToken, parseLoginResponse } from '../utils/authHelpers';
+import { logout as logoutAPI } from '../services/authService';
 
 type AuthUser = {
   id?: string | number | null;
@@ -244,7 +245,18 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     [attemptLogin, storeAuthData]
   );
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    // Call logout API first if we have an access token
+    if (accessToken) {
+      try {
+        await logoutAPI(accessToken);
+        console.log('[AuthContext.logout] Successfully called logout API');
+      } catch (error) {
+        console.error('[AuthContext.logout] Error calling logout API:', error);
+        // Continue with local cleanup even if API call fails
+      }
+    }
+
     setAccessToken(null);
     setRefreshToken(null);
     setUser(null);
@@ -285,7 +297,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     } catch {
       // ignore
     }
-  }, []);
+  }, [accessToken]);
 
   const authValue = useMemo(
     () => ({

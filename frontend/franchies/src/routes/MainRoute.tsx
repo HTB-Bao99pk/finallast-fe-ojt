@@ -33,6 +33,8 @@ import UserRoute from "./UserRoute";
 import { Login } from "../pages/auth/Login";
 import { ForgotPassword } from "../pages/auth/ForgotPassword";
 import { Register } from "../pages/auth/Register";
+import { VerifyOTP } from "../pages/auth/VerifyOPT";
+import { ResetPassword } from "../pages/auth/ResetPassword";
 import ContractList from "../pages/admin/contract/ContractList";
 import { ContractDetail } from "../pages/admin/contract/ContractDetail";
 import { FranchiseList } from "../pages/admin/franchise/FranchiseList";
@@ -105,6 +107,8 @@ const MainRoute: React.FC = () => {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/verify-otp" element={<VerifyOTP />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
       </Route>
 
       <Route path="/403" element={<Forbidden />} />

@@ -52,54 +52,35 @@ export function ForgotPassword() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-amber-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-6xl grid md:grid-cols-2 gap-8 items-center">
-        {/* Left Side - Info */}
-        <div className="hidden md:block">
-          <div className="bg-gradient-to-br from-amber-900 to-amber-950 rounded-3xl p-12 text-white">
-            <div className="flex items-center gap-3 mb-8">
-              <div className="bg-amber-600 p-3 rounded-xl">
-                <Coffee className="w-8 h-8" />
-              </div>
-              <div>
-                <h1 className="text-3xl font-bold">Capital Coffee</h1>
-                <p className="text-amber-300">Supply Chain Management</p>
-              </div>
-            </div>
+    <div className="min-h-screen flex items-center justify-center relative overflow-hidden px-4 py-12">
+      {/* Heritage Background with Overlay */}
+      <div className="absolute inset-0 z-0">
+        <img
+          src="https://lh3.googleusercontent.com/aida-public/AB6AXuBToseildKweI8Bg3ov4m13K1lbo86PAV05pcVpmPQn4w5fqaTwSdAThqcZW4Qb8PAjh3hO1XcJ-lr-a0MFbTGR-1W91iOA9veqPl_LfJiB_coIntbHnQXqp1j-Z3e-0gGiu1z5tu8u1ylgu9jCLEdc91UfaB1E0nu3tgTZdNFnlCbZZBNxU5wY0p0AyTWwb_NuFfjgA7hjAdMu0AvfCehBjwS957D3cnlRL3fcckz2L-CljTzRNpohwvlFvrSsiDyWvWw8yk0uLLB2"
+          alt="Premium close up of coffee beans and leaves"
+          className="w-full h-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#004920]/85 to-[#002c14]/95"></div>
+      </div>
 
-            <div className="mt-12 space-y-6">
-              <div>
-                <h3 className="text-xl font-semibold mb-4 text-white">Quên mật khẩu?</h3>
-                <p className="text-amber-100 leading-relaxed">
-                  Nhập địa chỉ email đã đăng kí. Chúng tôi sẽ gửi cho bạn một mã OTP để xác nhận danh tính.
-                </p>
-              </div>
-
-              <div className="bg-amber-800/50 rounded-lg p-4 border border-amber-700">
-                <p className="text-sm text-amber-100">
-                  ⏰ Mã OTP sẽ hết hạn sau 10 phút vì lý do bảo mật.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Side - Form */}
-        <div className="bg-white rounded-3xl shadow-xl p-8 md:p-12">
+      {/* Central Card */}
+      <div className="relative z-10 w-full max-w-lg bg-surface-container-lowest shadow-2xl rounded-xl overflow-hidden">
+        <div className="p-8 md:p-12">
           {/* Back to Login Link */}
-          <Link
-            to="/login"
-            className="flex items-center gap-2 text-amber-600 hover:text-amber-700 font-medium mb-8 transition-colors"
+          <button
+            type="button"
+            onClick={() => navigate('/login')}
+            className="flex items-center gap-2 text-primary hover:text-opacity-80 font-medium mb-8 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to login
-          </Link>
+            Quay lại đăng nhập
+          </button>
 
           {!success ? (
             <>
               <div className="mb-8">
-                <h2 className="text-3xl font-bold text-gray-900 mb-2">Quên mật khẩu</h2>
-                <p className="text-gray-600">
+                <h2 className="text-3xl font-bold text-on-surface mb-2">Quên mật khẩu</h2>
+                <p className="text-on-surface-variant">
                   Nhập email để nhận mã OTP xác nhận
                 </p>
               </div>
@@ -112,19 +93,19 @@ export function ForgotPassword() {
                 )}
 
                 {/* Email Input */}
-                <div>
-                  <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
+                <div className="space-y-2">
+                  <label htmlFor="email" className="block font-label text-sm font-bold text-on-surface ml-1">
                     Địa chỉ Email
                   </label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-outline" />
                     <input
                       id="email"
                       type="email"
                       value={email}
                       onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
                       placeholder="john@capitalcoffee.com"
-                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                      className="w-full pl-12 pr-4 py-3.5 bg-surface-container-low border-none rounded-full focus:ring-2 focus:ring-primary transition-all text-base font-medium text-on-surface placeholder:text-on-surface-variant"
                       required
                     />
                   </div>
@@ -134,7 +115,7 @@ export function ForgotPassword() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="w-full py-4 bg-gradient-to-r from-primary to-[#005c2b] text-on-primary font-headline font-bold text-sm tracking-widest uppercase rounded-full shadow-lg shadow-primary/20 hover:shadow-primary/40 active:scale-[0.98] transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {loading ? (
                     <>
@@ -161,33 +142,55 @@ export function ForgotPassword() {
               </div>
 
               <div>
-                <h2 className="text-2xl font-bold text-gray-900 mb-2">
+                <h2 className="text-2xl font-bold text-on-surface mb-2">
                   OTP đã được gửi!
                 </h2>
-                <p className="text-gray-600 mb-4">
+                <p className="text-on-surface-variant mb-4">
                   Vui lòng kiểm tra email của bạn để nhận mã OTP 6 chữ số.
                 </p>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-on-surface-variant">
                   OTP sẽ hết hạn sau 10 phút.
                 </p>
               </div>
 
-              <div className="pt-4 border-t border-gray-200">
-                <p className="text-sm text-gray-600 mb-4">
+              <div className="pt-4 border-t border-surface-container-high">
+                <p className="text-sm text-on-surface-variant mb-4">
                   Chuyển hướng đến xác nhận OTP trong{' '}
-                  <span className="font-semibold text-amber-600">2 giây</span>...
+                  <span className="font-semibold text-primary">2 giây</span>...
                 </p>
-                <button
-                  onClick={() => navigate('/verify-otp', { state: { email } })}
-                  className="text-amber-600 hover:text-amber-700 font-medium"
-                >
-                  Tiếp tục ngay
-                </button>
               </div>
             </div>
           )}
         </div>
       </div>
+
+      {/* Subtle Brand Accent Decoration */}
+      <div className="absolute bottom-12 right-12 z-0 hidden lg:block opacity-20 pointer-events-none">
+        <Coffee className="w-48 h-48 text-on-primary" />
+      </div>
+
+      {/* Simple Footer for Transactional Page */}
+      <footer className="absolute bottom-0 w-full py-6 z-10">
+        <div className="max-w-7xl mx-auto px-8 flex flex-col md:flex-row justify-between items-center gap-4">
+          <p className="font-label text-[10px] tracking-widest uppercase text-white/60">
+            © 2024 CAPITAL COFFEE. ALL RIGHTS RESERVED.
+          </p>
+          <div className="flex gap-6">
+            <Link
+              to="/privacy"
+              className="font-label text-[10px] tracking-widest uppercase text-white/60 hover:text-white transition-colors"
+            >
+              Privacy Policy
+            </Link>
+            <Link
+              to="/heritage"
+              className="font-label text-[10px] tracking-widest uppercase text-white/60 hover:text-white transition-colors"
+            >
+              Heritage
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
