@@ -234,7 +234,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
           }
         } catch (syncError) {
           console.error('[AuthContext.login] Customer engagement sync failed:', syncError);
-          // throw new Error('Lỗi hệ thống. Vui lòng thử lại sau');
+          throw new Error('Lỗi hệ thống. Vui lòng thử lại sau');
         }
       }
 

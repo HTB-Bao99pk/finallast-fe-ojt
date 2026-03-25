@@ -1,3 +1,11 @@
+export const DiscountType = {
+  PERCENT: "PERCENT",
+  FIXED_AMOUNT: "FIXED_AMOUNT",
+  POINT_DISCOUNT: "POINT_DISCOUNT"
+} as const;
+
+export type DiscountType = typeof DiscountType[keyof typeof DiscountType];
+
 export interface PromotionOption {
   id: number;
   name: string;
@@ -14,7 +22,7 @@ export interface CouponResponse {
   id: number;
   promotionId: number | null;
   code: string;
-  discountType: string;
+  discountType: DiscountType;
   discountValue: number;
   minOrderValue: number;
   maxDiscount: number | null;
@@ -24,4 +32,25 @@ export interface CouponResponse {
   minTier: { id: number; name: string } | null;
   isPublic: boolean;
   expiredAt?: string | null;
+  startAt?: string | null;
+}
+
+export interface ApplyCouponRequest {
+  code: string;
+}
+
+export interface ApplyCouponResponse {
+  id: number;
+  userId: string;
+  couponId: number;
+  code: string;
+  status: string;
+  appliedAt: string;
+  expiredAt: string;
+}
+
+export interface CouponQrResponse {
+  code: string;
+  qrCode: string;
+  expiresAt: string;
 }

@@ -1,15 +1,37 @@
-import type {PromotionOption, 
-    TierOption, 
-    CouponResponse
+import type {PromotionOption,
+    TierOption,
+    CouponResponse,
+    ApplyCouponRequest,
+    ApplyCouponResponse,
+    CouponQrResponse
 } from "../types/coupon";
+import { DiscountType } from "../types/coupon";
 
-import { COUPON_ACTIVE_URL, COUPON_BY_ID_URL, LOYALTY_TIERS_URL, COUPON_CREATE, COUPON_GET_ALL, PROMOTION_GET_ALL } from '../constants/apiEndPoints';
+import {
+  COUPON_ACTIVE_URL,
+  COUPON_BY_ID_URL,
+  LOYALTY_TIERS_URL,
+  COUPON_CREATE,
+  COUPON_GET_ALL,
+  PROMOTION_GET_ALL,
+  COUPON_APPLY,
+  COUPON_QR_URL,
+  COUPON_MY_APPLIED
+} from '../constants/apiEndPoints';
 import api from "../api/axios";
 import type { ApiResponse } from "../types/ApiResponse";
 
 const toNumber = (value: unknown, fallback = 0): number => {
   const num = Number(value);
   return Number.isFinite(num) ? num : fallback;
+};
+
+const normalizeDiscountType = (value: unknown): DiscountType => {
+  const str = String(value ?? "").toUpperCase();
+  if (str === "PERCENT" || str === "PERCENTAGE") return DiscountType.PERCENT;
+  if (str === "FIXED_AMOUNT" || str === "FIXED") return DiscountType.FIXED_AMOUNT;
+  if (str === "POINT_DISCOUNT" || str === "POINT") return DiscountType.POINT_DISCOUNT;
+  return DiscountType.PERCENT; // default
 };
 
 const normalizeCoupon = (item: any): CouponResponse => {
@@ -25,7 +47,7 @@ const normalizeCoupon = (item: any): CouponResponse => {
     id: toNumber(item?.id, 0),
     promotionId: item?.promotionId ?? item?.promotion_id ?? null,
     code: String(item?.code ?? ""),
-    discountType: String(item?.discountType ?? item?.discount_type ?? ""),
+    discountType: normalizeDiscountType(item?.discountType ?? item?.discount_type),
     discountValue: toNumber(item?.discountValue ?? item?.discount_value, 0),
     minOrderValue: toNumber(item?.minOrderValue ?? item?.min_order_value, 0),
     maxDiscount:
@@ -37,6 +59,10 @@ const normalizeCoupon = (item: any): CouponResponse => {
     usedCount: toNumber(item?.usedCount ?? item?.used_count, 0),
     minTier,
     isPublic: Boolean(item?.isPublic ?? item?.is_public),
+    startAt:
+      item?.startAt ??
+      item?.start_at ??
+      null,
     expiredAt:
       item?.expiredAt ??
       item?.expiryAt ??
@@ -93,6 +119,22 @@ const deleteCoupon = async (id: number) => {
   await api.delete(COUPON_BY_ID_URL(id));
 };
 
+const applyCoupon = async (payload: ApplyCouponRequest): Promise<ApplyCouponResponse> => {
+  const res = await api.post<ApiResponse<ApplyCouponResponse>>(COUPON_APPLY, payload);
+  return res.data?.payload || res.data as any;
+};
+
+const generateQrForCoupon = async (code: string): Promise<CouponQrResponse> => {
+  const res = await api.get<ApiResponse<CouponQrResponse>>(COUPON_QR_URL(code));
+  return res.data?.payload || res.data as any;
+};
+
+const getMyAppliedCoupons = async (customerId: string): Promise<ApplyCouponResponse[]> => {
+  const res = await api.get<ApiResponse<ApplyCouponResponse[]>>(COUPON_MY_APPLIED(customerId));
+  const payload = res.data?.payload || res.data;
+  return Array.isArray(payload) ? payload : [];
+};
+
 // export dạng object
 const couponService = {
   getCoupons,
@@ -102,6 +144,9 @@ const couponService = {
   createCoupon,
   updateCoupon,
   deleteCoupon,
+  applyCoupon,
+  generateQrForCoupon,
+  getMyAppliedCoupons,
 };
 
 export default couponService;
