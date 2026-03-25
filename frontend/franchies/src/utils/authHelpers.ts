@@ -31,10 +31,23 @@ export type JwtPayload = {
   permissions?: string[];
   name?: string;
   userId?: string;
+  id?: string;
+  uid?: string;
+  user_id?: string;
+  accountId?: string;
+  nameid?: string;
   sub?: string;
   exp?: number;
   iat?: number;
   [k: string]: unknown;
+};
+
+const isValidUserIdCandidate = (value: unknown): value is string => {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (trimmed.includes('@')) return false;
+  return true;
 };
 
 export const decodeJwtPayload = (token?: string | null): JwtPayload | null => {
@@ -93,6 +106,35 @@ export const extractRoleFromToken = (
 export const getRoleFromToken = (token?: string | null): string => {
   const r = extractRoleFromToken(token);
   return normalizeRole(r || 'CUSTOMER');
+};
+
+export const extractUserIdFromToken = (token?: string | null): string | null => {
+  const claims = decodeJwtPayload(token ?? null);
+  if (!claims) return null;
+
+  const record = claims as Record<string, unknown>;
+
+  const candidates: unknown[] = [
+    claims.userId,
+    claims.id,
+    claims.uid,
+    claims.user_id,
+    claims.accountId,
+    claims.nameid,
+    record['nameId'],
+    record['nameidentifier'],
+    record['name_identifier'],
+    record['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'],
+    claims.sub,
+  ];
+
+  for (const candidate of candidates) {
+    if (isValidUserIdCandidate(candidate)) {
+      return candidate.trim();
+    }
+  }
+
+  return null;
 };
 
 export type LoginResponse = {

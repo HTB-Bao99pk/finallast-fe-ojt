@@ -11,6 +11,7 @@ import MyOrder from "../pages/customer/MyOrderPage";
 import NearbyStores from "../pages/customer/NerbyStores";
 import RewardOffer from "../pages/customer/RewardOffer";
 import CouponPage from "../pages/customer/coupon/CouponPage";
+import AppliedCouponsPage from "../pages/customer/coupon/AppliedCouponsPage";
 import RedeemHistory from "../pages/customer/redeem/RedeemHistory";
 import TrackDelivery from "../pages/customer/TrackDelivery";
 import StaffScanPage from "../pages/staff/ScanQR/StaffScanQR";
@@ -129,6 +130,7 @@ const MainRoute: React.FC = () => {
           <Route path="nearby-stores" element={<NearbyStores />} />
           <Route path="reward-offers" element={<RewardOffer />} />
           <Route path="coupons" element={<CouponPage />} />
+          <Route path="applied-coupons" element={<AppliedCouponsPage />} />
           <Route path="membership" element={<MemberShip />} />
           <Route path="redeem-history" element={<RedeemHistory />} />
           <Route path="notifications" element={<NotificationPage />} />

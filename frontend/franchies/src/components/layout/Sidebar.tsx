@@ -18,6 +18,7 @@ import {
   History,
   Settings,
   LogOut,
+  TicketCheck,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 
@@ -78,6 +79,7 @@ const menuByRole: Record<UserRole, MenuItem[]> = {
     { id: "home", label: "Home", icon: <Coffee size={20} />, path: "/customer" },
     { id: "portal", label: "My Portal", icon: <History size={20} />, path: "/customer/portal/my-portal" },
     { id: "coupons", label: "Coupons", icon: <Calendar size={20} />, path: "/customer/portal/coupons" },
+    { id: "appliedCoupons", label: "Applied Coupons", icon: <TicketCheck size={20} />, path: "/customer/portal/applied-coupons" },
     { id: "orders", label: "My Orders", icon: <FileText size={20} />, path: "/customer/portal/my-orders" },
     { id: "delivery", label: "Track Delivery", icon: <History size={20} />, path: "/customer/portal/track-delivery" },
     { id: "nearby", label: "Nearby Stores", icon: <History size={20} />, path: "/customer/portal/nearby-stores" },
