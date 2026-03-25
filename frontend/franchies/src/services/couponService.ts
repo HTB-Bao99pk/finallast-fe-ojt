@@ -6,6 +6,7 @@ import type {PromotionOption,
     CouponQrResponse
 } from "../types/coupon";
 import { DiscountType } from "../types/coupon";
+import QRCode from 'qrcode';
 
 import {
   COUPON_ACTIVE_URL,
@@ -93,11 +94,33 @@ const normalizeAppliedCouponList = (payload: unknown): ApplyCouponResponse[] => 
   return payload.map((item) => normalizeAppliedCoupon(item));
 };
 
-const normalizeCouponQr = (item: any): CouponQrResponse => ({
-  code: String(item?.code ?? item?.couponCode ?? item?.coupon_code ?? ''),
-  qrCode: String(item?.qrCode ?? item?.qr_code ?? item?.qr ?? item?.image ?? ''),
-  expiresAt: String(item?.expiresAt ?? item?.expiredAt ?? item?.expiryAt ?? item?.expires_at ?? ''),
-});
+const normalizeCouponQr = async (item: any): Promise<CouponQrResponse> => {
+  // Backend trả về: { code, redeemUrl, discountValue, discountType }
+  const redeemUrl = String(item?.redeemUrl ?? item?.redeem_url ?? item?.url ?? '');
+
+  if (!redeemUrl) {
+    throw new Error('Không tìm thấy URL để tạo mã QR');
+  }
+
+  // Generate QR code từ redeemUrl
+  const qrCodeDataUrl = await QRCode.toDataURL(redeemUrl, {
+    width: 300,
+    margin: 2,
+    errorCorrectionLevel: 'M'
+  });
+
+  // Tính thời gian hết hạn (15 phút)
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+  return {
+    code: String(item?.code ?? item?.couponCode ?? item?.coupon_code ?? ''),
+    redeemUrl,
+    discountValue: Number(item?.discountValue ?? item?.discount_value),
+    discountType: String(item?.discountType ?? item?.discount_type ?? ''),
+    qrCode: qrCodeDataUrl,
+    expiresAt
+  };
+};
 
 const pickPayload = (body: any) => body?.payload ?? body?.data ?? body?.result ?? body;
 
@@ -171,10 +194,7 @@ const generateQrForCoupon = async (code: string, couponId?: number): Promise<Cou
     try {
       const res = await api.get<ApiResponse<CouponQrResponse>>(url);
       const body = res.data as any;
-      const normalized = normalizeCouponQr(pickPayload(body));
-      if (!normalized.qrCode) {
-        throw new Error('Phản hồi QR không chứa dữ liệu ảnh.');
-      }
+      const normalized = await normalizeCouponQr(pickPayload(body));
       return normalized;
     } catch (err) {
       lastError = err;

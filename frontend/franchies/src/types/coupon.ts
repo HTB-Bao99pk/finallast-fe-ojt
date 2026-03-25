@@ -36,7 +36,8 @@ export interface CouponResponse {
 }
 
 export interface ApplyCouponRequest {
-  code: string;
+  customerId: string;
+  couponCode: string;
 }
 
 export interface ApplyCouponResponse {
@@ -51,6 +52,9 @@ export interface ApplyCouponResponse {
 
 export interface CouponQrResponse {
   code: string;
-  qrCode: string;
-  expiresAt: string;
+  redeemUrl: string;
+  discountValue?: number;
+  discountType?: string;
+  qrCode?: string; // Generated on client-side
+  expiresAt?: string; // Generated on client-side
 }

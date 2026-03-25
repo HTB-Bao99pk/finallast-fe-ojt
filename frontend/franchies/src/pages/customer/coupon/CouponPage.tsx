@@ -3,6 +3,7 @@ import { CalendarDays, Copy, TicketCheck, TicketPercent, Users } from "lucide-re
 import couponService from "../../../services/couponService";
 import type { CouponResponse } from "../../../types/coupon";
 import { DiscountType } from "../../../types/coupon";
+import { extractUserIdFromToken } from "../../../utils/authHelpers";
 
 const formatCurrency = (value: number) =>
   new Intl.NumberFormat("vi-VN", {
@@ -10,6 +11,30 @@ const formatCurrency = (value: number) =>
     currency: "VND",
     maximumFractionDigits: 0,
   }).format(value);
+
+const getCurrentUserId = (): string | null => {
+  try {
+    const token = localStorage.getItem('accessToken') || localStorage.getItem('token');
+    const tokenUserId = extractUserIdFromToken(token);
+    if (tokenUserId) return tokenUserId;
+
+    const rawUser = localStorage.getItem('user');
+    if (rawUser) {
+      const parsed = JSON.parse(rawUser) as Record<string, unknown>;
+      const userId = parsed.id ?? parsed.userId;
+      if (typeof userId === 'string' && userId.trim()) {
+        return userId.trim();
+      }
+      if (typeof userId === 'number' && Number.isFinite(userId)) {
+        return String(userId);
+      }
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+};
 
 const CouponPage = () => {
   const [coupons, setCoupons] = useState<CouponResponse[]>([]);
@@ -82,7 +107,18 @@ const CouponPage = () => {
     setApplyingCode(code);
     setApplySuccess(null);
     try {
-      const result = await couponService.applyCoupon({ code });
+      // Lấy customerId từ token/localStorage
+      const customerId = getCurrentUserId();
+      if (!customerId) {
+        alert('Vui lòng đăng nhập để áp dụng coupon.');
+        return;
+      }
+
+      const result = await couponService.applyCoupon({
+        customerId,
+        couponCode: code
+      });
+
       if (result.status.toUpperCase() === 'PENDING') {
         setApplySuccess(code);
         window.setTimeout(() => setApplySuccess(null), 3000);

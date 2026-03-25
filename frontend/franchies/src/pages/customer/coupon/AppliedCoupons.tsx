@@ -93,6 +93,13 @@ const AppliedCoupons = () => {
     setSelectedCoupon(coupon);
     setQrData(null);
     setQrError(null);
+
+    // Chỉ tạo mã QR nếu status là PENDING
+    if (coupon.status.toUpperCase() !== 'PENDING') {
+      setLoadingQr(false);
+      return;
+    }
+
     setLoadingQr(true);
 
     try {
@@ -243,38 +250,50 @@ const AppliedCoupons = () => {
                 <p className="mt-1 text-sm text-slate-700">{formatDateTime(selectedCoupon.expiredAt)}</p>
               </div>
 
-              <div className="border-t border-slate-200 pt-4">
-                <div className="flex items-center gap-2 text-slate-700">
-                  <QrCode size={18} />
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Mã QR (Có hiệu lực 15 phút)</p>
-                </div>
-
-                {loadingQr && (
-                  <div className="mt-3 text-center text-sm text-slate-500">
-                    Đang tạo mã QR...
+              {selectedCoupon.status.toUpperCase() === 'PENDING' && (
+                <div className="border-t border-slate-200 pt-4">
+                  <div className="flex items-center gap-2 text-slate-700">
+                    <QrCode size={18} />
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Mã QR (Có hiệu lực 15 phút)</p>
                   </div>
-                )}
 
-                {qrError && (
-                  <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                    {qrError}
-                  </div>
-                )}
-
-                {qrData && (
-                  <div className="mt-3">
-                    <div className="flex justify-center rounded-lg bg-slate-50 p-4">
-                      <img src={qrData.qrCode} alt="QR Code" className="h-48 w-48" />
+                  {loadingQr && (
+                    <div className="mt-3 text-center text-sm text-slate-500">
+                      Đang tạo mã QR...
                     </div>
-                    {qrExpiresAt && (
-                      <div className="mt-2 flex items-center justify-center gap-1.5 text-xs text-slate-500">
-                        <Clock size={14} />
-                        <span>Hết hạn lúc: {formatDateTime(qrExpiresAt)}</span>
+                  )}
+
+                  {qrError && (
+                    <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                      {qrError}
+                    </div>
+                  )}
+
+                  {qrData && (
+                    <div className="mt-3">
+                      <div className="flex justify-center rounded-lg bg-slate-50 p-4">
+                        <img src={qrData.qrCode} alt="QR Code" className="h-48 w-48" />
                       </div>
-                    )}
+                      {qrExpiresAt && (
+                        <div className="mt-2 flex items-center justify-center gap-1.5 text-xs text-slate-500">
+                          <Clock size={14} />
+                          <span>Hết hạn lúc: {formatDateTime(qrExpiresAt)}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {selectedCoupon.status.toUpperCase() === 'USED' && (
+                <div className="border-t border-slate-200 pt-4">
+                  <div className="flex h-32 items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-slate-50">
+                    <p className="text-center text-sm text-slate-500">
+                      Coupon này đã được sử dụng
+                    </p>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

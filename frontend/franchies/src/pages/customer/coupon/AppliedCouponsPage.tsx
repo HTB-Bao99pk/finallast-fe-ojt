@@ -87,6 +87,13 @@ const AppliedCouponsPage = () => {
     setSelectedCoupon(coupon);
     setQrData(null);
     setQrError(null);
+
+    // Chỉ tạo mã QR nếu status là PENDING
+    if (coupon.status.toUpperCase() !== 'PENDING') {
+      setLoadingQr(false);
+      return;
+    }
+
     setLoadingQr(true);
 
     try {
@@ -280,39 +287,51 @@ const AppliedCouponsPage = () => {
                 <p className="mt-1 text-sm text-slate-700">{formatDateTime(selectedCoupon.expiredAt)}</p>
               </div>
 
-              <div className="border-t pt-4">
-                <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  <QrCode size={14} />
-                  Mã QR (Có hiệu lực 15 phút)
-                </label>
+              {selectedCoupon.status.toUpperCase() === 'PENDING' && (
+                <div className="border-t pt-4">
+                  <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <QrCode size={14} />
+                    Mã QR (Có hiệu lực 15 phút)
+                  </label>
 
-                <div className="mt-3 flex justify-center">
-                  {loadingQr && (
-                    <div className="flex h-48 w-48 items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-slate-50">
-                      <p className="text-sm text-slate-500">Đang tạo QR...</p>
-                    </div>
-                  )}
+                  <div className="mt-3 flex justify-center">
+                    {loadingQr && (
+                      <div className="flex h-48 w-48 items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-slate-50">
+                        <p className="text-sm text-slate-500">Đang tạo QR...</p>
+                      </div>
+                    )}
 
-                  {qrError && !loadingQr && (
-                    <div className="flex h-48 w-48 items-center justify-center rounded-lg border-2 border-dashed border-red-300 bg-red-50">
-                      <p className="text-center text-xs text-red-600">{qrError}</p>
-                    </div>
-                  )}
+                    {qrError && !loadingQr && (
+                      <div className="flex h-48 w-48 items-center justify-center rounded-lg border-2 border-dashed border-red-300 bg-red-50">
+                        <p className="text-center text-xs text-red-600">{qrError}</p>
+                      </div>
+                    )}
 
-                  {qrData && !loadingQr && (
-                    <div className="space-y-2">
-                      <img
-                        src={qrData.qrCode}
-                        alt="QR Code"
-                        className="h-48 w-48 rounded-lg border-2 border-slate-200"
-                      />
-                      <p className="text-center text-xs text-slate-500">
-                        Hết hạn: {formatDateTime(qrData.expiresAt)}
-                      </p>
-                    </div>
-                  )}
+                    {qrData && !loadingQr && (
+                      <div className="space-y-2">
+                        <img
+                          src={qrData.qrCode}
+                          alt="QR Code"
+                          className="h-48 w-48 rounded-lg border-2 border-slate-200"
+                        />
+                        <p className="text-center text-xs text-slate-500">
+                          Hết hạn: {formatDateTime(qrData.expiresAt)}
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {selectedCoupon.status.toUpperCase() === 'USED' && (
+                <div className="border-t pt-4">
+                  <div className="flex h-32 items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-slate-50">
+                    <p className="text-center text-sm text-slate-500">
+                      Coupon này đã được sử dụng
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="mt-6">
