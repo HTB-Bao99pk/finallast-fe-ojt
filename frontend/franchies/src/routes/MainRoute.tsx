@@ -74,6 +74,7 @@ import StaffList from "../pages/manager/staff/StaffList";
 import CreateStaff from "../pages/manager/staff/CreateStaff";
 import UpdateStaff from "../pages/manager/staff/UpdateStaff";
 import StaffSchedules from "../pages/manager/staff/StaffSchedules";
+import InventoryManagement from "../pages/manager/InventoryManagement";
 import StaffDashboard from "../pages/staff/StaffDashboard";
 import StaffScheduleView from "../pages/staff/StaffScheduleView";
 import StaffAttendanceView from "../pages/staff/StaffAttendanceView";
@@ -92,6 +93,7 @@ import NotificationPage from "../pages/customer/Notification";
 import Cart from "../pages/guest/cart/GuestCartPage";
 import GuestCheckoutPage from "../pages/guest/payment/GuestCheckoutPage";
 import MenuPage from "../pages/MenuPage";
+import WarehouseRequests from "../pages/supplier/WarehouseRequests";
 
 const MainRoute: React.FC = () => {
   return (
@@ -203,6 +205,7 @@ const MainRoute: React.FC = () => {
           <Route path="franchise-staff/:id" element={<ManagerFranchiseStaffPage />} />
           <Route path="opening-hours" element={<OpeningHoursPage />} />
           <Route path="supplier-request" element={<SupplierRequestPage />} />
+          <Route path="inventory" element={<InventoryManagement />} />
           <Route path="shifts" element={<ShiftList />} />
           <Route path="shifts/create" element={<CreateShift />} />
           <Route path="shifts/update/:id" element={<UpdateShift />} />
@@ -225,6 +228,7 @@ const MainRoute: React.FC = () => {
           <Route index element={<ProductManagement />} />
           <Route path=":supplierId/products" element={<ProductManagement />} />
           <Route path=":supplierId/products/create" element={<CreateSupplierProduct />} />
+          <Route path="warehouse-requests" element={<WarehouseRequests />} />
           <Route path="compare/:productId" element={<CompareSuppliers />} />
           <Route path="checkout" element={<ManagerCheckout />} />
         </Route>

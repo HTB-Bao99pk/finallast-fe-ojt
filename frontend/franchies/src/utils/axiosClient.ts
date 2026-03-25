@@ -4,6 +4,7 @@
  */
 
 import { getLoggedInBranchId } from './branch';
+import { toAppError } from './errorMessage';
 
 const DEFAULT_HEADERS: Record<string, string> = {
   'Content-Type': 'application/json',
@@ -176,22 +177,32 @@ export async function http(path: string, options: HttpOptions = {}) {
     if (contentType.includes('text/html')) {
       const html = await res.text().catch(() => '');
       if (/ERR_NGROK_6024|ngrok(?:-free)?\.app|ngrok\.io/i.test(html)) {
-        throw new Error(
-          'Ngrok warning page was returned instead of API JSON. Please keep requests on /api proxy and ensure gateway forwards ngrok-skip-browser-warning.'
+        throw toAppError(
+          new Error(
+            'Ngrok warning page was returned instead of API JSON. Please keep requests on /api proxy and ensure gateway forwards ngrok-skip-browser-warning.'
+          )
         );
       }
-      throw new Error('Expected JSON response but received HTML content.');
+      throw toAppError(new Error('Expected JSON response but received HTML content.'));
     }
 
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+    if (!res.ok) {
+      throw toAppError({
+        status: res.status,
+        message: data?.message || data?.error?.message || `HTTP ${res.status}`,
+      });
+    }
     return data.result ?? data;
   }
 
   if (lastResponse) {
     const data = await lastResponse.json().catch(() => ({}));
-    throw new Error(data.message || `HTTP ${lastResponse.status}`);
+    throw toAppError({
+      status: lastResponse.status,
+      message: data?.message || data?.error?.message || `HTTP ${lastResponse.status}`,
+    });
   }
 
-  throw new Error('API request failed');
+  throw toAppError(new Error('API request failed'));
 }

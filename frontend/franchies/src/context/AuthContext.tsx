@@ -165,7 +165,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
   const login = useCallback(
     async (email: string, password: string) => {
       const loginEndpoints = [
-        'https://api-gate-way.onrender.com/api/auth-service/auth/login'
+        '/api/auth-service/auth/login'
       ];
 
       const loginPayloads = [

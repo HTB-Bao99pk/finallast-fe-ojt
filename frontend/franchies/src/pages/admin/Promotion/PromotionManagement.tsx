@@ -557,6 +557,7 @@ const PromotionManagement: React.FC = () => {
                 <option value="ALL">Tất cả</option>
                 <option value="DRAFT">Draft</option>
                 <option value="ACTIVE">Active</option>
+                <option value="INACTIVE">Inactive</option>
                 <option value="EXPIRED">Expired</option>
               </select>
             </div>
@@ -578,9 +579,9 @@ const PromotionManagement: React.FC = () => {
           <button type="button" className="toolbar-btn" onClick={fetchPromotions} title="Làm mới dữ liệu">
             <span className="material-symbols-outlined">refresh</span>
           </button>
-          {/* <button type="button" className="toolbar-btn" onClick={() => window.print()} title="In / Xuất trang">
+          <button type="button" className="toolbar-btn" onClick={() => window.print()} title="In / Xuất trang">
             <span className="material-symbols-outlined">download</span>
-          </button> */}
+          </button>
         </div>
       </div>
 

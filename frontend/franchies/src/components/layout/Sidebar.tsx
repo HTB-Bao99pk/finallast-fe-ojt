@@ -58,6 +58,7 @@ const menuByRole: Record<UserRole, MenuItem[]> = {
     { id: "shifts", label: "Shifts", icon: <Clock3 size={20} />, path: "/manager/shifts" },
     { id: "attendance", label: "Attendance", icon: <UserCheck size={20} />, path: "/manager/attendance" },
     { id: "supplierRequest", label: "Supplier Request", icon: <Truck size={20} />, path: "/manager/supplier-request" },
+    { id: "inventory", label: "Inventory", icon: <Warehouse size={20} />, path: "/manager/inventory" },
     { id: "checkout", label: "Checkout", icon: <Package size={20} />, path: "/manager/checkout" },
   ],
   staff: [
@@ -69,6 +70,7 @@ const menuByRole: Record<UserRole, MenuItem[]> = {
   ],
   supplier: [
     { id: "products", label: "Products", icon: <Package size={20} />, path: "/supplier" },
+    { id: "warehouseRequests", label: "Warehouse Requests", icon: <Warehouse size={20} />, path: "/supplier/warehouse-requests" },
   ],
   customer: [
     { id: "home", label: "Home", icon: <Coffee size={20} />, path: "/customer" },
@@ -106,6 +108,7 @@ const SideBar = ({ userRole }: SideBarProps) => {
     // For routes with sub-pages
     return location.pathname === path || location.pathname.startsWith(`${path}/`);
   };
+
   return (
     <aside className="sticky top-0 flex h-screen w-64 flex-col border-r border-gray-200 bg-white">
       <div className="border-b border-gray-200 p-6">
