@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { MoreVertical, X, QrCode, Clock } from "lucide-react";
 import couponService from "../../../services/couponService";
 import type { ApplyCouponResponse, CouponQrResponse } from "../../../types/coupon";
+import { decodeJwtPayload } from "../../../utils/authHelpers";
 
 const formatCurrency = (value: number) =>
   new Intl.NumberFormat("vi-VN", {
@@ -15,6 +16,18 @@ const formatDateTime = (dateValue?: string | null) => {
   const date = new Date(dateValue);
   if (Number.isNaN(date.getTime())) return '—';
   return date.toLocaleString('vi-VN');
+};
+
+const getCurrentUserId = (): string | null => {
+  try {
+    const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+    if (!token) return null;
+
+    const payload = decodeJwtPayload(token);
+    return payload?.userId || payload?.sub || null;
+  } catch {
+    return null;
+  }
 };
 
 const AppliedCoupons = () => {
@@ -34,7 +47,13 @@ const AppliedCoupons = () => {
       setLoading(true);
       setError(null);
       try {
-        const data = await couponService.getMyAppliedCoupons();
+        // Lấy customerId từ JWT token
+        const customerId = getCurrentUserId();
+        if (!customerId) {
+          throw new Error('Không tìm thấy thông tin đăng nhập. Vui lòng đăng nhập lại.');
+        }
+
+        const data = await couponService.getMyAppliedCoupons(customerId);
         if (!cancelled) {
           setAppliedCoupons(Array.isArray(data) ? data : []);
         }
