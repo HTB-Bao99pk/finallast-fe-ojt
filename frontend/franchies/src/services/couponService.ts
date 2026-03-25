@@ -9,6 +9,7 @@ import { DiscountType } from "../types/coupon";
 
 import {
   COUPON_ACTIVE_URL,
+  COUPON_BASE_URL,
   COUPON_BY_ID_URL,
   LOYALTY_TIERS_URL,
   COUPON_CREATE,
@@ -77,6 +78,29 @@ const normalizeCouponList = (payload: unknown): CouponResponse[] => {
   return payload.map((item) => normalizeCoupon(item));
 };
 
+const normalizeAppliedCoupon = (item: any): ApplyCouponResponse => ({
+  id: toNumber(item?.id ?? item?.applyId ?? item?.appliedCouponId, 0),
+  userId: String(item?.userId ?? item?.user_id ?? item?.customerId ?? item?.customer_id ?? ''),
+  couponId: toNumber(item?.couponId ?? item?.coupon_id ?? item?.coupon?.id, 0),
+  code: String(item?.code ?? item?.couponCode ?? item?.coupon_code ?? item?.coupon?.code ?? ''),
+  status: String(item?.status ?? item?.state ?? 'PENDING'),
+  appliedAt: String(item?.appliedAt ?? item?.applied_at ?? item?.createdAt ?? item?.created_at ?? ''),
+  expiredAt: String(item?.expiredAt ?? item?.expiresAt ?? item?.expiryAt ?? item?.expired_at ?? item?.coupon?.expiredAt ?? ''),
+});
+
+const normalizeAppliedCouponList = (payload: unknown): ApplyCouponResponse[] => {
+  if (!Array.isArray(payload)) return [];
+  return payload.map((item) => normalizeAppliedCoupon(item));
+};
+
+const normalizeCouponQr = (item: any): CouponQrResponse => ({
+  code: String(item?.code ?? item?.couponCode ?? item?.coupon_code ?? ''),
+  qrCode: String(item?.qrCode ?? item?.qr_code ?? item?.qr ?? item?.image ?? ''),
+  expiresAt: String(item?.expiresAt ?? item?.expiredAt ?? item?.expiryAt ?? item?.expires_at ?? ''),
+});
+
+const pickPayload = (body: any) => body?.payload ?? body?.data ?? body?.result ?? body;
+
 const getCoupons = async () => {
   const res = await api.get<ApiResponse<CouponResponse[]>>(COUPON_GET_ALL);
   return normalizeCouponList(res.data?.payload);
@@ -121,18 +145,49 @@ const deleteCoupon = async (id: number) => {
 
 const applyCoupon = async (payload: ApplyCouponRequest): Promise<ApplyCouponResponse> => {
   const res = await api.post<ApiResponse<ApplyCouponResponse>>(COUPON_APPLY, payload);
-  return res.data?.payload || res.data as any;
+  const body = res.data as any;
+  return normalizeAppliedCoupon(pickPayload(body));
 };
 
-const generateQrForCoupon = async (code: string): Promise<CouponQrResponse> => {
-  const res = await api.get<ApiResponse<CouponQrResponse>>(COUPON_QR_URL(code));
-  return res.data?.payload || res.data as any;
+const generateQrForCoupon = async (code: string, couponId?: number): Promise<CouponQrResponse> => {
+  const normalizedCode = String(code ?? '').trim();
+  const normalizedCouponId = Number(couponId);
+  const hasCouponId = Number.isFinite(normalizedCouponId) && normalizedCouponId > 0;
+
+  if (!normalizedCode && !hasCouponId) {
+    throw new Error('Không tìm thấy mã coupon hợp lệ để tạo QR.');
+  }
+
+  const candidates = [
+    normalizedCode ? COUPON_QR_URL(normalizedCode) : null,
+    normalizedCode ? `${COUPON_BASE_URL}/qr?couponCode=${encodeURIComponent(normalizedCode)}` : null,
+    normalizedCode ? `${COUPON_BASE_URL}/qr/${encodeURIComponent(normalizedCode)}` : null,
+    hasCouponId ? `${COUPON_BASE_URL}/qr?couponId=${normalizedCouponId}` : null,
+    hasCouponId ? `${COUPON_BASE_URL}/qr?id=${normalizedCouponId}` : null,
+  ].filter(Boolean) as string[];
+
+  let lastError: unknown = null;
+  for (const url of candidates) {
+    try {
+      const res = await api.get<ApiResponse<CouponQrResponse>>(url);
+      const body = res.data as any;
+      const normalized = normalizeCouponQr(pickPayload(body));
+      if (!normalized.qrCode) {
+        throw new Error('Phản hồi QR không chứa dữ liệu ảnh.');
+      }
+      return normalized;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  throw lastError ?? new Error('Không thể tạo mã QR.');
 };
 
 const getMyAppliedCoupons = async (customerId: string): Promise<ApplyCouponResponse[]> => {
   const res = await api.get<ApiResponse<ApplyCouponResponse[]>>(COUPON_MY_APPLIED(customerId));
-  const payload = res.data?.payload || res.data;
-  return Array.isArray(payload) ? payload : [];
+  const payload = pickPayload(res.data as any);
+  return normalizeAppliedCouponList(payload);
 };
 
 // export dạng object

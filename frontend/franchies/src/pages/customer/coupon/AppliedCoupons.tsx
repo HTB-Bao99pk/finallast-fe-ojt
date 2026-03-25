@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { MoreVertical, X, QrCode, Clock } from "lucide-react";
 import couponService from "../../../services/couponService";
 import type { ApplyCouponResponse, CouponQrResponse } from "../../../types/coupon";
-import { decodeJwtPayload } from "../../../utils/authHelpers";
+import { extractUserIdFromToken } from "../../../utils/authHelpers";
 
 const formatCurrency = (value: number) =>
   new Intl.NumberFormat("vi-VN", {
@@ -20,11 +20,23 @@ const formatDateTime = (dateValue?: string | null) => {
 
 const getCurrentUserId = (): string | null => {
   try {
-    const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-    if (!token) return null;
+    const token = localStorage.getItem('accessToken') || localStorage.getItem('token');
+    const tokenUserId = extractUserIdFromToken(token);
+    if (tokenUserId) return tokenUserId;
 
-    const payload = decodeJwtPayload(token);
-    return payload?.userId || payload?.sub || null;
+    const rawUser = localStorage.getItem('user');
+    if (rawUser) {
+      const parsed = JSON.parse(rawUser) as Record<string, unknown>;
+      const userId = parsed.id ?? parsed.userId;
+      if (typeof userId === 'string' && userId.trim()) {
+        return userId.trim();
+      }
+      if (typeof userId === 'number' && Number.isFinite(userId)) {
+        return String(userId);
+      }
+    }
+
+    return null;
   } catch {
     return null;
   }
@@ -84,7 +96,7 @@ const AppliedCoupons = () => {
     setLoadingQr(true);
 
     try {
-      const qr = await couponService.generateQrForCoupon(coupon.code);
+      const qr = await couponService.generateQrForCoupon(coupon.code, coupon.couponId);
       setQrData(qr);
       setQrExpiresAt(qr.expiresAt);
     } catch (err: any) {

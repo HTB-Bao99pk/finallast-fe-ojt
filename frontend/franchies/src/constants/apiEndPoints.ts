@@ -81,7 +81,7 @@ export const COUPON_STATS_URL = (promotionId: number) =>
 export const COUPON_APPLY = `${COUPON_BASE_URL}/apply`;
 
 export const COUPON_QR_URL = (code: string) =>
-  `${COUPON_BASE_URL}/qr?code=${code}`;
+  `${COUPON_BASE_URL}/qr?code=${encodeURIComponent(code)}`;
 
 export const COUPON_MY_APPLIED = (customerId: string) =>
   `${COUPON_BASE_URL}/my-applied/${customerId}`;
