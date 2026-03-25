@@ -6,7 +6,7 @@ import type { MockInventoryItem, WarehouseDetail, WarehouseItem } from "@/types/
 import {
   createWarehouseRequest,
   getItemsByWarehouseId,
-  getMockInventoryByFranchiseId,
+  getInventoryByFranchiseId,
   getWarehouseById,
   getWarehousesByFranchiseId,
   resolveManagerFranchiseId,
@@ -62,10 +62,10 @@ export function InventoryManagement() {
     setIsInventoryLoading(true);
     setErrorMessage("");
     try {
-      const data = await getMockInventoryByFranchiseId(resolvedFranchiseId);
+      const data = await getInventoryByFranchiseId(resolvedFranchiseId);
       setInventory(data);
     } catch (error) {
-      console.error("[InventoryManagement] Failed to load mock inventory:", error);
+      console.error("[InventoryManagement] Failed to load inventory:", error);
       setErrorMessage(getErrorMessage(error));
     } finally {
       setIsInventoryLoading(false);
@@ -186,10 +186,11 @@ export function InventoryManagement() {
     setErrorMessage("");
     try {
       await createWarehouseRequest({
+        warehouseId: selectedWarehouseId,
         requestType: "IMPORT",
         status: "PENDING",
         franchiseId,
-        supplierId: selectedWarehouseId,
+        supplierId: 0,
         quantity,
         itemName: selectedItem.name,
         totalPrice,
@@ -277,7 +278,7 @@ export function InventoryManagement() {
 
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
         <div className="border-b border-gray-100 px-4 py-3">
-          <h2 className="text-base font-semibold text-gray-900">Current Inventory (Mock)</h2>
+          <h2 className="text-base font-semibold text-gray-900">Current Inventory</h2>
         </div>
         {isInventoryLoading ? (
           <div className="p-6 text-sm text-gray-500">Loading inventory...</div>

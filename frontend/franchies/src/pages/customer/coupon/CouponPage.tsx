@@ -29,7 +29,7 @@ const CouponPage = () => {
         const data = await couponService.getActiveCouponsForCustomer();
         if (!cancelled) {
           const publicCoupons = (Array.isArray(data) ? data : []).filter(
-            (coupon) => coupon.isPublic
+            (coupon) => coupon.isPublic,
           );
           setCoupons(publicCoupons);
         }
@@ -55,7 +55,7 @@ const CouponPage = () => {
 
   const totalUsage = useMemo(
     () => coupons.reduce((sum, coupon) => sum + (coupon.usedCount ?? 0), 0),
-    [coupons]
+    [coupons],
   );
 
   const handleCopyCode = async (code: string) => {
@@ -100,11 +100,10 @@ const CouponPage = () => {
   return (
     <div className="min-h-screen bg-slate-50 p-2">
       <div className="mb-8 rounded-2xl border border-slate-100 bg-white p-8 shadow-sm">
-        <h1 className="text-2xl font-bold text-slate-900">
-          Coupon Công Khai
-        </h1>
+        <h1 className="text-2xl font-bold text-slate-900">Coupon Công Khai</h1>
         <p className="mt-2 text-sm text-slate-500">
-          Xem và sao chép các mã giảm giá public đang hoạt động dành cho khách hàng.
+          Xem và sao chép các mã giảm giá public đang hoạt động dành cho khách
+          hàng.
         </p>
 
         <div className="mt-6 grid gap-4 md:grid-cols-3">
@@ -127,9 +126,7 @@ const CouponPage = () => {
                 Tổng lượt dùng
               </span>
             </div>
-            <p className="mt-2 text-2xl font-bold text-sky-800">
-              {totalUsage}
-            </p>
+            <p className="mt-2 text-2xl font-bold text-sky-800">{totalUsage}</p>
           </div>
 
           <div className="rounded-xl bg-amber-50 p-4">
@@ -217,9 +214,7 @@ const CouponPage = () => {
                     </p>
                     <p>
                       Giới hạn/user:{" "}
-                      <span className="font-semibold">
-                        {coupon.userLimit}
-                      </span>
+                      <span className="font-semibold">{coupon.userLimit}</span>
                     </p>
                     <p>
                       Hạng tối thiểu:{" "}

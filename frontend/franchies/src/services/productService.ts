@@ -25,7 +25,7 @@ export interface Product {
 }
 
 export interface ProductVariant {
-  variantId: string;
+  id: string;
   variantName: string;
   price: number;
 }

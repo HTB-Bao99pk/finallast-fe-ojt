@@ -124,7 +124,7 @@ const Item = () => {
         .toLowerCase()
         .includes(searchTerm.toLowerCase());
       const matchesCat =
-        selectedCategory === "All" || item.catergoryName === selectedCategory;
+        selectedCategory === "All" || item.categoryName === selectedCategory;
       return matchesSearch && matchesCat;
     });
   }, [items, searchTerm, selectedCategory]);
@@ -134,7 +134,7 @@ const Item = () => {
     if (item) {
       setEditingItem(item);
       setExistingImages(item.imageUrls || []);
-      const cat = categories.find((c) => c.name === item.catergoryName);
+      const cat = categories.find((c) => c.name === item.categoryName);
       setFormData({
         name: item.name,
         categoryId: cat?.id || "",
@@ -230,11 +230,21 @@ const Item = () => {
           className="tab-btn"
           onClick={() =>
             navigate(
-              `/admin/warehouse/warehouse-request?warehouseId=${warehouseId}`,
+              `/admin/warehouse/request?warehouseId=${warehouseId}&tab=franchise`,
             )
           }
         >
-          Requests
+          Request Franchies
+        </button>
+        <button
+          className="tab-btn"
+          onClick={() =>
+            navigate(
+              `/admin/warehouse/request?warehouseId=${warehouseId}&tab=supplier`,
+            )
+          }
+        >
+          Request Supplier
         </button>
       </div>
 
@@ -346,11 +356,17 @@ const Item = () => {
                     }
                   >
                     <option value="">Select...</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
+                    {categories.map((c) =>
+                      formData.categoryId === c.id ? (
+                        <option key={c.id} value={c.id} selected>
+                          {c.name}
+                        </option>
+                      ) : (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ),
+                    )}
                   </select>
                 </div>
                 <div>
@@ -462,3 +478,4 @@ const Item = () => {
 };
 
 export default Item;
+
