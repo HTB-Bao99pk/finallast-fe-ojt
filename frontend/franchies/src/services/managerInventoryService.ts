@@ -323,5 +323,30 @@ export const getItemsByWarehouseId = async (
 export const createWarehouseRequest = async (
   payload: CreateWarehouseRequestPayload
 ): Promise<unknown> => {
-  return apiUtils.post("/api/warehouse-service/requests", payload);
+  const warehouseId = Number(payload.warehouseId);
+  if (!Number.isFinite(warehouseId) || warehouseId <= 0) {
+    throw new Error("warehouseId is required to create request.");
+  }
+
+  const now = new Date().toISOString();
+  const body = {
+    id: Number(payload.id ?? 0),
+    warehouseId,
+    requestType: String(payload.requestType || ""),
+    status: String(payload.status || "PENDING"),
+    rejectReason: payload.rejectReason ?? "",
+    handledBy: Number(payload.handledBy ?? 0),
+    createdDate: String(payload.createdDate || now),
+    updatedDate: String(payload.updatedDate || now),
+    franchiseId: payload.franchiseId ?? null,
+    supplierId:
+      payload.supplierId === undefined || payload.supplierId === null
+        ? 0
+        : Number(payload.supplierId),
+    quantity: Number(payload.quantity ?? 0),
+    itemName: String(payload.itemName || ""),
+    totalPrice: Number(payload.totalPrice ?? 0),
+  };
+
+  return apiUtils.post(`/api/warehouse-service/requests/${warehouseId}`, body);
 };
