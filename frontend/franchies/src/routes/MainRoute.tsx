@@ -79,6 +79,7 @@ import StaffScheduleView from "../pages/staff/StaffScheduleView";
 import StaffAttendanceView from "../pages/staff/StaffAttendanceView";
 import StaffReportView from "../pages/staff/StaffReportView";
 import OrderCODPage from "../pages/staff/OrderCODPage";
+import { OrderManagement } from "../pages/admin/OrderManagement";
 import ProductPage from "../pages/admin/Product/ProductPage";
 import ProductDetail from "../pages/admin/Product/ProductDetail";
 import CreateProduct from "../pages/admin/Product/CreateProduct";
@@ -170,6 +171,7 @@ const MainRoute: React.FC = () => {
           <Route path="products/:id" element={<ProductDetail />} />
           <Route path="products/update/:id" element={<UpdateProduct />} />
           <Route path="products/create" element={<CreateProduct />} />
+          <Route path="orders" element={<OrderManagement />} />
           <Route path="coupons" element={<CouponManagement />} />
           <Route path="promotions" element={<PromotionManagement />} />
           <Route path="loyalty" element={<LoyaltyPage />} />

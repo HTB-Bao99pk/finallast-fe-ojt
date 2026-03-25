@@ -48,12 +48,14 @@ export const searchCustomers = async (
     const payload: Record<string, any> = {
       name: searchParams.name || "",
       email: searchParams.email || "",
-      phone: searchParams.phone || "",
-      page: (searchParams.page || 1) - 1, // Backend 0-indexed, frontend 1-indexed
+      page: (searchParams.page || 1) - 1,
       size: searchParams.size || 10,
       sortBy: searchParams.sortBy || "createdAt",
       sortDir: searchParams.sortDir || "DESC",
     };
+    if (searchParams.phone && searchParams.phone.trim()) {
+      payload.phone = searchParams.phone;
+    }
     
     // Only include status if it has a value
     if (searchParams.status && searchParams.status !== "") {
