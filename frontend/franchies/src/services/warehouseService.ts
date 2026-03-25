@@ -97,6 +97,8 @@ export const getRequests = (query: any = {}) => {
     size: query.size || 10,
     type: query.type || undefined,
     status: query.status || undefined,
+    fromDate: query.fromDate || undefined,
+    toDate: query.toDate || undefined,
     warehouseId: query.warehouseId ? Number(query.warehouseId) : undefined,
   });
 };
@@ -112,7 +114,10 @@ const buildWarehouseRequestBody = (data: any, warehouseId: number) => {
     handledBy: Number(data?.handledBy ?? 0),
     createdDate: String(data?.createdDate || now),
     updatedDate: String(data?.updatedDate || now),
-    franchiseId: data?.franchiseId ?? null,
+    franchiseId:
+      data?.franchiseId === undefined || data?.franchiseId === null || data?.franchiseId === ""
+        ? 0
+        : data?.franchiseId,
     supplierId:
       data?.supplierId === undefined || data?.supplierId === null || data?.supplierId === ""
         ? 0
@@ -195,7 +200,10 @@ export const createWarehouseServiceRequest = (data: {
 }) => {
   const body = {
     ...buildWarehouseRequestBody(data, Number(data.warehouseId)),
-    franchiseId: data.franchiseId ?? null,
+    franchiseId:
+      data.franchiseId === undefined || data.franchiseId === null || data.franchiseId === ""
+        ? 0
+        : data.franchiseId,
     supplierId:
       data.supplierId === undefined || data.supplierId === null || data.supplierId === ""
         ? 0
