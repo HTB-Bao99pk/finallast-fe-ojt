@@ -1,144 +1,275 @@
-import { useState, useRef, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import invoiceService from '../../../services/InvoiceService';
-import PaymentService from '../../../services/PaymentService';
-import type { InvoiceDetail } from '../../../types/Invoice';
+import { useState, useRef, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
+import { useAuth } from "../../../context/AuthContext";
+import invoiceService from "../../../services/InvoiceService";
+import PaymentService from "../../../services/PaymentService";
+import type { Invoice } from "../../../types/Invoice";
+
+// Helper to get user UUID from auth context
+const getUserId = (user: any): string | null => {
+  const rawUser = user?.raw as Record<string, unknown> | undefined;
+  const nestedRawUser =
+    (rawUser?.user as Record<string, unknown> | undefined) ?? {};
+
+  return (
+    (typeof rawUser?.userId === "string" && rawUser.userId) ||
+    (typeof rawUser?.id === "string" && rawUser.id) ||
+    (typeof nestedRawUser.userId === "string" && nestedRawUser.userId) ||
+    (typeof nestedRawUser.id === "string" && nestedRawUser.id) ||
+    null
+  );
+};
 
 const Checkout = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user, isAuthenticated } = useAuth();
 
-  // Validate và parse invoiceId
-  const rawInvoiceId = location.state?.invoiceId;
-  const invoiceId: number = (() => {
-    if (typeof rawInvoiceId === 'number' && !isNaN(rawInvoiceId)) {
-      return rawInvoiceId;
-    }
-    if (typeof rawInvoiceId === 'string') {
-      const parsed = parseInt(rawInvoiceId, 10);
-      if (!isNaN(parsed) && parsed > 0) {
-        return parsed;
-      }
-    }
-    // Fallback: redirect về home nếu không có invoiceId hợp lệ
-    console.error('Invalid invoiceId:', rawInvoiceId);
-    navigate('/customer/home', { replace: true });
-    return 0;
-  })();
-
-  const [couponCode, setCouponCode] = useState('');
-  const [appliedCoupon, setAppliedCoupon] = useState('');
+  // Get invoiceId or create if coming from cart
+  const [invoiceId, setInvoiceId] = useState<string | null>(null);
+  const [couponCode, setCouponCode] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState("");
   const [usePoints, setUsePoints] = useState(false);
   const [loyaltyPointsToUse, setLoyaltyPointsToUse] = useState(0);
   const [showCouponDropdown, setShowCouponDropdown] = useState(false);
   const [isOrdering, setIsOrdering] = useState(false);
   const [isCashOrdering, setIsCashOrdering] = useState(false);
-  const [invoice, setInvoice] = useState<InvoiceDetail | null>(null);
+  const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
+  const userId = getUserId(user);
+
   const availableCoupons = [
-    { id: 1, code: 'SUMMER24', discount: 10, discountLabel: '10%', description: 'Khuyến Mãi Hè 2024' },
-    { id: 2, code: 'WELCOME10', discount: 10, discountLabel: '10%', description: 'Giảm Giá Thành Viên Mới' },
-    { id: 3, code: 'GOLD15', discount: 15, discountLabel: '15%', description: 'Ưu Đãi Độc Quyền Hội Viên Vàng' },
-    { id: 4, code: 'FLASH20', discount: 20, discountLabel: '20%', description: 'Flash Sale - Giới Hạn' },
-    { id: 5, code: 'FREESHIP', discount: 0, discountLabel: 'Miễn ship', description: 'Mã Miễn Phí Vận Chuyển' },
+    {
+      id: 1,
+      code: "SUMMER24",
+      discount: 10,
+      discountLabel: "10%",
+      description: "Khuyến Mãi Hè 2024",
+    },
+    {
+      id: 2,
+      code: "WELCOME10",
+      discount: 10,
+      discountLabel: "10%",
+      description: "Giảm Giá Thành Viên Mới",
+    },
+    {
+      id: 3,
+      code: "GOLD15",
+      discount: 15,
+      discountLabel: "15%",
+      description: "Ưu Đãi Độc Quyền Hội Viên Vàng",
+    },
+    {
+      id: 4,
+      code: "FLASH20",
+      discount: 20,
+      discountLabel: "20%",
+      description: "Flash Sale - Giới Hạn",
+    },
+    {
+      id: 5,
+      code: "FREESHIP",
+      discount: 0,
+      discountLabel: "Miễn ship",
+      description: "Mã Miễn Phí Vận Chuyển",
+    },
   ];
 
   const vndPerPoint = 250;
 
-  const formatVND = (amount: number) => amount.toLocaleString('vi-VN');
+  const formatVND = (amount: number) => amount.toLocaleString("vi-VN");
 
-  // Early return nếu invoiceId không hợp lệ
-  if (!invoiceId || invoiceId <= 0) {
-    return null; // Component sẽ không render, navigate đã được gọi ở trên
+  // Early return nếu chưa authenticated
+  if (!isAuthenticated || !userId) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-xl font-semibold text-gray-900">
+            Vui lòng đăng nhập để thanh toán
+          </h2>
+          <button
+            onClick={() => navigate("/login")}
+            className="mt-4 px-6 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700"
+          >
+            Đăng nhập
+          </button>
+        </div>
+      </div>
+    );
   }
 
-  // Dữ liệu lấy từ API
-  const cartItems = invoice?.items ?? [];
-  const loyaltyPoints = invoice?.availablePoints ?? 0;
-  const subtotal = invoice?.subtotal ?? 0;
-  const couponDiscount = invoice?.discountAmount ?? 0;
-  const loyaltyDiscount = usePoints ? (invoice?.loyaltyDiscount ?? 0) : 0;
-  const estimatedTax = invoice?.tax ?? 0;
-  const totalAmount = invoice?.totalAmount ?? 0;
+  // Get cart/invoice data and calculate totals
+  const cartItems = invoice?.items || [];
+  const loyaltyPoints = 1000; // TODO: Get from user profile API
+  const subtotal = invoice?.subtotal || 0;
+  const couponDiscount = invoice?.discountAmount || 0;
+  const loyaltyDiscount = invoice?.pointsDiscount || 0;
+  const estimatedTax = invoice?.taxAmount || 0;
+  const totalAmount = invoice?.totalAmount || 0;
+
+  // Initialize invoice on mount
   useEffect(() => {
-    const fetchInvoice = async () => {
+    const initializeInvoice = async () => {
+      if (!userId) return;
+
       try {
-        const data = await invoiceService.getInvoice(invoiceId);
-        setInvoice(data);
-        if (data.appliedCouponCode) setAppliedCoupon(data.appliedCouponCode);
+        setIsLoading(true);
+
+        // Check if we have invoiceId from navigation state
+        const existingInvoiceId = location.state?.invoiceId;
+        if (existingInvoiceId && typeof existingInvoiceId === "string") {
+          // Load existing invoice
+          const data = await invoiceService.getInvoice(existingInvoiceId);
+          setInvoice(data);
+          setInvoiceId(existingInvoiceId);
+        } else {
+          // Create new invoice from cart
+          setIsCreatingInvoice(true);
+          const newInvoice = await invoiceService.createInvoice({
+            customerId: userId,
+          });
+          setInvoice(newInvoice);
+          setInvoiceId(newInvoice.id);
+          setIsCreatingInvoice(false);
+        }
       } catch (error) {
-        console.error('Lỗi tải hóa đơn:', error);
+        console.error("Error initializing invoice:", error);
+        // If cart is empty or error, redirect back
+        navigate("/cart", { replace: true });
       } finally {
         setIsLoading(false);
       }
     };
-    fetchInvoice();
-  }, [invoiceId]);
+
+    initializeInvoice();
+  }, [userId, location.state, navigate]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node)
+      ) {
         setShowCouponDropdown(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   const handlePlaceOrder = async () => {
+    if (!invoiceId) return;
+
     setIsOrdering(true);
     try {
-      await invoiceService.postCheckout({ invoiceId });
-      const payUrl = await PaymentService.postPayment({ invoiceId });
-      if (payUrl) {
-        window.location.href = payUrl as unknown as string;
-      } else {
-        navigate('/payment-success');
+      const result = await invoiceService.checkout({ invoiceId });
+
+      // Try to get payment URL
+      try {
+        const payUrl = await PaymentService.postPayment({ invoiceId });
+        if (payUrl) {
+          window.location.href = payUrl as unknown as string;
+        } else {
+          // Navigate to invoice page with the checkout result
+          navigate("/invoice", {
+            state: {
+              invoiceData: {
+                invoiceId: result.id,
+                items: result.items,
+                // Map more fields as needed
+              },
+            },
+          });
+        }
+      } catch (paymentError) {
+        console.error("Payment service error:", paymentError);
+        // Still navigate to success if checkout completed
+        navigate("/invoice", {
+          state: {
+            invoiceData: {
+              invoiceId: result.id,
+              items: result.items,
+            },
+          },
+        });
       }
     } catch (error) {
-      console.error('Lỗi thanh toán:', error);
+      console.error("Lỗi thanh toán:", error);
       setIsOrdering(false);
     }
   };
 
   const handleCashPayment = async () => {
+    if (!invoiceId) return;
+
     setIsCashOrdering(true);
     try {
-      await invoiceService.postCheckout({ invoiceId });
-      navigate('/payment-success');
+      const result = await invoiceService.checkout({ invoiceId });
+
+      // Navigate to invoice page
+      navigate("/invoice", {
+        state: {
+          invoiceData: {
+            invoiceId: result.id,
+            items: result.items,
+            paymentMethod: "Cash",
+          },
+        },
+      });
     } catch (error) {
-      console.error('Lỗi thanh toán tiền mặt:', error);
+      console.error("Lỗi thanh toán tiền mặt:", error);
       setIsCashOrdering(false);
     }
   };
 
   const handleApplyCoupon = async () => {
-  if (!couponCode.trim()) return;
+    if (!couponCode.trim() || !invoiceId) return;
 
-  try {
-    await invoiceService.postCoupon(invoiceId, couponCode);
+    try {
+      // Find the coupon to get discount percent
+      const selectedCoupon = availableCoupons.find(
+        (c) => c.code === couponCode,
+      );
+      const discountPercent = selectedCoupon
+        ? selectedCoupon.discount / 100
+        : 0.1; // Default 10%
 
-    // reload invoice
-    const updated = await invoiceService.getInvoice(invoiceId);
-    setInvoice(updated);
+      await invoiceService.applyCoupon({
+        invoiceId,
+        couponCode,
+        discountPercent,
+      });
 
-    setAppliedCoupon(couponCode);
-    setCouponCode('');
-  } catch (error) {
-    console.error('Lỗi áp dụng mã giảm giá:', error);
-  }
+      // Reload invoice
+      const updated = await invoiceService.getInvoice(invoiceId);
+      setInvoice(updated);
+
+      setAppliedCoupon(couponCode);
+      setCouponCode("");
+    } catch (error) {
+      console.error("Lỗi áp dụng mã giảm giá:", error);
+    }
   };
 
   const handleTogglePoints = async (checked: boolean) => {
-    if (checked) {
+    if (!invoiceId) return;
+
+    if (checked && loyaltyPointsToUse > 0) {
       try {
-        await invoiceService.postPoint({ invoiceId, points: loyaltyPointsToUse });
-        await invoiceService.getInvoice(invoiceId).then(setInvoice);
+        await invoiceService.applyPoints({
+          invoiceId,
+          points: loyaltyPointsToUse,
+        });
+
+        const updated = await invoiceService.getInvoice(invoiceId);
+        setInvoice(updated);
         setUsePoints(true);
       } catch (error) {
-        console.error('Lỗi áp dụng điểm thưởng:', error);
+        console.error("Lỗi áp dụng điểm thưởng:", error);
       }
     } else {
       setUsePoints(false);
@@ -152,10 +283,8 @@ const Checkout = () => {
 
   return (
     <div className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 antialiased">
-
       {/* ── Main ── */}
       <main className="flex w-full flex-1 flex-col px-10 py-10">
-
         {/* Breadcrumb */}
         {/* <div className="flex items-center gap-2 mb-8">
           <a className="text-slate-500 text-sm font-medium hover:text-primary" href="#">Trang chủ</a>
@@ -166,11 +295,12 @@ const Checkout = () => {
         </div> */}
 
         <div className="flex flex-col lg:flex-row gap-10 items-start">
-
           {/* ── Left column ── */}
           <div className="flex-1 w-full">
             <div className="flex items-center justify-between mb-6">
-              <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Thanh Toán</h1>
+              <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+                Thanh Toán
+              </h1>
               {/* <span className="px-3 py-1 bg-primary/10 text-primary text-xs font-bold rounded-full uppercase tracking-wider">
                 Mã đơn hàng: #SHP-8291
               </span> */}
@@ -179,50 +309,103 @@ const Checkout = () => {
             {/* Items table */}
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
               <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary">shopping_bag</span>
+                <span className="material-symbols-outlined text-primary">
+                  shopping_bag
+                </span>
                 <h2 className="text-lg font-bold">Kiểm Tra Sản Phẩm</h2>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
                   <thead className="bg-slate-50 dark:bg-slate-800/50">
                     <tr>
-                      <th className="px-6 py-4 text-xs font-semibold uppercase text-slate-500 tracking-wider">Sản Phẩm</th>
-                      <th className="px-6 py-4 text-xs font-semibold uppercase text-slate-500 tracking-wider text-center">Số Lượng</th>
-                      <th className="px-6 py-4 text-xs font-semibold uppercase text-slate-500 tracking-wider text-right">Đơn Giá</th>
-                      <th className="px-6 py-4 text-xs font-semibold uppercase text-slate-500 tracking-wider text-right">Thành Tiền</th>
+                      <th className="px-6 py-4 text-xs font-semibold uppercase text-slate-500 tracking-wider">
+                        Sản Phẩm
+                      </th>
+                      <th className="px-6 py-4 text-xs font-semibold uppercase text-slate-500 tracking-wider text-center">
+                        Số Lượng
+                      </th>
+                      <th className="px-6 py-4 text-xs font-semibold uppercase text-slate-500 tracking-wider text-right">
+                        Đơn Giá
+                      </th>
+                      <th className="px-6 py-4 text-xs font-semibold uppercase text-slate-500 tracking-wider text-right">
+                        Thành Tiền
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {isLoading ? (
+                    {isLoading || isCreatingInvoice ? (
                       <tr>
-                        <td colSpan={4} className="px-6 py-10 text-center text-slate-400">
-                          <svg className="w-6 h-6 animate-spin mx-auto" fill="none" viewBox="0 0 24 24">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                          </svg>
-                        </td>
-                      </tr>
-                    ) : cartItems.map((item) => (
-                      <tr key={item.id}>
-                        <td className="px-6 py-5">
-                          <div className="flex items-center gap-4">
-                            <div
-                              className="size-16 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0 bg-cover bg-center"
-                              style={{ backgroundImage: `url('${item.image}')` }}
+                        <td
+                          colSpan={4}
+                          className="px-6 py-10 text-center text-slate-400"
+                        >
+                          <svg
+                            className="w-6 h-6 animate-spin mx-auto"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                          >
+                            <circle
+                              className="opacity-25"
+                              cx="12"
+                              cy="12"
+                              r="10"
+                              stroke="currentColor"
+                              strokeWidth="4"
                             />
-                            <div>
-                              <p className="font-bold text-slate-900 dark:text-slate-100">{item.name}</p>
-                              <p className="text-sm text-slate-500">{item.description}</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-5 text-center text-slate-600 dark:text-slate-400">{item.quantity}</td>
-                        <td className="px-6 py-5 text-right font-medium text-slate-600 dark:text-slate-400">{formatVND(item.price)}</td>
-                        <td className="px-6 py-5 text-right font-bold text-slate-900 dark:text-slate-100">
-                          {formatVND(item.price * item.quantity)}
+                            <path
+                              className="opacity-75"
+                              fill="currentColor"
+                              d="M4 12a8 8 0 018-8v8H4z"
+                            />
+                          </svg>
+                          {isCreatingInvoice
+                            ? "Đang tạo hóa đơn từ giỏ hàng..."
+                            : "Đang tải..."}
                         </td>
                       </tr>
-                    ))}
+                    ) : cartItems.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={4}
+                          className="px-6 py-10 text-center text-slate-400"
+                        >
+                          Không có sản phẩm nào trong hóa đơn
+                        </td>
+                      </tr>
+                    ) : (
+                      cartItems.map((item, index) => (
+                        <tr key={item.id || index}>
+                          <td className="px-6 py-5">
+                            <div className="flex items-center gap-4">
+                              <div className="size-16 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0 flex items-center justify-center">
+                                <span className="material-symbols-outlined text-gray-400">
+                                  inventory_2
+                                </span>
+                              </div>
+                              <div>
+                                <p className="font-bold text-slate-900 dark:text-slate-100">
+                                  Sản phẩm #{item.productId}
+                                </p>
+                                <p className="text-sm text-slate-500">
+                                  ID: {item.productId}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-6 py-5 text-center text-slate-600 dark:text-slate-400">
+                            {item.quantity}
+                          </td>
+                          <td className="px-6 py-5 text-right font-medium text-slate-600 dark:text-slate-400">
+                            {formatVND(item.price)}
+                          </td>
+                          <td className="px-6 py-5 text-right font-bold text-slate-900 dark:text-slate-100">
+                            {formatVND(
+                              item.total || item.price * item.quantity,
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -232,18 +415,26 @@ const Checkout = () => {
             <div className="mt-8 p-6 rounded-xl bg-primary/10 border border-primary/20 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <div className="bg-primary/20 p-3 rounded-full text-primary">
-                  <span className="material-symbols-outlined">military_tech</span>
+                  <span className="material-symbols-outlined">
+                    military_tech
+                  </span>
                 </div>
                 <div>
-                  <h4 className="font-bold text-slate-900 dark:text-white">Ưu Đãi Hội Viên</h4>
+                  <h4 className="font-bold text-slate-900 dark:text-white">
+                    Ưu Đãi Hội Viên
+                  </h4>
                   <p className="text-sm text-slate-600 dark:text-slate-300">
                     Bạn đang ở hạng Vàng. Dùng điểm thưởng để tiết kiệm ngay.
                   </p>
                 </div>
               </div>
               <div className="flex flex-col items-end">
-                <span className="text-2xl font-black text-slate-900 dark:text-white">{loyaltyPoints.toLocaleString()}</span>
-                <span className="text-xs font-bold text-primary uppercase">Điểm Khả Dụng</span>
+                <span className="text-2xl font-black text-slate-900 dark:text-white">
+                  {loyaltyPoints.toLocaleString()}
+                </span>
+                <span className="text-xs font-bold text-primary uppercase">
+                  Điểm Khả Dụng
+                </span>
               </div>
             </div>
           </div>
@@ -256,17 +447,20 @@ const Checkout = () => {
               </div>
 
               <div className="p-6 space-y-6">
-
                 {/* Coupon Code */}
                 <div className="space-y-3" ref={dropdownRef}>
-                  <label className="text-sm font-bold text-slate-700 dark:text-slate-300">Mã Giảm Giá</label>
+                  <label className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                    Mã Giảm Giá
+                  </label>
                   <div className="flex gap-2">
                     <div className="relative flex-1">
                       <input
                         type="text"
                         value={couponCode}
                         onChange={(e) => setCouponCode(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleApplyCoupon()}
+                        onKeyDown={(e) =>
+                          e.key === "Enter" && handleApplyCoupon()
+                        }
                         placeholder="Nhập mã giảm giá"
                         className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 px-3 py-2 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-all"
                       />
@@ -274,11 +468,17 @@ const Checkout = () => {
                         type="button"
                         onClick={() => setShowCouponDropdown((prev) => !prev)}
                         className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-primary transition-colors"
-                        style={{ background: 'none', border: 'none', padding: 0, lineHeight: 0, boxShadow: 'none' }}
+                        style={{
+                          background: "none",
+                          border: "none",
+                          padding: 0,
+                          lineHeight: 0,
+                          boxShadow: "none",
+                        }}
                         title="Xem danh sách mã giảm giá"
                       >
                         <span className="material-symbols-outlined text-base leading-none">
-                          {showCouponDropdown ? 'expand_less' : 'expand_more'}
+                          {showCouponDropdown ? "expand_less" : "expand_more"}
                         </span>
                       </button>
 
@@ -286,19 +486,27 @@ const Checkout = () => {
                       {showCouponDropdown && (
                         <div className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg overflow-hidden">
                           <div className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-700">
-                            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Mã khả dụng</span>
+                            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                              Mã khả dụng
+                            </span>
                           </div>
                           <ul>
                             {availableCoupons.map((coupon) => (
                               <li key={coupon.code}>
                                 <button
                                   type="button"
-                                  onClick={() => handleSelectCoupon(coupon.code)}
+                                  onClick={() =>
+                                    handleSelectCoupon(coupon.code)
+                                  }
                                   className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors border-0 bg-transparent"
                                 >
                                   <div className="text-left">
-                                    <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{coupon.code}</div>
-                                    <div className="text-xs text-slate-500">{coupon.description}</div>
+                                    <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                      {coupon.code}
+                                    </div>
+                                    <div className="text-xs text-slate-500">
+                                      {coupon.description}
+                                    </div>
                                   </div>
                                   <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
                                     -{coupon.discountLabel}
@@ -319,7 +527,9 @@ const Checkout = () => {
                   </div>
                   {appliedCoupon && (
                     <div className="flex items-center gap-1.5 text-xs text-primary font-medium">
-                      <span className="material-symbols-outlined text-sm">verified</span>
+                      <span className="material-symbols-outlined text-sm">
+                        verified
+                      </span>
                       <span>{appliedCoupon} đã áp dụng!</span>
                     </div>
                   )}
@@ -331,8 +541,12 @@ const Checkout = () => {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="material-symbols-outlined text-primary text-xl">stars</span>
-                      <span className="text-sm font-bold text-slate-700 dark:text-slate-300">Đổi Điểm Thưởng</span>
+                      <span className="material-symbols-outlined text-primary text-xl">
+                        stars
+                      </span>
+                      <span className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                        Đổi Điểm Thưởng
+                      </span>
                     </div>
                     <span className="text-xs font-bold px-2 py-0.5 bg-slate-100 dark:bg-slate-800 rounded text-slate-600 dark:text-slate-300">
                       500 điểm = 125.000
@@ -345,7 +559,9 @@ const Checkout = () => {
                       max={loyaltyPoints}
                       step={50}
                       value={loyaltyPointsToUse}
-                      onChange={(e) => setLoyaltyPointsToUse(Number(e.target.value))}
+                      onChange={(e) =>
+                        setLoyaltyPointsToUse(Number(e.target.value))
+                      }
                       className="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-primary"
                     />
                     <div className="flex justify-between mt-2 text-[10px] font-bold text-slate-500 uppercase">
@@ -365,7 +581,8 @@ const Checkout = () => {
                       <div className="w-10 h-5 bg-slate-200 dark:bg-slate-700 rounded-full peer peer-focus:outline-none peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary" />
                     </div>
                     <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 group-hover:text-primary transition-colors">
-                      Dùng {formatVND(loyaltyPointsToUse * vndPerPoint)} giảm từ điểm thưởng
+                      Dùng {formatVND(loyaltyPointsToUse * vndPerPoint)} giảm từ
+                      điểm thưởng
                     </span>
                   </label>
                 </div>
@@ -378,16 +595,20 @@ const Checkout = () => {
                     <span>Tạm tính</span>
                     <span>{formatVND(subtotal)}</span>
                   </div>
-                  {(appliedCoupon && couponDiscount > 0) && (
+                  {appliedCoupon && couponDiscount > 0 && (
                     <div className="flex justify-between text-sm text-slate-600 dark:text-slate-400">
                       <span>Giảm giá (Mã {appliedCoupon})</span>
-                      <span className="text-red-500 font-medium">-{formatVND(couponDiscount)}</span>
+                      <span className="text-red-500 font-medium">
+                        -{formatVND(couponDiscount)}
+                      </span>
                     </div>
                   )}
                   {usePoints && (
                     <div className="flex justify-between text-sm text-slate-600 dark:text-slate-400">
                       <span>Giảm từ điểm thưởng</span>
-                      <span className="text-red-500 font-medium">-{formatVND(loyaltyDiscount)}</span>
+                      <span className="text-red-500 font-medium">
+                        -{formatVND(loyaltyDiscount)}
+                      </span>
                     </div>
                   )}
                   <div className="flex justify-between text-sm text-slate-600 dark:text-slate-400">
@@ -396,17 +617,24 @@ const Checkout = () => {
                   </div>
                   <div className="flex justify-between text-sm text-slate-600 dark:text-slate-400">
                     <span>Vận chuyển</span>
-                    <span className="text-primary font-bold uppercase text-[10px]">Miễn phí</span>
+                    <span className="text-primary font-bold uppercase text-[10px]">
+                      Miễn phí
+                    </span>
                   </div>
                   <div className="pt-4 mt-2 border-t border-slate-200 dark:border-slate-800 flex justify-between items-end">
                     <div>
-                      <p className="text-xs font-bold text-slate-400 uppercase">Tổng Thanh Toán</p>
-                      <p className="text-3xl font-black text-slate-900 dark:text-white">{formatVND(totalAmount)}</p>
+                      <p className="text-xs font-bold text-slate-400 uppercase">
+                        Tổng Thanh Toán
+                      </p>
+                      <p className="text-3xl font-black text-slate-900 dark:text-white">
+                        {formatVND(totalAmount)}
+                      </p>
                     </div>
-                    {(couponDiscount + loyaltyDiscount) > 0 && (
+                    {couponDiscount + loyaltyDiscount > 0 && (
                       <div className="text-right">
                         <p className="text-[10px] font-bold text-primary uppercase">
-                          Bạn tiết kiệm được {formatVND(couponDiscount + loyaltyDiscount)}!
+                          Bạn tiết kiệm được{" "}
+                          {formatVND(couponDiscount + loyaltyDiscount)}!
                         </p>
                       </div>
                     )}
@@ -423,15 +651,32 @@ const Checkout = () => {
                     >
                       {isCashOrdering ? (
                         <>
-                          <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                          <svg
+                            className="w-5 h-5 animate-spin"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                          >
+                            <circle
+                              className="opacity-25"
+                              cx="12"
+                              cy="12"
+                              r="10"
+                              stroke="currentColor"
+                              strokeWidth="4"
+                            />
+                            <path
+                              className="opacity-75"
+                              fill="currentColor"
+                              d="M4 12a8 8 0 018-8v8H4z"
+                            />
                           </svg>
                           <span>Đang xử lý...</span>
                         </>
                       ) : (
                         <>
-                          <span className="material-symbols-outlined">payments</span>
+                          <span className="material-symbols-outlined">
+                            payments
+                          </span>
                           Thanh toán tiền mặt
                         </>
                       )}
@@ -443,29 +688,57 @@ const Checkout = () => {
                     >
                       {isOrdering ? (
                         <>
-                          <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                          <svg
+                            className="w-5 h-5 animate-spin"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                          >
+                            <circle
+                              className="opacity-25"
+                              cx="12"
+                              cy="12"
+                              r="10"
+                              stroke="currentColor"
+                              strokeWidth="4"
+                            />
+                            <path
+                              className="opacity-75"
+                              fill="currentColor"
+                              d="M4 12a8 8 0 018-8v8H4z"
+                            />
                           </svg>
                           <span>Đang xử lý...</span>
                         </>
                       ) : (
                         <>
-                          <span className="material-symbols-outlined">account_balance</span>
+                          <span className="material-symbols-outlined">
+                            account_balance
+                          </span>
                           Thanh toán chuyển khoản
                         </>
                       )}
                     </button>
                   </div>
                   <div className="flex items-center justify-center gap-4 grayscale opacity-50">
-                    <span className="material-symbols-outlined text-2xl">credit_card</span>
-                    <span className="material-symbols-outlined text-2xl">account_balance_wallet</span>
-                    <span className="material-symbols-outlined text-2xl">payments</span>
+                    <span className="material-symbols-outlined text-2xl">
+                      credit_card
+                    </span>
+                    <span className="material-symbols-outlined text-2xl">
+                      account_balance_wallet
+                    </span>
+                    <span className="material-symbols-outlined text-2xl">
+                      payments
+                    </span>
                   </div>
                   <p className="text-[10px] text-center text-slate-400 font-medium">
-                    Khi đặt hàng, bạn đồng ý với{' '}
-                    <a className="underline" href="#">Điều khoản dịch vụ</a> và{' '}
-                    <a className="underline" href="#">Chính sách bảo mật</a>{' '}
+                    Khi đặt hàng, bạn đồng ý với{" "}
+                    <a className="underline" href="#">
+                      Điều khoản dịch vụ
+                    </a>{" "}
+                    và{" "}
+                    <a className="underline" href="#">
+                      Chính sách bảo mật
+                    </a>{" "}
                     của chúng tôi. Thanh toán được mã hoá SSL 256-bit.
                   </p>
                 </div>
@@ -475,16 +748,28 @@ const Checkout = () => {
             {/* Trust badges */}
             <div className="mt-6 flex items-center justify-center gap-6 px-4">
               <div className="flex items-center gap-1.5 text-slate-400">
-                <span className="material-symbols-outlined text-lg">verified_user</span>
-                <span className="text-[10px] font-bold uppercase">Thanh Toán Bảo Mật</span>
+                <span className="material-symbols-outlined text-lg">
+                  verified_user
+                </span>
+                <span className="text-[10px] font-bold uppercase">
+                  Thanh Toán Bảo Mật
+                </span>
               </div>
               <div className="flex items-center gap-1.5 text-slate-400">
-                <span className="material-symbols-outlined text-lg">local_shipping</span>
-                <span className="text-[10px] font-bold uppercase">Giao Hàng Nhanh</span>
+                <span className="material-symbols-outlined text-lg">
+                  local_shipping
+                </span>
+                <span className="text-[10px] font-bold uppercase">
+                  Giao Hàng Nhanh
+                </span>
               </div>
               <div className="flex items-center gap-1.5 text-slate-400">
-                <span className="material-symbols-outlined text-lg">assignment_return</span>
-                <span className="text-[10px] font-bold uppercase">Đổi Trả Dễ Dàng</span>
+                <span className="material-symbols-outlined text-lg">
+                  assignment_return
+                </span>
+                <span className="text-[10px] font-bold uppercase">
+                  Đổi Trả Dễ Dàng
+                </span>
               </div>
             </div>
           </aside>
@@ -496,8 +781,12 @@ const Checkout = () => {
         <div className="mx-auto max-w-screen-2xl flex flex-col md:flex-row items-center justify-between gap-4 text-slate-500 text-xs">
           <div className="flex items-center gap-4">
             <span>© 2024 ShopEase Inc. Bảo lưu mọi quyền.</span>
-            <a className="hover:text-primary" href="#">Hỗ trợ</a>
-            <a className="hover:text-primary" href="#">Theo dõi đơn hàng</a>
+            <a className="hover:text-primary" href="#">
+              Hỗ trợ
+            </a>
+            <a className="hover:text-primary" href="#">
+              Theo dõi đơn hàng
+            </a>
           </div>
           <div className="flex items-center gap-6">
             <span className="flex items-center gap-1">
@@ -505,7 +794,9 @@ const Checkout = () => {
               An toàn &amp; Bảo mật
             </span>
             <span className="flex items-center gap-1">
-              <span className="material-symbols-outlined text-sm">language</span>
+              <span className="material-symbols-outlined text-sm">
+                language
+              </span>
               Tiếng Việt
             </span>
           </div>

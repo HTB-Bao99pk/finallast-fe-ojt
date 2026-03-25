@@ -4,7 +4,6 @@ import HomePage from "../pages/HomePage";
 import AboutPage from "../pages/AboutPage";
 import RedeemPoints from "../pages/customer/redeem/RedeemPoints";
 import Checkout from "../pages/customer/payment/Checkout";
-import Invoice from "../pages/customer/payment/Inovice";
 import CustomerDashboard from "../pages/customer/dashboardCustomer";
 import CODOrderDetails from "../pages/customer/CODOrderDetails";
 import MemberShip from "../pages/customer/MemberShip";
@@ -90,10 +89,9 @@ import HomePageCustomer from "../pages/customer/HomePageCustomer";
 import CustomerPortalPage from "@/pages/customer/CustomerPortalPage";
 import MembershipPage from "../pages/customer/MemberShip";
 import NotificationPage from "../pages/customer/Notification";
-import Cart from "../pages/guest/cart/GuestCartPage";
-import GuestCheckoutPage from "../pages/guest/payment/GuestCheckoutPage";
 import MenuPage from "../pages/MenuPage";
 import WarehouseRequests from "../pages/supplier/WarehouseRequests";
+import CustomerCartPage from "../pages/customer/cart/CustomerCartPage";
 
 const MainRoute: React.FC = () => {
   return (
@@ -112,19 +110,19 @@ const MainRoute: React.FC = () => {
         <Route path="/home" element={<HomePage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/menu" element={<MenuPage />} />
-        <Route path="/checkout" element={<GuestCheckoutPage />} />
       </Route>
 
       <Route element={<ProtectedRoute role={["customer"]} />}>
         {/* Customer menu page - standalone without sidebar */}
         <Route path="/customer" element={<HomePageCustomer />} />
+        <Route path="/cart" element={<CustomerCartPage />} />
 
         {/* Customer portal with sidebar */}
         <Route path="/customer/portal" element={<CustomerLayout />}>
           <Route index element={<CustomerDashboard />} />
           <Route path="dashboard" element={<CustomerDashboard />} />
           <Route path="my-portal" element={<CustomerPortalPage />} />
-          <Route path="cart" element={<Cart />} />
+          {/* <Route path="cart" element={<Cart />} /> */}
           <Route path="my-orders" element={<MyOrder />} />
           <Route path="cod-orders-details" element={<CODOrderDetails />} />
           <Route path="track-delivery" element={<TrackDelivery />} />
@@ -138,7 +136,6 @@ const MainRoute: React.FC = () => {
 
         {/* Other customer routes without sidebar */}
         <Route path="/customer/checkout" element={<Checkout />} />
-        <Route path="/invoice" element={<Invoice />} />
         <Route path="/redeem" element={<RedeemPoints />} />
       </Route>
 
