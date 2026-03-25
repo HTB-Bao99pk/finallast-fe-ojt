@@ -17,7 +17,9 @@ import {
   Warehouse,
   History,
   Settings,
+  LogOut,
 } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
 
 type UserRole = "admin" | "staff" | "supplier" | "manager" | "customer";
 
@@ -97,6 +99,7 @@ const roleLabel: Record<UserRole, string> = {
 const SideBar = ({ userRole }: SideBarProps) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const { logout } = useAuth();
 
   const menuItems = useMemo(() => menuByRole[userRole] ?? [], [userRole]);
 
@@ -107,6 +110,11 @@ const SideBar = ({ userRole }: SideBarProps) => {
     }
     // For routes with sub-pages
     return location.pathname === path || location.pathname.startsWith(`${path}/`);
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate("/home");
   };
 
   return (
@@ -148,6 +156,18 @@ const SideBar = ({ userRole }: SideBarProps) => {
             );
           })}
         </nav>
+      </div>
+
+      {/* Logout Button */}
+      <div className="border-t border-gray-200 p-4">
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="flex w-full items-center gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-600 transition-all hover:bg-red-100 hover:shadow-md"
+        >
+          <LogOut size={20} />
+          <span>Logout</span>
+        </button>
       </div>
 
       <div className="border-t border-gray-200 bg-white p-4 text-center text-xs text-gray-500">
