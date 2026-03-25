@@ -23,6 +23,7 @@ import PromotionManagement from "../pages/admin/Promotion/PromotionManagement";
 import LoyaltyPage from "../pages/admin/LoyaltyPage";
 import RewardPage from "../pages/admin/Reward/RewardPage";
 import AdminCustomerListPage from "../pages/admin/customer/AdminCustomerListPage";
+import AdminCustomerDetailPage from "../pages/admin/customer/AdminCustomerDetailPage";
 import Forbidden from "../pages/Forbidden";
 import AdminLayout from "../layouts/admin/AdminLayout";
 import CustomerLayout from "../layouts/customer/CustomerLayout";
@@ -179,6 +180,8 @@ const MainRoute: React.FC = () => {
           <Route path="rewards" element={<RewardPage />} />
           <Route path="redeem" element={<RedemptionHistory />} />
           <Route path="users" element={<AdminCustomerListPage />} />
+          <Route path="users/:customerId/edit" element={<AdminCustomerDetailPage />} />
+          <Route path="users/:customerId/view" element={<AdminCustomerDetailPage />} />
           <Route path="reports" element={<ReportManagerment />} />
           <Route path="notification" element={<Notification />} />
         </Route>
