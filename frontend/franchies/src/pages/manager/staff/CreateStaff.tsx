@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, UserPlus, Mail, Phone, MapPin, Calendar, Users, Lock } from "lucide-react";
+import { ArrowLeft, UserPlus, Mail, Phone, MapPin, Calendar, Users } from "lucide-react";
 import { toast } from "sonner";
-import { createManagerStaff } from "@/services/managerStaffService";
+import { createStaff as createStaffAPI } from "@/services/staffService";
 import { apiUtils } from "@/api/axios";
 
 const maxDob = () => {
@@ -11,20 +11,50 @@ const maxDob = () => {
     return d.toISOString().slice(0, 10);
 };
 
+// Helper to get manager user ID from authentication context
+const getManagerUserId = (): string | null => {
+    try {
+        // Try 'user' first (main auth storage key)
+        const authUser = localStorage.getItem("user");
+        if (authUser) {
+            const user = JSON.parse(authUser);
+            const userId = user?.id || user?.userId || user?.staffId || null;
+            console.log("Found manager ID from 'user' key:", userId);
+            return userId;
+        }
+
+        // Fallback to 'auth_user' if available
+        const altAuthUser = localStorage.getItem("auth_user");
+        if (altAuthUser) {
+            const user = JSON.parse(altAuthUser);
+            const userId = user?.id || user?.userId || user?.staffId || null;
+            console.log("Found manager ID from 'auth_user' key:", userId);
+            return userId;
+        }
+
+        console.warn("No auth user data found in localStorage");
+    } catch (e) {
+        console.error("Failed to get manager user ID:", e);
+    }
+    return null;
+};
+
+// Type definitions
+interface FieldErrors {
+    [key: string]: string;
+}
+
 export default function CreateStaff() {
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
-    const [branches, setBranches] = useState<any[]>([]);
+    const [branches, setBranches] = useState([]);
     const [loadingBranches, setLoadingBranches] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-    
-    // Đã thêm trường password và address để gọi auth-service
     const [form, setForm] = useState({
         name: "",
         email: "",
-        password: "", // Thêm password cho Auth
         phone: "",
-        address: "",  // Thêm address cho Auth
         branchId: "",
         dateOfBirth: "",
         gender: "MALE",
@@ -36,21 +66,34 @@ export default function CreateStaff() {
             try {
                 setLoadingBranches(true);
                 const response = await apiUtils.get("/api/franchise-service/franchises/manager");
+                console.log("Branches API response:", response);
                 const responseData = (response as any)?.data || (response as any)?.result || response;
                 const branchList = responseData?.content || [];
 
+                console.log("Branch list:", branchList);
+
                 if (Array.isArray(branchList)) {
                     const mappedBranches = branchList.map((b: any) => ({
-                        value: b.franchiseId || b.id,
+                        value: b.franchiseId,
                         label: `${b.franchiseName || b.name || "Unknown"} (${b.franchiseCode || b.id})`
                     }));
+                    console.log("Mapped branches:", mappedBranches);
                     setBranches(mappedBranches);
 
+                    // Set first branch as default if available
                     if (mappedBranches.length > 0) {
-                        setForm((prev) => ({ ...prev, branchId: mappedBranches[0].value }));
+                        console.log("Setting default branch to:", mappedBranches[0].value);
+                        setForm((prev) => ({
+                            ...prev,
+                            branchId: mappedBranches[0].value
+                        }));
                     } else {
+                        console.warn("No branches available");
                         toast.error("No branches available. Please contact administrator.");
                     }
+                } else {
+                    console.error("Branch list is not an array:", branchList);
+                    toast.error("Failed to load branches");
                 }
             } catch (err) {
                 console.error("Failed to fetch branches:", err);
@@ -61,74 +104,85 @@ export default function CreateStaff() {
         })();
     }, []);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
         setForm({ ...form, [e.target.name]: e.target.value });
-    };
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        console.log("=== Create Staff Form Submitted ===");
+        console.log("Form data:", form);
 
-        // 1. Validate form
-        if (!form.branchId) return toast.error("Please select a branch");
-        if (!form.name || !form.email || !form.phone || !form.password || !form.dateOfBirth) {
-            return toast.error("Please fill in all required fields");
+        // Validate form
+        if (!form.branchId) {
+            console.warn("Branch ID is empty");
+            toast.error("Please select a branch");
+            return;
+        }
+
+        if (!form.name || !form.email || !form.phone || !form.dateOfBirth) {
+            console.warn("Missing required fields");
+            toast.error("Please fill in all required fields");
+            return;
         }
 
         setLoading(true);
         setFieldErrors({});
+        setError(null);
 
         try {
-            // =====================================================================
-            // TẠO TÀI KHOẢN STAFF VIA MANAGER SERVICE
-            // =====================================================================
-            console.log("🔐 Creating staff account with form data:", {
-                name: form.name,
-                email: form.email,
-                branchId: form.branchId,
-                phone: form.phone,
-            });
-            
-            const response = await createManagerStaff({
-                name: form.name.trim(),
-                email: form.email.trim(),
-                password: form.password,
-                address: form.address.trim(),
-                phone: form.phone.trim(),
-                franchiseId: form.branchId.trim(),
-                gender: form.gender,
-                dateOfBirth: form.dateOfBirth,
-                roleName: "STAFF",
-            });
-            
-            // Kiểm tra response thành công
-            const responseData = response?.data || response?.result || response;
-            console.log("✅ Full response from API:", response);
-            console.log("📦 Extracted response data:", responseData);
-
-            if (!responseData) {
-                throw new Error("Tạo tài khoản không thành công. Vui lòng thử lại!");
+            // Get manager user ID from auth context
+            const managerUserId = getManagerUserId();
+            console.log("Manager User ID:", managerUserId);
+            if (!managerUserId) {
+                console.error("Unable to get manager user ID");
+                toast.error("Unable to determine your user ID. Please log in again.");
+                setLoading(false);
+                return;
             }
 
-            // Validate that the response has necessary fields
-            console.log("📋 Response has ID:", !!responseData?.id || !!responseData?.user?.id);
-            console.log("📊 Response keys:", Object.keys(responseData));
+            // Prepare payload with all required fields matching backend StaffCreateRequest
+            const payload = {
+                name: form.name.trim(),
+                email: form.email.trim(),
+                phone: form.phone.trim(),
+                gender: form.gender.toUpperCase(),
+                dateOfBirth: form.dateOfBirth, // Already in YYYY-MM-DD format from input
+                managerUserId: managerUserId, // Include manager user ID
+                branchId: form.branchId.trim(), // Include branch ID
+            };
 
-            toast.success("✅ Tạo tài khoản nhân viên thành công! Chờ 3 giây để backend xử lý...");
-            
-            // Add a longer delay (3 seconds) to ensure backend persists and syncs data
-            // This gives shift-service time to receive and index the new staff
+            console.log("Submitting staff payload:", JSON.stringify(payload, null, 2));
+            const response = await createStaffAPI(payload);
+            console.log("Staff creation response:", response);
+            console.log("Staff created with ID:", response?.id || "Unknown");
+            toast.success("Staff created successfully!");
+            // Wait a moment for backend to process, then navigate
             setTimeout(() => {
-                console.log("🔄 Redirecting to staff list after 3s sync delay...");
-                navigate("/manager/staff", { replace: true });
-            }, 3000);
-
+                console.log("Navigating to staff list...");
+                navigate("/manager/staff");
+            }, 500);
         } catch (err: any) {
-            console.error("Lỗi quá trình tạo Staff:", err);
-            
+            console.error("=== Error creating staff ===");
+            console.error("Error object:", err);
+            console.error("Error details:", {
+                status: err?.response?.status,
+                statusText: err?.response?.statusText,
+                data: err?.response?.data,
+                message: err?.message,
+            });
+            console.error("Full error object:", err);
+
             // Handle validation errors from backend
             if (err?.response?.status === 400 && err?.response?.data?.fieldErrors) {
                 setFieldErrors(err.response.data.fieldErrors);
-                toast.error("Please check your input and try again.");
+                const errorMessages = Object.entries(err.response.data.fieldErrors)
+                    .map(([key, value]) => `${key}: ${value}`)
+                    .join(", ");
+                toast.error(errorMessages || "Please check your input and try again.");
+            } else if (err?.result && typeof err.result === "object") {
+                setFieldErrors(err.result);
+                const errorMessages = Object.values(err.result).join(", ");
+                toast.error(errorMessages || "Failed to create staff. Please check your input.");
             } else if (err?.response?.data?.message) {
                 toast.error(err.response.data.message);
             } else if (err?.message) {
@@ -152,12 +206,17 @@ export default function CreateStaff() {
                 </button>
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900">Add New Staff</h1>
-                    <p className="text-sm text-gray-500">Tạo tài khoản và hồ sơ làm việc cho nhân viên.</p>
+                    <p className="text-sm text-gray-500">Add new employee to your branch.</p>
                 </div>
             </div>
 
             <form onSubmit={handleSubmit} className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm space-y-6">
-                
+                {error && (
+                    <div className="p-4 bg-red-50 border-l-4 border-red-500 text-red-700 rounded-r-lg text-sm font-medium">
+                        ? {error}
+                    </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-6">
                     <div className="col-span-2 md:col-span-1">
                         <label className={labelCls}>Full Name <span className="text-red-500">*</span></label>
@@ -181,7 +240,7 @@ export default function CreateStaff() {
 
                 <div className="grid grid-cols-2 gap-6">
                     <div className="col-span-2 md:col-span-1">
-                        <label className={labelCls}>Email (Dùng đăng nhập) <span className="text-red-500">*</span></label>
+                        <label className={labelCls}>Email <span className="text-red-500">*</span></label>
                         <div className="relative">
                             <Mail className="absolute left-3 top-2.5 text-gray-400" size={17} />
                             <input name="email" type="email" required value={form.email} onChange={handleChange} className={inputCls} placeholder="abc@gmail.com" />
@@ -189,21 +248,17 @@ export default function CreateStaff() {
                         {fieldErrors.email && <p className="mt-1 text-xs text-red-500 font-medium">{fieldErrors.email}</p>}
                     </div>
                     <div className="col-span-2 md:col-span-1">
-                        <label className={labelCls}>Mật khẩu khởi tạo <span className="text-red-500">*</span></label>
-                        <div className="relative">
-                            <Lock className="absolute left-3 top-2.5 text-gray-400" size={17} />
-                            <input name="password" type="password" required value={form.password} onChange={handleChange} className={inputCls} placeholder="Ít nhất 6 ký tự" minLength={6} />
-                        </div>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-6">
-                    <div className="col-span-2 md:col-span-1">
                         <label className={labelCls}>Phone Number <span className="text-red-500">*</span></label>
                         <div className="relative">
                             <Phone className="absolute left-3 top-2.5 text-gray-400" size={17} />
                             <input
-                                name="phone" required value={form.phone} onChange={handleChange} className={inputCls} placeholder="09xxxxxxxx" maxLength={10}
+                                name="phone"
+                                required
+                                value={form.phone}
+                                onChange={handleChange}
+                                className={inputCls}
+                                placeholder="09xxxxxxxx"
+                                maxLength={10}
                                 onInput={(e) => {
                                     const target = e.target as HTMLInputElement;
                                     target.value = target.value.replace(/\D/g, "");
@@ -211,14 +266,8 @@ export default function CreateStaff() {
                                 }}
                             />
                         </div>
+                        <p className="text-xs text-gray-400 mt-1">Format: 03/05/07/08/09xxxxxxxx</p>
                         {fieldErrors.phone && <p className="mt-1 text-xs text-red-500 font-medium">{fieldErrors.phone}</p>}
-                    </div>
-                    <div className="col-span-2 md:col-span-1">
-                        <label className={labelCls}>Địa chỉ</label>
-                        <div className="relative">
-                            <MapPin className="absolute left-3 top-2.5 text-gray-400" size={17} />
-                            <input name="address" type="text" value={form.address} onChange={handleChange} className={inputCls} placeholder="Nhập địa chỉ..." />
-                        </div>
                     </div>
                 </div>
 
@@ -240,13 +289,20 @@ export default function CreateStaff() {
                                     <option>Loading branches...</option>
                                 </select>
                             ) : (
-                                <select name="branchId" value={form.branchId} onChange={handleChange} required className={`${inputCls} bg-white appearance-none`}>
-                                    {branches.length === 0 && <option value="">Select a branch</option>}
+                                <select
+                                    name="branchId"
+                                    value={form.branchId}
+                                    onChange={handleChange}
+                                    required
+                                    className={`${inputCls} bg-white appearance-none`}
+                                >
+                                    <option value="">Select a branch</option>
                                     {branches.map((b) => (
                                         <option key={b.value} value={b.value}>{b.label}</option>
                                     ))}
                                 </select>
                             )}
+                            {!form.branchId && <p className="text-xs text-red-500 font-medium mt-1">Branch is required</p>}
                         </div>
                     </div>
                 </div>
@@ -256,10 +312,11 @@ export default function CreateStaff() {
                         Cancel
                     </button>
                     <button type="submit" disabled={loading} className="px-5 py-2.5 text-sm font-bold bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50 transition-colors">
-                        {loading ? "Processing..." : "Create Account & Staff"}
+                        {loading ? "Saving..." : "Create Staff"}
                     </button>
                 </div>
             </form>
         </div>
     );
 }
+

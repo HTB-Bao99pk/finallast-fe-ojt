@@ -2,6 +2,7 @@ import { apiUtils } from '../api/axios';
 
 const DEFAULT_BRANCH_ID = 'BR-001';
 const STAFF_BASE_CANDIDATES = ['/api/shift-service/staffs', '/api/staffs'];
+const CREATE_ACCOUNT_URL = '/api/auth-service/users/create-account';
 
 type Staff = Record<string, unknown>;
 
@@ -16,6 +17,37 @@ type Paginated<T> = {
 type ApiResponse<T> = {
   data?: T;
   result?: T;
+} & Record<string, unknown>;
+
+type CreateAccountPayload = {
+  email: string;
+  name: string;
+  address: string;
+  phone: string;
+  franchiseId: string;
+  roleName: string;
+};
+
+type CreateAccountData = {
+  id?: string;
+  userId?: string;
+  franchiseId?: string;
+  name?: string;
+  email?: string;
+  address?: string;
+  phone?: string;
+  status?: string;
+  marketingOptin?: boolean;
+  isFirstLogin?: boolean;
+  role?: string;
+} & Record<string, unknown>;
+
+type CreateAccountResult = {
+  statusCode?: number;
+  success?: boolean;
+  message?: string;
+  data?: CreateAccountData;
+  result?: CreateAccountData;
 } & Record<string, unknown>;
 
 function getBranchId(): string {
@@ -147,6 +179,16 @@ export async function createStaff(
       apiUtils.post<ApiResponse<Staff>>(base, body)
     );
     return handleResponse<Staff>(res);
+  } catch (error: unknown) {
+    normalizeError(error);
+  }
+}
+
+export async function createAccountForStaff(
+  payload: CreateAccountPayload
+): Promise<CreateAccountResult> {
+  try {
+    return await apiUtils.post<CreateAccountResult>(CREATE_ACCOUNT_URL, payload);
   } catch (error: unknown) {
     normalizeError(error);
   }
