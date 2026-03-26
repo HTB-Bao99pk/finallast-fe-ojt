@@ -46,7 +46,7 @@ export interface CreateWarehouseRequestPayload {
   createdDate?: string;
   updatedDate?: string;
   franchiseId?: string | null;
-  supplierId?: number | null;
+  supplierId?: string | null;
   quantity: number;
   itemName: string;
   totalPrice: number;

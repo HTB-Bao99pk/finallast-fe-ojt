@@ -14,7 +14,7 @@ type WarehouseRequest = {
   totalPrice?: number;
   rejectReason?: string;
   franchiseId?: string | number;
-  supplierId?: string | number;
+  supplierId?: string;
 };
 
 type RequestsResponseShape = {
@@ -53,15 +53,17 @@ const isZeroLike = (value: unknown): boolean => {
   if (value === null || value === undefined) return true;
   if (typeof value === "number") return value === 0;
   const normalized = String(value).trim();
-  return normalized === "" || normalized === "0";
+  return (
+    normalized === "" ||
+    normalized === "0" ||
+    normalized.toLowerCase() === "00000000-0000-0000-0000-000000000000"
+  );
 };
 
 export default function WarehouseRequests() {
   const { currentUser } = useAuth();
   // Must use supplier profile id from /api/suppliers/account/{accountId} -> result.id
-  const currentSupplierId = currentUser?.supplierId
-    ? String(currentUser.supplierId)
-    : "";
+  const currentSupplierId = currentUser?.supplierId ? String(currentUser.supplierId).trim().toLowerCase() : "";
 
   const [requests, setRequests] = useState<WarehouseRequest[]>([]);
   const [loading, setLoading] = useState(false);
@@ -80,7 +82,7 @@ export default function WarehouseRequests() {
       toDate.setHours(23, 59, 59, 0);
 
       const res = (await getRequests({
-        type: "EXPORT",
+        type: "IMPORT",
         status: "PENDING",
         fromDate: toDateTimeParam(fromDate),
         toDate: toDateTimeParam(toDate),
@@ -96,13 +98,12 @@ export default function WarehouseRequests() {
 
       const supplierChannelOnly = list.filter((item) => {
         const hasSupplierId = !isZeroLike(item?.supplierId);
-        const isWarehouseToSupplierFlow = isZeroLike(item?.franchiseId);
-        return hasSupplierId && isWarehouseToSupplierFlow;
+        return hasSupplierId;
       });
 
-      const normalizedCurrentSupplierId = currentSupplierId.trim();
+      const normalizedCurrentSupplierId = currentSupplierId;
       const filteredBySupplier = normalizedCurrentSupplierId
-        ? supplierChannelOnly.filter((item) => String(item?.supplierId ?? "") === normalizedCurrentSupplierId)
+        ? supplierChannelOnly.filter((item) => String(item?.supplierId ?? "").trim().toLowerCase() === normalizedCurrentSupplierId)
         : supplierChannelOnly;
 
       setRequests(filteredBySupplier as WarehouseRequest[]);

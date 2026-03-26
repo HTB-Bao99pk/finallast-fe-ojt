@@ -1,7 +1,7 @@
 import { apiUtils } from '../api/axios';
 
 const DEFAULT_BRANCH_ID = 'BR-001';
-const STAFF_BASE_CANDIDATES = ['/api/staffs', '/api/shift-service/staffs'];
+const STAFF_BASE_CANDIDATES = ['/api/shift-service/staffs', '/api/staffs'];
 
 type Staff = Record<string, unknown>;
 
@@ -99,14 +99,11 @@ export async function getAllStaffs(
   page = 0,
   size = 10
 ): Promise<Paginated<Staff>> {
-  const branchId = getBranchId();
-
   try {
     const res = await requestWithStaffBase((base) =>
       apiUtils.get<ApiResponse<Paginated<Staff>>>(base, {
         page,
         size,
-        branchId,
       })
     );
 
