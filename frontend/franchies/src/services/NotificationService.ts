@@ -3,8 +3,6 @@ import {
   NOTIFICATION_BASE_URL,
   NOTIFICATION_LOGS_URL,
   NOTIFICATION_LOGS_STATS_URL,
-  NOTIFICATION_LOGS_BY_STATUS_URL,
-  NOTIFICATION_LOGS_BY_TYPE_URL,
   NOTIFICATION_LOGS_BY_EMAIL_URL,
 } from "../constants/apiEndPoint";
 
@@ -61,6 +59,19 @@ export interface EmailStats {
 }
 
 /**
+ * Email Template Interface
+ */
+export interface EmailTemplate {
+  id: number;
+  type: string;
+  subject: string;
+  title: string;
+  message: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
  * Query Parameters Interface
  */
 export interface EmailLogsParams {
@@ -110,48 +121,6 @@ const notificationService = {
   },
 
   /**
-   * Lấy email logs theo loại
-   * @param type - Loại email (REGISTER_SUCCESS, PAYMENT_SUCCESS, ...)
-   * @param params - Query parameters: page, size
-   * @returns Promise với danh sách email logs theo loại
-   */
-  async getLogsByType(
-    type: string,
-    params?: { page?: number; size?: number }
-  ): Promise<PaginatedEmailLogs> {
-    const queryParams = new URLSearchParams();
-    queryParams.append("type", type);
-    
-    if (params?.page !== undefined) queryParams.append("page", params.page.toString());
-    if (params?.size !== undefined) queryParams.append("size", params.size.toString());
-
-    const url = `${NOTIFICATION_LOGS_BY_TYPE_URL}?${queryParams.toString()}`;
-    const response = await apiUtils.get<PaginatedEmailLogs>(url);
-    return response?.data ?? response;
-  },
-
-  /**
-   * Lấy email logs theo trạng thái
-   * @param status - Trạng thái (SUCCESS, FAIL)
-   * @param params - Query parameters: page, size
-   * @returns Promise với danh sách email logs theo trạng thái
-   */
-  async getLogsByStatus(
-    status: "SUCCESS" | "FAIL",
-    params?: { page?: number; size?: number }
-  ): Promise<PaginatedEmailLogs> {
-    const queryParams = new URLSearchParams();
-    queryParams.append("status", status);
-    
-    if (params?.page !== undefined) queryParams.append("page", params.page.toString());
-    if (params?.size !== undefined) queryParams.append("size", params.size.toString());
-
-    const url = `${NOTIFICATION_LOGS_BY_STATUS_URL}?${queryParams.toString()}`;
-    const response = await apiUtils.get<PaginatedEmailLogs>(url);
-    return response?.data ?? response;
-  },
-
-  /**
    * Lấy email logs theo email address
    * @param email - Email address
    * @param params - Query parameters: page, size
@@ -170,6 +139,15 @@ const notificationService = {
     const url = `${NOTIFICATION_LOGS_BY_EMAIL_URL}?${queryParams.toString()}`;
     const response = await apiUtils.get<PaginatedEmailLogs>(url);
     return response?.data ?? response;
+  },
+
+  /**
+   * Lấy danh sách tất cả email templates
+   * @returns Promise với response chứa danh sách email templates
+   */
+  async getTemplates(): Promise<EmailTemplate[]> {
+    const response = await apiUtils.get<EmailTemplate[]>(`${NOTIFICATION_BASE_URL}/templates`);
+    return response?.data ?? response ?? [];
   },
 
   /**
