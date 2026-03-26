@@ -24,9 +24,12 @@ export interface Product {
   updatedAt: string;
 }
 
+// Backend returns VariantMenuResponse with "variantId" field (not "id")
 export interface ProductVariant {
-  id: string;
+  id?: string;              // Fallback compatibility
+  variantId?: string;       // ✅ Real field from backend VariantMenuResponse
   variantName: string;
+  name?: string;            // Fallback compatibility
   price: number;
 }
 
@@ -85,17 +88,98 @@ function buildProductsQuery(params: GetProductsParams = {}) {
 
 export async function getProducts(params: GetProductsParams = {}) {
   const query = buildProductsQuery(params);
-  return http(`/products?${query}`, { skipAuth: true }) as Promise<ProductPageResponse>;
+  console.log('🔍 getProducts - Making API call with query:', query);
+  console.log('🔍 Full URL will be:', `/products?${query}`);
+
+  try {
+    const response = await http(`/products?${query}`, {
+      skipAuth: true
+    }) as ProductPageResponse;
+
+    console.log('✅ getProducts - Success response:', response);
+    return response;
+  } catch (error: any) {
+    console.error('❌ getProducts - API call failed:', {
+      status: error?.status,
+      message: error?.message,
+      stack: error?.stack
+    });
+
+    // Enhanced error handling for different scenarios
+    if (error?.status === 500) {
+      console.error('🔥 Server Error - Backend service may be down or database connection failed');
+      throw new Error('Backend service unavailable. Please check if product-service is running on port 8181.');
+    } else if (error?.status === 503) {
+      console.error('🚫 Service Unavailable - Backend service is not responding');
+      throw new Error('Product service is temporarily unavailable.');
+    } else if (error?.status === 0 || error?.message?.includes('network')) {
+      console.error('🌐 Network Error - Cannot connect to backend service');
+      throw new Error('Network error. Please check your connection and verify backend service is running.');
+    }
+
+    throw error;
+  }
 }
 
 export async function getProductById(id: string) {
-  return http(`/products/${id}`, { skipAuth: true }) as Promise<Product>;
+  console.log('🔍 getProductById - Fetching product details for ID:', id);
+  console.log('🔍 Full URL will be:', `/products/${id}`);
+
+  try {
+    const response = await http(`/products/${id}`, { skipAuth: true }) as Product;
+    console.log('✅ getProductById - Success response:', response);
+    return response;
+  } catch (error: any) {
+    console.error('❌ getProductById - API call failed:', {
+      status: error?.status,
+      message: error?.message,
+      productId: id
+    });
+
+    if (error?.status === 404) {
+      console.error('🔍 Product not found with ID:', id);
+      throw new Error(`Product with ID "${id}" not found.`);
+    } else if (error?.status === 500) {
+      console.error('🔥 Server Error - Database or backend service issue');
+      throw new Error('Backend service error. Please check if product-service and database are running.');
+    }
+
+    throw error;
+  }
 }
 
 export async function getProductVariants(productId: string) {
-  return http(`/products/${productId}/variants`, {
-    skipAuth: true,
-  }) as Promise<ProductVariant[]>;
+  console.log('🔍 getProductVariants called for productId:', productId);
+  console.log('🔍 Request URL:', `/products/${productId}/variants`);
+
+  try {
+    const response = await http(`/products/${productId}/variants`, {
+      skipAuth: true,
+    }) as ProductVariant[];
+
+    console.log('🔍 Raw backend response:', response);
+
+    // ✅ Debug: Log each variant in detail
+    if (response && Array.isArray(response)) {
+      response.forEach((variant, index) => {
+        console.log(`🔍 Variant ${index + 1} detailed structure:`, {
+          rawVariant: variant,
+          keys: Object.keys(variant),
+          values: Object.values(variant),
+          variantId_field: variant.variantId,
+          id_field: variant.id,
+          variantName_field: variant.variantName,
+          name_field: variant.name,
+          price_field: variant.price
+        });
+      });
+    }
+
+    return response;
+  } catch (error) {
+    console.error('❌ Error in getProductVariants:', error);
+    throw error;
+  }
 }
 
 export async function createProduct(data: ProductCreateRequest): Promise<ProductResponse> {
@@ -159,4 +243,69 @@ export async function updateProductById(
       'Unable to update product.';
     throw new Error(errMsg);
   }
+}
+
+// Health check functions for debugging
+export async function checkBackendHealth() {
+  console.log('🏥 Checking backend service health...');
+
+  try {
+    // Test basic connectivity
+    const response = await http('/products?page=0&size=1', { skipAuth: true });
+    console.log('✅ Backend service is responsive');
+    return { status: 'healthy', message: 'Backend service is running' };
+  } catch (error: any) {
+    console.error('❌ Backend health check failed:', error);
+
+    if (error?.status === 500) {
+      return {
+        status: 'error',
+        message: 'Backend service is running but database connection failed',
+        details: 'Check PostgreSQL database connection'
+      };
+    } else if (error?.status === 0 || !error?.status) {
+      return {
+        status: 'error',
+        message: 'Cannot connect to backend service',
+        details: 'Check if product-service is running on port 8181'
+      };
+    } else {
+      return {
+        status: 'error',
+        message: `Backend responded with error: ${error?.status}`,
+        details: error?.message || 'Unknown error'
+      };
+    }
+  }
+}
+
+// Test specific endpoints
+export async function testProductEndpoints() {
+  console.log('🧪 Testing product service endpoints...');
+
+  const tests = [
+    { name: 'Products List', endpoint: '/products?page=0&size=5' },
+    { name: 'Product Categories', endpoint: '/products/menu' }
+  ];
+
+  const results = [];
+
+  for (const test of tests) {
+    try {
+      console.log(`📋 Testing ${test.name}...`);
+      await http(test.endpoint, { skipAuth: true });
+      console.log(`✅ ${test.name}: PASS`);
+      results.push({ name: test.name, status: 'PASS' });
+    } catch (error: any) {
+      console.error(`❌ ${test.name}: FAIL -`, error?.message);
+      results.push({
+        name: test.name,
+        status: 'FAIL',
+        error: error?.message,
+        statusCode: error?.status
+      });
+    }
+  }
+
+  return results;
 }

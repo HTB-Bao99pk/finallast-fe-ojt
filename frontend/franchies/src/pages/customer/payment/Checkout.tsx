@@ -1,24 +1,10 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import invoiceService from "../../../services/InvoiceService";
 import PaymentService from "../../../services/PaymentService";
 import type { Invoice } from "../../../types/Invoice";
-
-// Helper to get user UUID from auth context
-const getUserId = (user: any): string | null => {
-  const rawUser = user?.raw as Record<string, unknown> | undefined;
-  const nestedRawUser =
-    (rawUser?.user as Record<string, unknown> | undefined) ?? {};
-
-  return (
-    (typeof rawUser?.userId === "string" && rawUser.userId) ||
-    (typeof rawUser?.id === "string" && rawUser.id) ||
-    (typeof nestedRawUser.userId === "string" && nestedRawUser.userId) ||
-    (typeof nestedRawUser.id === "string" && nestedRawUser.id) ||
-    null
-  );
-};
+import { extractUserId, getStoredToken, clearAuthStorage } from "../../../utils/authHelpers";
 
 const Checkout = () => {
   const navigate = useNavigate();
@@ -39,7 +25,12 @@ const Checkout = () => {
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const userId = getUserId(user);
+  // Memoize userId to prevent unnecessary recalculations
+  const userId = useMemo(() => extractUserId(user), [user]);
+
+  // Memoize auth checks
+  const hasValidToken = useMemo(() => !!getStoredToken(), []);
+  const shouldShowLoginPrompt = !isAuthenticated && !hasValidToken && !userId;
 
   const availableCoupons = [
     {
@@ -83,8 +74,8 @@ const Checkout = () => {
 
   const formatVND = (amount: number) => amount.toLocaleString("vi-VN");
 
-  // Early return nếu chưa authenticated
-  if (!isAuthenticated || !userId) {
+  // Early return nếu thực sự chưa authenticated
+  if (shouldShowLoginPrompt) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -114,7 +105,31 @@ const Checkout = () => {
   // Initialize invoice on mount
   useEffect(() => {
     const initializeInvoice = async () => {
-      if (!userId) return;
+      // Use memoized userId or try fallback only if needed
+      let effectiveUserId = userId;
+
+      if (!effectiveUserId && hasValidToken) {
+        // Try to get user ID from stored user data as fallback
+        const storedUser = localStorage.getItem('user') || sessionStorage.getItem('user');
+        if (storedUser) {
+          try {
+            const parsed = JSON.parse(storedUser);
+            effectiveUserId = parsed.id || parsed.userId || parsed.staffId;
+            if (process.env.NODE_ENV === 'development') {
+              console.log("[Checkout] Using fallback user ID:", effectiveUserId);
+            }
+          } catch (e) {
+            console.error("[Checkout] Failed to parse stored user:", e);
+          }
+        }
+      }
+
+      if (!effectiveUserId) {
+        console.error("[Checkout] No user ID available, cannot initialize invoice");
+        alert("Không thể xác định thông tin người dùng. Vui lòng đăng nhập lại.");
+        navigate("/login", { replace: true });
+        return;
+      }
 
       try {
         setIsLoading(true);
@@ -123,22 +138,40 @@ const Checkout = () => {
         const existingInvoiceId = location.state?.invoiceId;
         if (existingInvoiceId && typeof existingInvoiceId === "string") {
           // Load existing invoice
+          if (process.env.NODE_ENV === 'development') {
+            console.log("[Checkout] Loading existing invoice:", existingInvoiceId);
+          }
           const data = await invoiceService.getInvoice(existingInvoiceId);
           setInvoice(data);
           setInvoiceId(existingInvoiceId);
         } else {
           // Create new invoice from cart
+          if (process.env.NODE_ENV === 'development') {
+            console.log("[Checkout] Creating new invoice for customer:", effectiveUserId);
+          }
           setIsCreatingInvoice(true);
           const newInvoice = await invoiceService.createInvoice({
-            customerId: userId,
+            customerId: effectiveUserId,
           });
           setInvoice(newInvoice);
           setInvoiceId(newInvoice.id);
           setIsCreatingInvoice(false);
         }
-      } catch (error) {
+      } catch (error: any) {
         console.error("Error initializing invoice:", error);
-        // If cart is empty or error, redirect back
+
+        // Check if it's a 401 error
+        if (error?.response?.status === 401 || error?.status === 401) {
+          console.error("[Checkout] 401 Unauthorized - token may be invalid or expired");
+          alert("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+          // Use centralized clearAuthStorage
+          clearAuthStorage();
+          navigate("/login", { replace: true });
+          return;
+        }
+
+        // For other errors, redirect back to cart
+        alert("Không thể tải thông tin hóa đơn. Vui lòng thử lại.");
         navigate("/cart", { replace: true });
       } finally {
         setIsLoading(false);
@@ -146,7 +179,7 @@ const Checkout = () => {
     };
 
     initializeInvoice();
-  }, [userId, location.state, navigate]);
+  }, [userId, hasValidToken, location.state, navigate]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {

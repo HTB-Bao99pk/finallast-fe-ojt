@@ -165,6 +165,8 @@ export async function http(path: string, options: HttpOptions = {}) {
     const res = await fetch(url, {
       ...options,
       headers,
+      // Add 15 second timeout to prevent hanging requests
+      signal: AbortSignal.timeout(15000),
     });
 
     if (res.status === 404) {

@@ -5,6 +5,7 @@ import type {
 } from "axios";
 import { API_GATEWAY } from "../constants/api";
 import { toAppError } from "../utils/errorMessage";
+import { getStoredToken, clearAuthStorage, isProtectedPath } from "../utils/authHelpers";
 
 const apiUrl = import.meta.env.DEV ? "/api" : API_GATEWAY;
 
@@ -40,39 +41,7 @@ function resolveFallbackPath(url: string): string | null {
   return null;
 }
 
-// 👉 lấy token
-function getStoredToken(): string | null {
-  const directToken =
-    globalThis.localStorage?.getItem("accessToken") ??
-    globalThis.localStorage?.getItem("token") ??
-    globalThis.localStorage?.getItem("auth_token") ??
-    globalThis.sessionStorage?.getItem("accessToken") ??
-    globalThis.sessionStorage?.getItem("token") ??
-    globalThis.sessionStorage?.getItem("auth_token");
-
-  if (directToken) return directToken;
-
-  const rawUser =
-    globalThis.localStorage?.getItem("auth_user") ??
-    globalThis.localStorage?.getItem("user") ??
-    globalThis.sessionStorage?.getItem("auth_user") ??
-    globalThis.sessionStorage?.getItem("user");
-
-  if (!rawUser) return null;
-
-  try {
-    const user = JSON.parse(rawUser);
-    return (
-      user.token ||
-      user.accessToken ||
-      user.raw?.token ||
-      user.raw?.accessToken ||
-      null
-    );
-  } catch {
-    return null;
-  }
-}
+// 👉 lấy token - now using centralized version from authHelpers
 
 const api = axios.create({
   baseURL: apiUrl,
@@ -116,14 +85,45 @@ api.interceptors.request.use(
         fullUrl,
       );
 
+    const isCartEndpoint = /\/products\/cart/i.test(fullUrl);
+
     if (skipAuth) {
       // Allow caller-provided Authorization for special flows.
       if (!manualAuthorization) {
         delete config.headers["Authorization"];
         delete config.headers["authorization"];
       }
-    } else if (token && !isPublicAuthEndpoint) {
-      config.headers["Authorization"] = `Bearer ${token}`;
+    } else if ((token && !isPublicAuthEndpoint) || isCartEndpoint) {
+      // Add Authorization header if we have a token and it's not a public auth endpoint
+      if (token && !isPublicAuthEndpoint) {
+        config.headers["Authorization"] = `Bearer ${token}`;
+      }
+
+      // Add custom headers for backend authentication (required for cart endpoints)
+      try {
+        // Try to get user info from localStorage
+        const userStr = globalThis.localStorage?.getItem("user") || globalThis.localStorage?.getItem("auth_user");
+        if (userStr) {
+          const user = JSON.parse(userStr);
+          const userId = user?.id || user?.staffId || user?.raw?.userId || user?.raw?.id;
+          const userRole = user?.role || "CUSTOMER";
+          const userName = user?.username || user?.name || "Unknown";
+
+          if (userId) {
+            config.headers["X-User-Id"] = String(userId);
+            config.headers["X-User-Role"] = String(userRole).toUpperCase().replace(/^ROLE_/, "");
+            config.headers["X-User-Name"] = String(userName);
+
+            console.log(`🔑 Adding auth headers for ${isCartEndpoint ? 'cart' : 'API'} request:`, {
+              'X-User-Id': String(userId),
+              'X-User-Role': String(userRole).toUpperCase().replace(/^ROLE_/, ""),
+              'X-User-Name': String(userName)
+            });
+          }
+        }
+      } catch (error) {
+        console.warn("Failed to add custom auth headers:", error);
+      }
     } else {
       delete config.headers["Authorization"];
       delete config.headers["authorization"];
@@ -157,22 +157,31 @@ api.interceptors.response.use(
         skipGlobalErrorLog = skipRedirect;
 
         if (!skipRedirect) {
-          [
-            "token",
-            "accessToken",
-            "auth_token",
-            "refreshToken",
-            "refresh_token",
-            "auth_user",
-            "user",
-            "auth_expires_in",
-          ].forEach((key) => {
-            globalThis.localStorage?.removeItem(key);
-            globalThis.sessionStorage?.removeItem(key);
+          // Log để debug
+          console.warn("[Axios] 401 Unauthorized detected", {
+            url: error.config?.url,
+            method: error.config?.method,
+            hasToken: !!getStoredToken(),
+            pathname: globalThis.location?.pathname,
           });
 
-          if (globalThis.location && globalThis.location.pathname !== "/login") {
-            globalThis.location.href = "/login";
+          // Use centralized protected path checking
+          const currentPath = globalThis.location?.pathname;
+          const isProtectedRoute = isProtectedPath(currentPath);
+
+          if (!isProtectedRoute) {
+            // Use centralized auth storage clearing
+            clearAuthStorage();
+
+            if (globalThis.location && globalThis.location.pathname !== "/login") {
+              globalThis.location.href = "/login";
+            }
+          } else {
+            // Nếu ở protected path, log warning và để ProtectedRoute handle
+            console.warn(
+              "[Axios] 401 on protected path - letting ProtectedRoute handle it",
+              currentPath
+            );
           }
         }
       }

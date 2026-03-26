@@ -26,6 +26,135 @@ export const pickRoleFromList = (list: unknown): string | null => {
   return null;
 };
 
+// =================== USER ID EXTRACTION ===================
+
+/**
+ * Centralized user ID extraction utility to replace all scattered getUserId functions
+ */
+export const extractUserId = (user: any): string | null => {
+  if (!user) return null;
+
+  // Try direct fields first (from AuthContext user object)
+  if (typeof user.id === "string" && user.id.trim()) return user.id;
+  if (typeof user.staffId === "string" && user.staffId.trim()) return user.staffId;
+
+  // Try raw object (from API response)
+  const rawUser = user?.raw as Record<string, unknown> | undefined;
+  if (rawUser) {
+    // Try direct fields in raw
+    if (typeof rawUser.userId === "string" && rawUser.userId.trim()) return rawUser.userId;
+    if (typeof rawUser.id === "string" && rawUser.id.trim()) return rawUser.id;
+
+    // Try nested user object
+    const nestedRawUser = rawUser?.user as Record<string, unknown> | undefined;
+    if (nestedRawUser) {
+      if (typeof nestedRawUser.userId === "string" && nestedRawUser.userId.trim()) return nestedRawUser.userId;
+      if (typeof nestedRawUser.id === "string" && nestedRawUser.id.trim()) return nestedRawUser.id;
+    }
+
+    // Try data.data structure (common in API responses)
+    const dataData = rawUser?.data as Record<string, unknown> | undefined;
+    if (dataData && typeof dataData.userId === "string" && dataData.userId.trim()) return dataData.userId;
+  }
+
+  return null;
+};
+
+// =================== TOKEN MANAGEMENT ===================
+
+export const AUTH_STORAGE_KEYS = [
+  "token",
+  "accessToken",
+  "auth_token",
+  "refreshToken",
+  "refresh_token",
+  "auth_user",
+  "user",
+  "auth_expires_in",
+  "role"
+] as const;
+
+/**
+ * Centralized auth storage clearing to replace scattered implementations
+ */
+export const clearAuthStorage = (): void => {
+  AUTH_STORAGE_KEYS.forEach((key) => {
+    try {
+      globalThis.localStorage?.removeItem(key);
+      globalThis.sessionStorage?.removeItem(key);
+    } catch {
+      // Ignore storage errors
+    }
+  });
+
+  // Also clear cookies
+  try {
+    document.cookie = 'auth_token=; Max-Age=0; path=/';
+    document.cookie = 'refresh_token=; Max-Age=0; path=/';
+  } catch {
+    // Ignore cookie errors
+  }
+};
+
+/**
+ * Centralized token retrieval to replace scattered getStoredToken implementations
+ */
+export const getStoredToken = (): string | null => {
+  const directToken =
+    globalThis.localStorage?.getItem("accessToken") ??
+    globalThis.localStorage?.getItem("token") ??
+    globalThis.localStorage?.getItem("auth_token") ??
+    globalThis.sessionStorage?.getItem("accessToken") ??
+    globalThis.sessionStorage?.getItem("token") ??
+    globalThis.sessionStorage?.getItem("auth_token");
+
+  if (directToken) return directToken;
+
+  // Try to get from user object
+  const rawUser =
+    globalThis.localStorage?.getItem("auth_user") ??
+    globalThis.localStorage?.getItem("user") ??
+    globalThis.sessionStorage?.getItem("auth_user") ??
+    globalThis.sessionStorage?.getItem("user");
+
+  if (!rawUser) return null;
+
+  try {
+    const user = JSON.parse(rawUser);
+    return (
+      user.token ||
+      user.accessToken ||
+      user.raw?.token ||
+      user.raw?.accessToken ||
+      null
+    );
+  } catch {
+    return null;
+  }
+};
+
+// =================== PROTECTED ROUTES ===================
+
+export const PROTECTED_ROUTE_PATTERNS = [
+  "/customer/checkout",
+  "/customer/portal",
+  "/cart",
+  "/admin",
+  "/manager",
+  "/staff",
+  "/supplier",
+] as const;
+
+/**
+ * Centralized protected path checking
+ */
+export const isProtectedPath = (pathname?: string): boolean => {
+  if (!pathname) return false;
+  return PROTECTED_ROUTE_PATTERNS.some(path => pathname.startsWith(path));
+};
+
+// =================== JWT UTILITIES ===================
+
 export type JwtPayload = {
   role?: string;
   permissions?: string[];

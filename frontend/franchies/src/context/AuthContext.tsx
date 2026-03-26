@@ -2,7 +2,7 @@
 import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { http } from '../api/axios';
 import { CUSTOMER_ENGAGEMENT_REGISTER_URL } from '../constants/apiEndPoints';
-import { getRoleFromToken, parseLoginResponse } from '../utils/authHelpers';
+import { getRoleFromToken, parseLoginResponse, clearAuthStorage } from '../utils/authHelpers';
 
 type AuthUser = {
   id?: string | number | null;
@@ -250,23 +250,8 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     setUser(null);
     setRole('CUSTOMER');
 
-    try {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('user');
-      localStorage.removeItem('role');
-    } catch {
-      // ignore
-    }
-
-    try {
-      sessionStorage.removeItem('accessToken');
-      sessionStorage.removeItem('refreshToken');
-      sessionStorage.removeItem('user');
-      sessionStorage.removeItem('role');
-    } catch {
-      // ignore
-    }
+    // Use centralized auth storage clearing
+    clearAuthStorage();
 
     try {
       if (http?.defaults?.headers) {
@@ -277,13 +262,6 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       }
     } catch (e) {
       console.error('Failed to clear Authorization header:', e);
-    }
-
-    try {
-      document.cookie = 'auth_token=; Max-Age=0; path=/';
-      document.cookie = 'refresh_token=; Max-Age=0; path=/';
-    } catch {
-      // ignore
     }
   }, []);
 
