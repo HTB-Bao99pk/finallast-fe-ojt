@@ -93,6 +93,10 @@ export function Notification() {
   const [selected, setSelected] = useState<AdminNotification | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ step: 1 | 2; id: number } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteTemplateConfirm, setDeleteTemplateConfirm] = useState<{ step: 1 | 2; id: number } | null>(null);
+  const [deletingTemplate, setDeletingTemplate] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<EmailTemplate | null>(null);
+  const [updatingTemplate, setUpdatingTemplate] = useState(false);
 
   const PAGE_SIZE = 10;
   const totalPages = Math.ceil(logs.length / PAGE_SIZE);
@@ -198,6 +202,66 @@ export function Notification() {
 
   const handleCancelDelete = () => {
     setDeleteConfirm(null);
+  };
+
+  const handleDeleteTemplateClick = (id: number) => {
+    setDeleteTemplateConfirm({ step: 1, id });
+  };
+
+  const handleConfirmDeleteTemplate = async () => {
+    if (!deleteTemplateConfirm) return;
+
+    if (deleteTemplateConfirm.step === 1) {
+      setDeleteTemplateConfirm({ step: 2, id: deleteTemplateConfirm.id });
+    } else {
+      setDeletingTemplate(true);
+      try {
+        await notificationService.deleteTemplate(deleteTemplateConfirm.id);
+        setTemplates((prev) => prev.filter((t) => t.id !== deleteTemplateConfirm.id));
+        setDeleteTemplateConfirm(null);
+      } catch (err) {
+        console.error('Failed to delete template:', err);
+        alert('Failed to delete template');
+      } finally {
+        setDeletingTemplate(false);
+      }
+    }
+  };
+
+  const handleCancelDeleteTemplate = () => {
+    setDeleteTemplateConfirm(null);
+  };
+
+  const handleEditTemplateClick = (template: EmailTemplate) => {
+    setEditingTemplate({ ...template });
+  };
+
+  const handleSaveTemplate = async () => {
+    if (!editingTemplate) return;
+
+    setUpdatingTemplate(true);
+    try {
+      await notificationService.updateTemplate(editingTemplate.id, {
+        type: editingTemplate.type,
+        subject: editingTemplate.subject,
+        title: editingTemplate.title,
+        message: editingTemplate.message,
+      });
+      
+      setTemplates((prev) =>
+        prev.map((t) => (t.id === editingTemplate.id ? editingTemplate : t))
+      );
+      setEditingTemplate(null);
+    } catch (err) {
+      console.error('Failed to update template:', err);
+      alert('Failed to update template');
+    } finally {
+      setUpdatingTemplate(false);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditingTemplate(null);
   };
 
   const fetchTemplates = useCallback(async () => {
@@ -559,10 +623,22 @@ export function Notification() {
                     <div className="text-xs text-gray-500">
                       Updated: {new Date(template.updatedAt).toLocaleDateString('vi-VN')}
                     </div>
-                    <button className="flex items-center gap-2 px-3 py-1.5 text-sm text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
-                      <Edit className="w-4 h-4" />
-                      Edit
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleEditTemplateClick(template)}
+                        className="flex items-center gap-2 px-3 py-1.5 text-sm text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                      >
+                        <Edit className="w-4 h-4" />
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => handleDeleteTemplateClick(template.id)}
+                        className="flex items-center gap-2 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -612,6 +688,144 @@ export function Notification() {
                   <>
                     <Trash2 className="w-4 h-4" />
                     {deleteConfirm.step === 1 ? 'Delete' : 'Delete Permanently'}
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Template Confirmation Modal */}
+      {deleteTemplateConfirm && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-lg p-6 max-w-sm w-full mx-4">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 bg-red-100 rounded-lg">
+                <AlertTriangle className="w-5 h-5 text-red-600" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900">
+                {deleteTemplateConfirm.step === 1 ? 'Delete Template?' : 'Confirm Delete?'}
+              </h3>
+            </div>
+
+            <p className="text-gray-600 mb-6">
+              {deleteTemplateConfirm.step === 1
+                ? 'Are you sure you want to delete this email template? This action cannot be undone.'
+                : 'This is your final confirmation. Click "Delete" again to permanently remove this template.'}
+            </p>
+
+            <div className="flex gap-3">
+              <button
+                onClick={handleCancelDeleteTemplate}
+                disabled={deletingTemplate}
+                className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmDeleteTemplate}
+                disabled={deletingTemplate}
+                className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {deletingTemplate ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-4 h-4" />
+                    {deleteTemplateConfirm.step === 1 ? 'Delete' : 'Delete Permanently'}
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Template Modal */}
+      {editingTemplate && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-lg font-semibold text-gray-900">Edit Email Template</h3>
+              <button
+                onClick={handleCancelEdit}
+                disabled={updatingTemplate}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
+                <select
+                  value={editingTemplate.type}
+                  onChange={(e) => setEditingTemplate({ ...editingTemplate, type: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="REGISTER_SUCCESS">REGISTER_SUCCESS</option>
+                  <option value="PAYMENT_SUCCESS">PAYMENT_SUCCESS</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Subject</label>
+                <input
+                  type="text"
+                  value={editingTemplate.subject}
+                  onChange={(e) => setEditingTemplate({ ...editingTemplate, subject: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Title</label>
+                <input
+                  type="text"
+                  value={editingTemplate.title}
+                  onChange={(e) => setEditingTemplate({ ...editingTemplate, title: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Message</label>
+                <textarea
+                  value={editingTemplate.message}
+                  onChange={(e) => setEditingTemplate({ ...editingTemplate, message: e.target.value })}
+                  rows={6}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-3 mt-6">
+              <button
+                onClick={handleCancelEdit}
+                disabled={updatingTemplate}
+                className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSaveTemplate}
+                disabled={updatingTemplate}
+                className="flex-1 px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {updatingTemplate ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle className="w-4 h-4" />
+                    Save Changes
                   </>
                 )}
               </button>

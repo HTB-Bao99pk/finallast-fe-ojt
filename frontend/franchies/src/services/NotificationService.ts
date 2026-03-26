@@ -151,6 +151,47 @@ const notificationService = {
   },
 
   /**
+   * Lấy email template theo loại
+   * @param type - Loại template (REGISTER_SUCCESS, PAYMENT_SUCCESS, ...)
+   * @returns Promise với response chứa email template
+   */
+  async getTemplateByType(type: string): Promise<EmailTemplate> {
+    const response = await apiUtils.get<EmailTemplate>(`${NOTIFICATION_BASE_URL}/templates/type/${type}`);
+    return response?.data ?? response;
+  },
+
+  /**
+   * Lấy email template theo ID
+   * @param id - ID của template
+   * @returns Promise với response chứa email template
+   */
+  async getTemplateById(id: number): Promise<EmailTemplate> {
+    const response = await apiUtils.get<EmailTemplate>(`${NOTIFICATION_BASE_URL}/templates/${id}`);
+    return response?.data ?? response;
+  },
+
+  /**
+   * Cập nhật email template
+   * @param id - ID của template
+   * @param data - Dữ liệu cập nhật (type, subject, title, message)
+   * @returns Promise với response chứa template đã cập nhật
+   */
+  async updateTemplate(id: number, data: Partial<EmailTemplate>): Promise<EmailTemplate> {
+    const response = await apiUtils.put<EmailTemplate>(`${NOTIFICATION_BASE_URL}/templates/${id}`, data);
+    return response?.data ?? response;
+  },
+
+  /**
+   * Xóa email template theo ID
+   * @param id - ID của template
+   * @returns Promise với response xác nhận xóa
+   */
+  async deleteTemplate(id: number): Promise<any> {
+    const response = await apiUtils.delete(`${NOTIFICATION_BASE_URL}/templates/${id}`);
+    return response?.data ?? response;
+  },
+
+  /**
    * Dummy methods để giữ backward compatibility với Notification.tsx page
    * (nếu page này vẫn sử dụng old APIs)
    */
