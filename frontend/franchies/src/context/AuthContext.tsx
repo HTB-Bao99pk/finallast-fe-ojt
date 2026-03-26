@@ -2,15 +2,23 @@
 import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { http } from '../api/axios';
 import { CUSTOMER_ENGAGEMENT_REGISTER_URL } from '../constants/apiEndPoints';
-import { getRoleFromToken, parseLoginResponse } from '../utils/authHelpers';
+import { decodeJwtPayload, getRoleFromToken, parseLoginResponse } from '../utils/authHelpers';
 import { logout as logoutAPI } from '../services/authService';
 
 type AuthUser = {
   id?: string | number | null;
+  supplierId?: string | number | null;
   staffId?: string | number | null;
   username?: string;
   role?: string;
   raw?: Record<string, unknown>;
+};
+
+type SupplierAccountLookup = {
+  id?: string;
+  accountId?: string;
+  name?: string;
+  status?: string;
 };
 
 type AuthContextType = {
@@ -51,6 +59,53 @@ const pickBoolean = (...values: unknown[]): boolean | null => {
     }
   }
   return null;
+};
+
+const normalizeRoleName = (role: unknown): string =>
+  String(role || '')
+    .toUpperCase()
+    .replace(/^ROLE_/, '');
+
+const ensureSupplierCanLogin = async (accessToken: string | null): Promise<SupplierAccountLookup> => {
+  const claims = decodeJwtPayload(accessToken);
+  const userId = pickString(claims?.userId);
+
+  if (!userId) {
+    throw new Error('Không thể xác định tài khoản supplier từ token đăng nhập.');
+  }
+
+  const response = await http.get(`/api/suppliers/account/${encodeURIComponent(userId)}`, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'X-Skip-Auth': 'true',
+      'X-Skip-401-Redirect': 'true',
+    },
+  });
+
+  const payload =
+    (response && typeof response === 'object' && 'data' in response
+      ? (response as { data?: unknown }).data
+      : response) ?? {};
+
+  const payloadRecord = toRecord(payload);
+  const supplier = (
+    payloadRecord.result ??
+    payloadRecord.data ??
+    payload
+  ) as SupplierAccountLookup;
+
+  const accountId = pickString(supplier?.accountId);
+  const status = normalizeRoleName(supplier?.status);
+
+  if (!accountId || accountId !== userId) {
+    throw new Error('Tài khoản supplier không hợp lệ. Vui lòng liên hệ quản trị viên.');
+  }
+
+  if (status !== 'APPROVED') {
+    throw new Error('Tài khoản supplier chưa được phê duyệt. Bạn chưa thể đăng nhập.');
+  }
+
+  return supplier;
 };
 
 // Re-export types for backward compatibility
@@ -190,11 +245,21 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       const username = (apiUser?.name || apiUser?.username || apiUser?.email || '') as string;
       const userObj: AuthUser = {
         id: apiUser?.id as string | number | null,
+        supplierId: null,
         staffId: (apiUser?.staffId ?? apiUser?.id) as string | number | null,
         username,
         role: decodedRole,
         raw: (resp && typeof resp === 'object' && 'data' in resp ? (resp as Record<string, unknown>)?.data : null) as Record<string, unknown> | null ?? {},
       };
+
+      if (normalizeRoleName(decodedRole) === 'SUPPLIER') {
+        const supplierProfile = await ensureSupplierCanLogin(access);
+        const supplierId = pickString(supplierProfile.id);
+        if (supplierId) {
+          userObj.supplierId = supplierId;
+          userObj.staffId = supplierId;
+        }
+      }
 
       const userId = pickString(
         userPayload.id,
