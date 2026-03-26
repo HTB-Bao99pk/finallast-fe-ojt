@@ -13,6 +13,7 @@ type WarehouseRequest = {
   itemName: string;
   totalPrice?: number;
   rejectReason?: string;
+  franchiseId?: string | number;
   supplierId?: string | number;
 };
 
@@ -38,6 +39,23 @@ const formatMoney = (value?: number) =>
     currency: "VND",
   }).format(value || 0);
 
+const toDateTimeParam = (value: Date): string => {
+  const yyyy = value.getFullYear();
+  const mm = String(value.getMonth() + 1).padStart(2, "0");
+  const dd = String(value.getDate()).padStart(2, "0");
+  const hh = String(value.getHours()).padStart(2, "0");
+  const min = String(value.getMinutes()).padStart(2, "0");
+  const ss = String(value.getSeconds()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}T${hh}:${min}:${ss}`;
+};
+
+const isZeroLike = (value: unknown): boolean => {
+  if (value === null || value === undefined) return true;
+  if (typeof value === "number") return value === 0;
+  const normalized = String(value).trim();
+  return normalized === "" || normalized === "0";
+};
+
 export default function WarehouseRequests() {
   const { currentUser } = useAuth();
   // Must use supplier profile id from /api/suppliers/account/{accountId} -> result.id
@@ -56,26 +74,36 @@ export default function WarehouseRequests() {
     setLoading(true);
     setError("");
     try {
+      const fromDate = new Date();
+      fromDate.setHours(0, 0, 0, 0);
+      const toDate = new Date();
+      toDate.setHours(23, 59, 59, 0);
+
       const res = (await getRequests({
         type: "EXPORT",
         status: "PENDING",
-        fromDate: "2026-03-26T00:00:00",
-        toDate: "2026-03-26T23:59:59",
+        fromDate: toDateTimeParam(fromDate),
+        toDate: toDateTimeParam(toDate),
         page: 1,
         size: 1000,
       })) as RequestsResponseShape | WarehouseRequest[];
 
-      const payload = Array.isArray(res) ? res : (
-        res?.data?.data?.content || res?.data?.content || res?.data?.data || res?.data || []
-      );
+      const payload = Array.isArray(res)
+        ? res
+        : (res?.data?.data?.content || res?.data?.content || res?.data?.data || res?.data || []);
       const data = Array.isArray(payload) ? payload : [];
       const list = Array.isArray(data) ? data : [];
 
-      // Filter only on frontend based on logged-in supplier profile id.
+      const supplierChannelOnly = list.filter((item) => {
+        const hasSupplierId = !isZeroLike(item?.supplierId);
+        const isWarehouseToSupplierFlow = isZeroLike(item?.franchiseId);
+        return hasSupplierId && isWarehouseToSupplierFlow;
+      });
+
       const normalizedCurrentSupplierId = currentSupplierId.trim();
       const filteredBySupplier = normalizedCurrentSupplierId
-        ? list.filter((item) => String(item?.supplierId ?? "") === normalizedCurrentSupplierId)
-        : list;
+        ? supplierChannelOnly.filter((item) => String(item?.supplierId ?? "") === normalizedCurrentSupplierId)
+        : supplierChannelOnly;
 
       setRequests(filteredBySupplier as WarehouseRequest[]);
     } catch (err: unknown) {
@@ -251,4 +279,3 @@ export default function WarehouseRequests() {
     </section>
   );
 }
-

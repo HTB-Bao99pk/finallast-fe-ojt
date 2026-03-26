@@ -2,15 +2,17 @@ import HeroSection from './sections/HeroSection';
 import FeaturesSection from './sections/FeaturesSection';
 import MenuShowcase from './sections/MenuShowcase';
 import NewsletterSection from './sections/NewsletterSection';
-import { Coffee, MapPin, Share2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Coffee, MapPin, Share2, LogOut } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
 const HomePage = () => {
   const [scrolled, setScrolled] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, logout } = useAuth();
   const displayName = user?.username?.trim() || 'Tài khoản';
 
   useEffect(() => {
@@ -23,6 +25,34 @@ const HomePage = () => {
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+
+    if (dropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [dropdownOpen]);
+
+  const handleLogout = async () => {
+    setDropdownOpen(false);
+    try {
+      await logout();
+      console.log('[HomePage] Logout successful, redirecting to login');
+      navigate('/login');
+    } catch (error) {
+      console.error('[HomePage] Logout error:', error);
+      // Still redirect even if logout fails
+      navigate('/login');
+    }
+  };
 
   return (
     <div className="relative bg-surface font-body text-on-surface">
@@ -74,9 +104,34 @@ const HomePage = () => {
 
           <div className="flex items-center gap-3">
             {isAuthenticated ? (
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-5 py-2.5 font-headline text-sm font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100">
-                {displayName}
-              </span>
+              <div ref={dropdownRef} className="relative">
+                <button
+                  onClick={() => setDropdownOpen(!dropdownOpen)}
+                  className="rounded-full border border-emerald-200 bg-emerald-50 px-5 py-2.5 font-headline text-sm font-semibold text-emerald-900 transition-all duration-300 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100 dark:hover:bg-emerald-950/60"
+                >
+                  {displayName}
+                </button>
+
+                {/* Dropdown Menu */}
+                {dropdownOpen && (
+                  <div className="absolute right-0 mt-2 w-48 rounded-lg border border-emerald-200 bg-white shadow-lg dark:border-emerald-800 dark:bg-zinc-900">
+                    <div className="p-3 border-b border-emerald-100 dark:border-emerald-800">
+                      <p className="text-xs text-zinc-600 dark:text-zinc-400">Đã đăng nhập</p>
+                      <p className="font-headline font-semibold text-emerald-900 dark:text-emerald-100 truncate">
+                        {displayName}
+                      </p>
+                    </div>
+                    
+                    <button
+                      onClick={handleLogout}
+                      className="w-full flex items-center gap-2 px-4 py-3 text-left text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/20 transition-colors"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      Đăng xuất
+                    </button>
+                  </div>
+                )}
+              </div>
             ) : (
               <>
                 <button

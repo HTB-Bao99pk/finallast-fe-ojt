@@ -71,7 +71,29 @@ const getServerMessage = (data: unknown): string => {
       ? (obj.error as Record<string, unknown>).message
       : undefined);
 
-  return typeof message === "string" ? message : "";
+  if (typeof message === "string" && message.trim().length > 0) {
+    return message;
+  }
+
+  const errors =
+    obj.errors && typeof obj.errors === "object"
+      ? (obj.errors as Record<string, unknown>)
+      : null;
+  if (errors) {
+    for (const value of Object.values(errors)) {
+      if (Array.isArray(value) && value.length > 0) {
+        const first = value.find((item) => typeof item === "string");
+        if (typeof first === "string" && first.trim().length > 0) {
+          return first;
+        }
+      }
+      if (typeof value === "string" && value.trim().length > 0) {
+        return value;
+      }
+    }
+  }
+
+  return "";
 };
 
 const mapStatusToMessage = (status?: number): string => {
