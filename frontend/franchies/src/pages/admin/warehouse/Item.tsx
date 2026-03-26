@@ -58,6 +58,7 @@ const Item = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [items, setItems] = useState<any[]>([]);
+  const [units, setUnits] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -311,6 +312,7 @@ const Item = () => {
                     <span className={item.quantity === 0 ? "text-danger" : ""}>
                       {item.quantity}
                     </span>
+                    <span>{" " + item.unit.toLowerCase()}</span>
                   </p>
                   <div className="card-footer-btns">
                     <button
@@ -478,4 +480,3 @@ const Item = () => {
 };
 
 export default Item;
-
