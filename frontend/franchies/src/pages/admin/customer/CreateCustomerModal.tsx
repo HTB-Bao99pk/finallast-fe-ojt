@@ -20,18 +20,24 @@ export function CreateCustomerModal({
   franchiseId,
   onSuccess,
 }: CreateCustomerModalProps) {
-  type InternalRole = "STAFF" | "MANAGER";
+  type InternalRole =
+    | "STAFF"
+    | "MANAGER"
+    | "SUPPLIER"
+    | "INVENTORY_MANAGEMENT";
 
   const ROLE_OPTIONS: Array<{ value: InternalRole; label: string }> = useMemo(
     () => [
       { value: "STAFF", label: "Staff" },
       { value: "MANAGER", label: "Manager" },
+      { value: "SUPPLIER", label: "Supplier" },
+      { value: "INVENTORY_MANAGEMENT", label: "Inventory Management" },
     ],
     []
   );
 
   const requiresFranchise = (role: InternalRole) =>
-    role === "STAFF" || role === "MANAGER";
+    ["STAFF", "MANAGER", "SUPPLIER", "INVENTORY_MANAGEMENT"].includes(role);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

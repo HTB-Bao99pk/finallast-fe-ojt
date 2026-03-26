@@ -15,6 +15,7 @@ import {
   X,
   Apple,
 } from 'lucide-react';
+import { getPublicFranchises } from '../../services/franchiseService';
 import { registerCustomer } from '../../services/authService';
 import { getErrorMessage } from '../../utils/errorMessage';
 
@@ -49,6 +50,75 @@ export function Register() {
   const [error, setError] = useState('');
   const [franchiseError, setFranchiseError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [franchiseOptions, setFranchiseOptions] =
+    useState<FranchiseOption[]>(FRANCHISE_OPTIONS);
+  const [franchisesLoading, setFranchisesLoading] = useState(false);
+  const [franchisesError, setFranchisesError] = useState('');
+
+  useEffect(() => {
+    let mounted = true;
+    const loadFranchises = async () => {
+      setFranchisesLoading(true);
+      setFranchisesError('');
+      try {
+        const response = await getPublicFranchises();
+        const payload = response?.data ?? response;
+        const normalized = (
+          Array.isArray(payload)
+            ? payload
+            : Array.isArray(payload?.data)
+            ? payload.data
+            : Array.isArray(payload?.content)
+            ? payload.content
+            : Array.isArray(payload?.franchises)
+            ? payload.franchises
+            : []
+        )
+          .map((item: Record<string, any>) => {
+            const id =
+              item?.franchiseId ??
+              item?.id ??
+              item?.franchiseCode ??
+              item?.code ??
+              '';
+            const label =
+              item?.franchiseName ??
+              item?.name ??
+              item?.franchiseCode ??
+              item?.code ??
+              'Cửa hàng';
+            return id ? { id, label } : null;
+          })
+          .filter((option): option is FranchiseOption => Boolean(option));
+
+        if (normalized.length && mounted) {
+          setFranchiseOptions(normalized);
+          setForm((prev) => ({
+            ...prev,
+            franchiseId: normalized.some((option) => option.id === prev.franchiseId)
+              ? prev.franchiseId
+              : normalized[0].id,
+          }));
+        }
+      } catch (loadError) {
+        console.error('[Register] loadFranchises', loadError);
+        if (mounted) {
+          setFranchisesError(
+            'Không thể tải danh sách cửa hàng. Đang sử dụng lựa chọn mặc định.'
+          );
+        }
+      } finally {
+        if (mounted) {
+          setFranchisesLoading(false);
+        }
+      }
+    };
+
+    void loadFranchises();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // Fetch franchises on component mount
   useEffect(() => {
@@ -455,4 +525,3 @@ export function Register() {
     </main>
   );
 }
-

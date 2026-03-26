@@ -115,7 +115,7 @@ export default function UserManagement() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">User Management</h1>
+        <h1 className="text-3xl font-bold text-gray-900">Customer Management → User Management</h1>
         <p className="mt-1 text-gray-600">
           Manage auth-service user APIs: create account, change role, deactivate, delete, and get current user.
         </p>
@@ -195,6 +195,8 @@ export default function UserManagement() {
             <option value="STAFF">STAFF</option>
             <option value="MANAGER">MANAGER</option>
             <option value="ADMIN">ADMIN</option>
+            <option value="SUPPLIER">SUPPLIER</option>
+            <option value="INVENTORY_MANAGEMENT">INVENTORY_MANAGEMENT</option>
           </select>
           <button
             type="submit"
@@ -270,4 +272,3 @@ export default function UserManagement() {
     </div>
   );
 }
-
