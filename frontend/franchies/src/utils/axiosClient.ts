@@ -97,6 +97,11 @@ function withBranchId(path: string): string {
   const params = new URLSearchParams(query);
   if (!params.has('branchId')) return path;
 
+  const existingBranchId = (params.get('branchId') || '').trim();
+  if (existingBranchId) {
+    return `${pathname}?${params.toString()}`;
+  }
+
   const branchId = getBranchId();
   if (branchId) {
     params.set('branchId', branchId);
