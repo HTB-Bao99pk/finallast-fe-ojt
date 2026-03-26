@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, CalendarPlus, Clock, MapPin } from "lucide-react";
 import { http } from "../../../utils/axiosClient";
 import { useAuth } from "../../../context/AuthContext";
+import { resolveManagerBranchContext } from "../../../services/managerBranchService";
 
 async function getShiftById(id: string) {
     return http(`/shifts/${id}`);
@@ -22,12 +23,14 @@ export default function UpdateShift() {
     const { user } = useAuth();
 
     // Lấy franchiseId từ Context
-    const currentFranchiseId = user?.franchiseId || user?.raw?.franchiseId || "";
+    const authFranchiseId = user?.franchiseId || user?.raw?.franchiseId || "";
 
     const [loading, setLoading] = useState(false);
     const [initialLoading, setInitialLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [branchDisplay, setBranchDisplay] = useState("Đang tải thông tin chi nhánh...");
+    const [currentBranchId, setCurrentBranchId] = useState("");
+    const [isBranchActive, setIsBranchActive] = useState<boolean | null>(null);
 
     const [formData, setFormData] = useState({
         date: "",
@@ -38,24 +41,36 @@ export default function UpdateShift() {
 
     // Fetch để lấy mã code và tên của chi nhánh
     useEffect(() => {
-        if (currentFranchiseId) {
-            http(`/api/franchise-service/franchises/${currentFranchiseId}`)
-                .then((res: any) => {
-                    const data = res?.result || res?.data || res;
-                    const code = data?.code || data?.franchiseCode || "";
-                    const name = data?.name || data?.franchiseName || "";
-                    
-                    if (code && name) setBranchDisplay(`[${code}] ${name}`);
-                    else if (code) setBranchDisplay(`[${code}]`);
-                    else if (name) setBranchDisplay(name);
-                    else setBranchDisplay(String(currentFranchiseId).substring(0, 8) + "...");
-                })
-                .catch(err => {
-                    console.error("Lỗi lấy thông tin chi nhánh:", err);
-                    setBranchDisplay(String(currentFranchiseId).substring(0, 8) + "...");
-                });
-        }
-    }, [currentFranchiseId]);
+        let mounted = true;
+
+        const fetchBranchInfo = async () => {
+            const branchContext = await resolveManagerBranchContext(authFranchiseId as string);
+            if (!mounted) return;
+
+            if (!branchContext?.branchId) {
+                setCurrentBranchId("");
+                setIsBranchActive(false);
+                setError("Chi nhánh không tồn tại. Bạn không thể cập nhật ca làm việc.");
+                setBranchDisplay("Chi nhánh không tồn tại");
+                return;
+            }
+
+            setCurrentBranchId(branchContext.branchId);
+            setBranchDisplay(branchContext.displayName || `${branchContext.branchId.substring(0, 8)}...`);
+            setIsBranchActive(branchContext.isActive);
+
+            if (!branchContext.isActive) {
+                setError("Chi nhánh chưa được kích hoạt. Bạn không thể cập nhật ca làm việc.");
+            } else {
+                setError(null);
+            }
+        };
+
+        fetchBranchInfo();
+        return () => {
+            mounted = false;
+        };
+    }, [authFranchiseId]);
 
     const shortenId = (uuid: string) => {
         if (!uuid) return "";
@@ -73,11 +88,16 @@ export default function UpdateShift() {
         const fetchShift = async () => {
             try {
                 const data: any = await getShiftById(id as string);
+                if (currentBranchId && data?.branchId && data.branchId !== currentBranchId) {
+                    setError("Bạn không có quyền chỉnh sửa ca làm việc của chi nhánh khác.");
+                    setIsBranchActive(false);
+                }
+
                 setFormData({
                     date: data.date,
                     startTime: formatTimeForInput(data.startTime),
                     endTime: formatTimeForInput(data.endTime),
-                    branchId: data.branchId || currentFranchiseId
+                    branchId: currentBranchId || data.branchId || ""
                 });
             } catch (err) {
                 console.error("Error loading shift data:", err);
@@ -87,7 +107,7 @@ export default function UpdateShift() {
             }
         };
         if (id) fetchShift();
-    }, [id, currentFranchiseId]);
+    }, [id, currentBranchId]);
 
     const handleChange = (e: any) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -95,6 +115,9 @@ export default function UpdateShift() {
 
     const handleSubmit = async (e: any) => {
         e.preventDefault();
+        if (isBranchActive === false) return setError("Chi nhánh không khả dụng!");
+        if (!currentBranchId) return setError("Không tìm thấy chi nhánh của tài khoản manager.");
+
         if (formData.startTime >= formData.endTime) {
             setError("End Time must be after Start Time!");
             return;
@@ -106,7 +129,7 @@ export default function UpdateShift() {
                 date: formData.date,
                 startTime: formData.startTime.length === 5 ? formData.startTime + ":00" : formData.startTime,
                 endTime: formData.endTime.length === 5 ? formData.endTime + ":00" : formData.endTime,
-                branchId: formData.branchId || currentFranchiseId
+                branchId: currentBranchId
             });
             alert("Shift updated successfully!");
             navigate("/manager/shifts");
@@ -142,13 +165,13 @@ export default function UpdateShift() {
             </div>
 
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                {error && <div className="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm rounded-r-lg">{error}</div>}
+                {error && <div className="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm rounded-r-lg font-medium">{error}</div>}
                 <form onSubmit={handleSubmit} className="space-y-6">
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">Shift Date <span className="text-red-500">*</span></label>
                         <div className="relative">
                             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><CalendarPlus className="h-5 w-5 text-blue-500" /></div>
-                            <input type="date" name="date" required value={formData.date} onChange={handleChange} className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none" />
+                            <input type="date" name="date" required disabled={isBranchActive === false} value={formData.date} onChange={handleChange} className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none disabled:bg-gray-100" />
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-6">
@@ -156,14 +179,14 @@ export default function UpdateShift() {
                             <label className="block text-sm font-medium text-gray-700 mb-2">Start Time <span className="text-red-500">*</span></label>
                             <div className="relative">
                                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><Clock className="h-5 w-5 text-emerald-500" /></div>
-                                <input type="time" name="startTime" required value={formData.startTime} onChange={handleChange} className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none" />
+                                <input type="time" name="startTime" required disabled={isBranchActive === false} value={formData.startTime} onChange={handleChange} className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none disabled:bg-gray-100" />
                             </div>
                         </div>
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-2">End Time <span className="text-red-500">*</span></label>
                             <div className="relative">
                                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><Clock className="h-5 w-5 text-rose-500" /></div>
-                                <input type="time" name="endTime" required value={formData.endTime} onChange={handleChange} className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none" />
+                                <input type="time" name="endTime" required disabled={isBranchActive === false} value={formData.endTime} onChange={handleChange} className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none disabled:bg-gray-100" />
                             </div>
                         </div>
                     </div>
@@ -184,7 +207,7 @@ export default function UpdateShift() {
                     </div>
                     <div className="pt-4 border-t border-gray-100 flex justify-end gap-3">
                         <button type="button" onClick={() => navigate(-1)} className="px-5 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">Cancel</button>
-                        <button type="submit" disabled={loading} className="px-5 py-2 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 disabled:opacity-50 transition-colors">
+                        <button type="submit" disabled={loading || isBranchActive === false} className={`px-5 py-2 text-sm font-medium text-white rounded-lg transition-colors ${loading || isBranchActive === false ? 'bg-gray-400 cursor-not-allowed' : 'bg-amber-600 hover:bg-amber-700'}`}>
                             {loading ? "Saving..." : "Save Changes"}
                         </button>
                     </div>

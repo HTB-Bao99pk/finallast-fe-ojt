@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Edit, Trash2, Calendar, MapPin, Clock, Lock, RefreshCw } from "lucide-react";
+import { Edit, Trash2, Calendar, MapPin, Clock, Lock, RefreshCw, AlertTriangle } from "lucide-react";
 import { getShiftsByDate, deleteShift } from "../../../services/shiftService"; 
 import { useAuth } from "../../../context/AuthContext";
-import { http } from "../../../utils/axiosClient";
+import { resolveManagerBranchContext } from "../../../services/managerBranchService";
 
 const getTodayDate = () => {
     const d = new Date();
@@ -47,42 +47,48 @@ export default function ShiftList() {
     const navigate = useNavigate();
     const { user } = useAuth();
     
-    const currentFranchiseId = user?.franchiseId || user?.raw?.franchiseId || "";
+    const authFranchiseId = user?.franchiseId || user?.raw?.franchiseId || "";
 
     const [shifts, setShifts] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
     const [filterDate, setFilterDate] = useState(getTodayDate());
+    const [currentBranchId, setCurrentBranchId] = useState("");
     const [branchDisplay, setBranchDisplay] = useState("");
+    const [isBranchActive, setIsBranchActive] = useState<boolean>(false);
 
     // Fetch để lấy mã code của chi nhánh đang quản lý
     useEffect(() => {
-        if (currentFranchiseId) {
-            http(`/api/franchise-service/franchises/${currentFranchiseId}`)
-                .then((res: any) => {
-                    const data = res?.result || res?.data || res;
-                    const code = data?.code || data?.franchiseCode || "";
-                    const name = data?.name || data?.franchiseName || "";
-                    
-                    if (code && name) setBranchDisplay(`[${code}] ${name}`);
-                    else if (code) setBranchDisplay(`[${code}]`);
-                    else if (name) setBranchDisplay(name);
-                    else setBranchDisplay(String(currentFranchiseId).substring(0, 8) + "...");
-                })
-                .catch(err => {
-                    console.error("Lỗi lấy thông tin chi nhánh:", err);
-                    setBranchDisplay(String(currentFranchiseId).substring(0, 8) + "...");
-                });
-        }
-    }, [currentFranchiseId]);
+        let mounted = true;
+
+        const loadBranch = async () => {
+            const branchContext = await resolveManagerBranchContext(authFranchiseId as string);
+            if (!mounted) return;
+
+            if (!branchContext?.branchId) {
+                setCurrentBranchId("");
+                setBranchDisplay("Chi nhánh chưa được thiết lập");
+                setIsBranchActive(false);
+                return;
+            }
+
+            setCurrentBranchId(branchContext.branchId);
+            setBranchDisplay(branchContext.displayName || `${branchContext.branchId.substring(0, 8)}...`);
+            setIsBranchActive(branchContext.isActive);
+        };
+
+        loadBranch();
+        return () => {
+            mounted = false;
+        };
+    }, [authFranchiseId]);
 
     const fetchShiftsByDateAPI = async (dateToFetch: string) => {
         setLoading(true);
         try {
-            const data = await getShiftsByDate(dateToFetch, currentFranchiseId as string);
+            const data = await getShiftsByDate(dateToFetch, currentBranchId);
             const list = data?.content || (Array.isArray(data) ? data : []);
             setShifts(list);
         } catch (error) {
-            console.error("Error fetching shifts:", error);
             setShifts([]);
         } finally {
             setLoading(false);
@@ -90,14 +96,21 @@ export default function ShiftList() {
     };
 
     useEffect(() => {
+        if (!isBranchActive || !currentBranchId || currentBranchId.trim() === "") {
+            setShifts([]);
+            setLoading(false);
+            return;
+        }
+
         if (filterDate && filterDate.length === 10) {
             fetchShiftsByDateAPI(filterDate);
         } else {
             setShifts([]);
         }
-    }, [filterDate, currentFranchiseId]); 
+    }, [filterDate, currentBranchId, isBranchActive]); 
 
     const handleDelete = async (id: string, status: string) => {
+        if (!isBranchActive) return alert("Chi nhánh chưa được kích hoạt, bạn không thể thực hiện thao tác này!");
         if (status !== "PREPARING") return alert("Error: Only shifts in PREPARING status can be deleted!");
         if (window.confirm("Are you sure you want to delete this future shift?")) {
             try {
@@ -126,10 +139,23 @@ export default function ShiftList() {
         <div className="space-y-6">
             <div className="flex justify-between items-center">
                 <h1 className="text-2xl font-bold text-slate-900">Shift Management</h1>
-                <button onClick={() => navigate("/manager/shifts/create")} className="bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700 flex items-center gap-2 shadow-sm transition-colors font-bold text-sm">
+                <button 
+                    onClick={() => navigate("/manager/shifts/create")} 
+                    disabled={!isBranchActive}
+                    className={`px-4 py-2 rounded-lg flex items-center gap-2 shadow-sm font-bold text-sm transition-colors ${!isBranchActive ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-amber-600 text-white hover:bg-amber-700'}`}
+                >
                     <Calendar className="h-4 w-4" /> Create New Shift
                 </button>
             </div>
+
+            {!isBranchActive && (
+                <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-lg flex items-start gap-3">
+                    <AlertTriangle className="text-red-500 mt-0.5 shrink-0" size={20} />
+                    <p className="text-sm font-medium text-red-700">
+                        Chi nhánh của bạn chưa tồn tại hoặc chưa được kích hoạt (Hợp đồng chưa Active). Bạn không thể xem hay quản lý ca làm việc.
+                    </p>
+                </div>
+            )}
 
             <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-wrap gap-4 items-end justify-between">
                 <div>
@@ -151,7 +177,8 @@ export default function ShiftList() {
                 </div>
                 <button
                     onClick={() => { if (filterDate && filterDate.length === 10) fetchShiftsByDateAPI(filterDate); }}
-                    className="px-4 py-2 flex items-center gap-2 rounded-lg text-sm font-bold border border-gray-200 text-gray-600 bg-white hover:bg-gray-50 transition-colors"
+                    disabled={!isBranchActive}
+                    className="px-4 py-2 flex items-center gap-2 rounded-lg text-sm font-bold border border-gray-200 text-gray-600 bg-white hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <RefreshCw size={16} className={loading ? "animate-spin text-amber-500" : ""} /> Refresh
                 </button>
@@ -181,7 +208,9 @@ export default function ShiftList() {
                                 <div className="flex flex-col items-center gap-2">
                                     <Calendar size={40} className="text-gray-300" />
                                     <p className="font-medium">No shifts on <b className="text-amber-600">{displayDate(filterDate) || "this day"}</b>.</p>
-                                    <button onClick={() => navigate("/manager/shifts/create")} className="text-amber-600 text-sm font-bold hover:underline mt-1">+ Click here to create new</button>
+                                    {isBranchActive && (
+                                        <button onClick={() => navigate("/manager/shifts/create")} className="text-amber-600 text-sm font-bold hover:underline mt-1">+ Click here to create new</button>
+                                    )}
                                 </div>
                             </td>
                         </tr>
@@ -207,7 +236,7 @@ export default function ShiftList() {
                                 </td>
                                 <td className="px-6 py-4 text-right">
                                     <div className="flex justify-end gap-2">
-                                        {shift.status === "PREPARING" ? (
+                                        {shift.status === "PREPARING" && isBranchActive ? (
                                             <>
                                                 <button onClick={() => navigate(`/manager/shifts/update/${shift.id}`)} className="p-2 text-blue-600 hover:bg-blue-100 rounded-lg transition-colors" title="Edit">
                                                     <Edit className="h-4 w-4" />
