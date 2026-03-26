@@ -32,24 +32,6 @@ type Franchise = {
   name: string;
 };
 
-// TODO: Remove mock data once API is fixed (401 error)
-const MOCK_FRANCHISES: Franchise[] = [
-  { id: '25816d91-d40b-4fb3-bc08-6cbd6bd65a7a', name: 'stringttttttt' },
-  { id: '35f3c2b1-9c7e-4b38-9d24-0be44a62a301', name: 'Coffee Express Q1' },
-  { id: '4fe03123-458e-4adb-aa6f-75bdb65b1abe', name: 'string36' },
-  { id: '67debbb9-05cc-412d-989c-134284ec259d', name: 'string' },
-  { id: '990e3efa-fac7-48bb-976b-469401848e73', name: 'Capital HCM' },
-  { id: '9e3b1ca5-9bff-400a-9df0-ec5fea74ec9e', name: 'Cà Phê Đông Hạ 2' },
-  { id: 'a9b3d4c5-6e7f-48a1-9b9f-0f2c5a6d4c02', name: 'Tea Corner Thu Duc' },
-  { id: 'bb8f0e88-e49b-4d30-9a1c-70d89f8ec806', name: 'Cà Phê Đông Hạ' },
-  { id: 'bd200e24-545c-4fb4-be74-f258892a845d', name: 'string' },
-  { id: 'c9899d5c-9bcf-456d-a725-4bcce35b19bb', name: 'Coffee SG' },
-  { id: 'd64a49d0-075b-4898-b366-6381861d4f6a', name: 'Capital HCM' },
-  { id: 'df69fa22-b851-470c-ad7a-6880a02ea94a', name: 'stringstring' },
-  { id: 'ea873d52-4668-4c76-bc6b-c4f23b3f0a91', name: 'Coffee Sài Gòn' },
-  { id: 'effc280f-4ca8-4aa0-9993-3b6f9aba9f93', name: 'Capital HCM' },
-];
-
 export function Register() {
   const navigate = useNavigate();
   const [form, setForm] = useState<RegisterForm>({
@@ -68,12 +50,12 @@ export function Register() {
   const [franchiseError, setFranchiseError] = useState('');
   const [success, setSuccess] = useState(false);
 
-  // Fetch franchises on component mount (using local proxy like login API)
+  // Fetch franchises on component mount
   useEffect(() => {
     const fetchFranchises = async () => {
       try {
         setLoadingFranchises(true);
-        const response = await fetch('/api/franchise-service/franchises', {
+        const response = await fetch('https://api-gate-way.onrender.com/api/franchise-service/franchises/public', {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
         });
@@ -97,12 +79,7 @@ export function Register() {
         }
       } catch (err) {
         console.error('Error fetching franchises:', err);
-        // TODO: Remove fallback mock data once API is fixed (401 error)
-        console.log('[Register.fetchFranchises] Using mock data as fallback');
-        setFranchises(MOCK_FRANCHISES);
-        if (MOCK_FRANCHISES.length > 0) {
-          setForm((prev) => ({ ...prev, franchiseId: MOCK_FRANCHISES[0].id }));
-        }
+        setFranchiseError('Không thể tải danh sách cửa hàng. Vui lòng thử lại.');
       } finally {
         setLoadingFranchises(false);
       }

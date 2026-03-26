@@ -1,28 +1,15 @@
 ﻿import React, { useEffect, useState } from "react";
 import { Calendar, Clock, MapPin, UserPlus, CheckCircle2, UserCheck, CalendarDays } from "lucide-react";
 import { http } from "../../../utils/axiosClient";
-import { getLoggedInBranchId } from "../../../utils/branch";
+import { useAuth } from "../../../context/AuthContext";
+// Import trực tiếp từ service thay vì viết lại hàm cục bộ
+import { getShiftsByDate, fetchStaffByShift, assignStaffToShift } from "../../../services/shiftService"; 
 
-async function getShiftsByDate(date) {
-    return http(`/shifts?date=${date}`);
-}
-
-async function fetchStaffByShift(shiftId) {
-    return http(`/shifts/${shiftId}/staff`);
-}
-
-async function assignStaffToShift(shiftId, staffId) {
-    return http(`/shifts/${shiftId}/assign`, {
-        method: 'POST',
-        body: JSON.stringify({ staffId }),
-    });
-}
-
-async function getAllStaffs(page = 0, size = 10) {
-    const branchId = getLoggedInBranchId();
+// Cập nhật hàm lấy staff theo chi nhánh
+async function getAllStaffs(branchId: string, page = 0, size = 10) {
     const q = new URLSearchParams({ page: String(page), size: String(size) });
     if (branchId) q.set("branchId", branchId);
-    return http(`/shift-service/staffs?${q.toString()}`);
+    return http(`/api/shift-service/staffs?${q.toString()}`);
 }
 
 const getTodayDate = () => {
@@ -30,14 +17,14 @@ const getTodayDate = () => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-const formatTime = (time) => {
+const formatTime = (time: any) => {
     if (!time) return "—";
     if (typeof time === "string") return time.substring(0, 5);
     if (Array.isArray(time)) return `${String(time[0]).padStart(2, '0')}:${String(time[1] || 0).padStart(2, '0')}`;
     return "—";
 };
 
-const formatDateUI = (d) => {
+const formatDateUI = (d: any) => {
     if (!d) return "—";
     let year, month, day;
     if (Array.isArray(d)) { year = d[0]; month = String(d[1]).padStart(2, '0'); day = String(d[2]).padStart(2, '0'); }
@@ -47,7 +34,7 @@ const formatDateUI = (d) => {
     return `${day}/${month}/${year}`;
 };
 
-const renderGender = (gender) => {
+const renderGender = (gender: string) => {
     if (!gender) return null;
     if (gender === "MALE") return <span className="text-blue-600 font-bold text-[10px] bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100">Male</span>;
     if (gender === "FEMALE") return <span className="text-pink-600 font-bold text-[10px] bg-pink-50 px-1.5 py-0.5 rounded border border-pink-100">Female</span>;
@@ -55,32 +42,58 @@ const renderGender = (gender) => {
 };
 
 export default function AssignStaff() {
+    const { user } = useAuth();
+    const currentFranchiseId = user?.franchiseId || user?.raw?.franchiseId || "";
+
     const [filterDate, setFilterDate] = useState(getTodayDate());
-    const [shifts, setShifts] = useState([]);
+    const [shifts, setShifts] = useState<any[]>([]);
     const [selectedShift, setSelectedShift] = useState("");
-    const [shiftDetails, setShiftDetails] = useState(null);
-    const [allStaff, setAllStaff] = useState([]);
-    const [assignedStaff, setAssignedStaff] = useState([]);
+    const [shiftDetails, setShiftDetails] = useState<any>(null);
+    const [allStaff, setAllStaff] = useState<any[]>([]);
+    const [assignedStaff, setAssignedStaff] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
     const [loadingShifts, setLoadingShifts] = useState(false);
+    const [branchDisplay, setBranchDisplay] = useState("");
 
+    // Lấy tên chi nhánh để hiển thị cho đẹp
     useEffect(() => {
-        getAllStaffs().then(data => setAllStaff(data?.content || data || [])).catch(console.error);
-    }, []);
+        if (currentFranchiseId) {
+            http(`/api/franchise-service/franchises/${currentFranchiseId}`)
+                .then((res: any) => {
+                    const data = res?.result || res?.data || res;
+                    const code = data?.code || data?.franchiseCode || "";
+                    const name = data?.name || data?.franchiseName || "";
+                    if (code && name) setBranchDisplay(`[${code}] ${name}`);
+                    else if (code) setBranchDisplay(`[${code}]`);
+                    else if (name) setBranchDisplay(name);
+                    else setBranchDisplay(String(currentFranchiseId).substring(0, 8) + "...");
+                })
+                .catch(() => setBranchDisplay(String(currentFranchiseId).substring(0, 8) + "..."));
+        }
+    }, [currentFranchiseId]);
 
+    // Load tất cả nhân viên của chi nhánh hiện tại
+    useEffect(() => {
+        if (currentFranchiseId) {
+            getAllStaffs(currentFranchiseId as string).then(data => setAllStaff(data?.content || data || [])).catch(console.error);
+        }
+    }, [currentFranchiseId]);
+
+    // Load danh sách ca làm việc theo ngày và chi nhánh
     useEffect(() => {
         if (!filterDate || filterDate.length !== 10) return;
         setLoadingShifts(true);
-        getShiftsByDate(filterDate)
-            .then(shiftData => {
-                const list = (shiftData?.content || shiftData || []).filter(s => s.status === "PREPARING" || s.status === "OPEN");
+        getShiftsByDate(filterDate, currentFranchiseId as string)
+            .then((shiftData: any) => {
+                const list = (shiftData?.content || shiftData || []).filter((s: any) => s.status === "PREPARING" || s.status === "OPEN");
                 setShifts(list);
                 setSelectedShift("");
             })
             .catch(console.error)
             .finally(() => setLoadingShifts(false));
-    }, [filterDate]);
+    }, [filterDate, currentFranchiseId]);
 
+    // Load chi tiết nhân viên đã được gán vào ca đã chọn
     useEffect(() => {
         if (!selectedShift) { setShiftDetails(null); setAssignedStaff([]); return; }
         setShiftDetails(shifts.find(s => s.id === selectedShift));
@@ -91,12 +104,14 @@ export default function AssignStaff() {
             .finally(() => setLoading(false));
     }, [selectedShift, shifts]);
 
-    const handleAssign = async (staffId) => {
+    const handleAssign = async (staffId: string) => {
         try {
-            await assignStaffToShift(selectedShift, staffId);
+            await assignStaffToShift(selectedShift, { staffId });
             const assigned = await fetchStaffByShift(selectedShift);
             setAssignedStaff(assigned?.content || assigned || []);
-        } catch (err) { alert("Error adding staff: " + err.message); }
+        } catch (err: any) { 
+            alert("Error adding staff: " + (err.response?.data?.message || err.message)); 
+        }
     };
 
     const assignedIds = assignedStaff.map(s => s.id || s.staffId);
@@ -134,7 +149,7 @@ export default function AssignStaff() {
                         </option>
                         {shifts.map((s, idx) => (
                             <option key={s.id || `shift-${idx}`} value={s.id}>
-                                {formatTime(s.startTime)} - {formatTime(s.endTime)} | Branch: {s.branchId} | ({s.status})
+                                {formatTime(s.startTime)} - {formatTime(s.endTime)} | Status: {s.status}
                             </option>
                         ))}
                     </select>
@@ -143,7 +158,7 @@ export default function AssignStaff() {
                         <div className="mt-4 p-4 bg-amber-50 border border-amber-100 rounded-lg flex flex-wrap gap-6 text-sm">
                             <div className="flex items-center gap-2 text-amber-800"><Calendar size={16}/> <b>Date:</b> {formatDateUI(shiftDetails.date)}</div>
                             <div className="flex items-center gap-2 text-amber-800"><Clock size={16}/> <b>Time:</b> {formatTime(shiftDetails.startTime)} - {formatTime(shiftDetails.endTime)}</div>
-                            <div className="flex items-center gap-2 text-amber-800"><MapPin size={16}/> <b>Branch:</b> {shiftDetails.branchId}</div>
+                            <div className="flex items-center gap-2 text-amber-800"><MapPin size={16}/> <b>Branch:</b> {branchDisplay || shiftDetails.branchId}</div>
                         </div>
                     )}
                 </div>
@@ -160,7 +175,7 @@ export default function AssignStaff() {
                                         <p className="font-bold text-gray-900 text-sm flex items-center gap-2">{staff.name || staff.staffName} {renderGender(staff.gender)}</p>
                                         <p className="text-xs text-gray-500 mt-0.5">{staff.email || staff.staffCode || "No email yet"}</p>
                                     </div>
-                                    <button onClick={() => handleAssign(staff.id)} className="flex items-center gap-1 px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white rounded-md text-xs font-bold transition-colors"><UserPlus size={14}/> Add to shift</button>
+                                    <button onClick={() => handleAssign(staff.id)} className="flex items-center gap-1 px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white rounded-md text-xs font-bold transition-colors"><UserPlus size={14}/> Add</button>
                                 </div>
                             ))}
                         </div>
