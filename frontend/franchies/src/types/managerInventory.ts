@@ -26,6 +26,7 @@ export interface WarehouseDetail {
 export interface WarehouseItem {
   id: number;
   name: string;
+  unit: string;
   description?: string;
   quantity: number;
   reorderLevel: number;
@@ -49,6 +50,7 @@ export interface CreateWarehouseRequestPayload {
   supplierId?: string | null;
   quantity: number;
   itemName: string;
+  unit?: string;
   totalPrice: number;
 }
 

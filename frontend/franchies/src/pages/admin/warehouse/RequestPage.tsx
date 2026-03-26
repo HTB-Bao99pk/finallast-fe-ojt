@@ -12,6 +12,7 @@ import {
   updateRequestStatus,
 } from "@/services/warehouseService";
 import { importOrAddStockByFranchise } from "@/services/inventoryService";
+import { normalizeWarehouseUnit } from "@/utils/unit";
 import "@/assets/css/warehouseRequest.css";
 
 type WarehouseRequestRow = {
@@ -228,7 +229,7 @@ const normalizeSupplierProduct = (row: any): SupplierProductOption => ({
       row?.productName ??
       "Unknown Item",
   ),
-  unit: row?.unit ? String(row.unit) : row?.productUnitSnapshot,
+  unit: normalizeWarehouseUnit(row?.unit ?? row?.productUnitSnapshot, "GRAM"),
   pricePerUnit: Number(row?.pricePerUnit || 0),
   supplierId: resolveSupplierUuid(row),
   raw: row,
@@ -495,16 +496,15 @@ export default function RequestPage() {
       matchedItem,
       resolvedWarehouseId,
     );
-    const normalizedUnit = String(
-      matchedItem.unit || fallbackUnit || "GRAM",
-    )
-      .trim()
-      .toUpperCase();
+    const normalizedUnit = normalizeWarehouseUnit(
+      matchedItem.unit || fallbackUnit,
+      "GRAM",
+    );
 
     const payload: Record<string, unknown> = {
       name: String(matchedItem.name || ""),
       quantity: nextQty,
-      unit: normalizedUnit || "GRAM",
+      unit: normalizedUnit,
       price: Number(matchedItem.price ?? 0),
       supplierName: String(matchedItem.supplierName || "WAREHOUSE_INTERNAL"),
       status: String(matchedItem.status || "ACTIVE"),
@@ -519,7 +519,7 @@ export default function RequestPage() {
       const fallbackPayload: Record<string, unknown> = {
         ...matchedItem,
         quantity: nextQty,
-        unit: normalizedUnit || "GRAM",
+        unit: normalizedUnit,
         categoryId: normalizedCategoryId || 0,
       };
       delete fallbackPayload.id;
@@ -538,9 +538,10 @@ export default function RequestPage() {
       request.itemName || matchedItem?.name || "UNKNOWN_ITEM";
     const requestQuantity = Number(request.quantity ?? 0);
     const syncQuantity = requestQuantity > 0 ? requestQuantity : Math.abs(requestQuantity) || 0.01;
-    const normalizedUnit = String(request.unit || matchedItem?.unit || "GRAM")
-      .trim()
-      .toUpperCase();
+    const normalizedUnit = normalizeWarehouseUnit(
+      request.unit || matchedItem?.unit,
+      "GRAM",
+    );
 
     await importOrAddStockByFranchise(resolvedFranchiseId, {
       ingredientId:
@@ -549,7 +550,7 @@ export default function RequestPage() {
         "00000000-0000-0000-0000-000000000000",
       ingredientName: targetIngredientName,
       quantityToAdd: syncQuantity,
-      unit: normalizedUnit || "GRAM",
+      unit: normalizedUnit,
       supplierInfo: `WAREHOUSE_${warehouseId || "0"}`,
       expirationDate: toLocalDateOnly(),
       reason: `REQUEST_${String(request.id ?? 0)}_ACCEPTED_MANUAL_SYNC`,
@@ -558,7 +559,7 @@ export default function RequestPage() {
     await deductWarehouseStockAfterAccepted(
       matchedItem,
       syncQuantity,
-      normalizedUnit || "GRAM",
+      normalizedUnit,
     );
   };
 
@@ -708,6 +709,7 @@ export default function RequestPage() {
       alert("Item name khong hop le.");
       return;
     }
+    const normalizedUnit = normalizeWarehouseUnit(selectedProduct.unit, "GRAM");
 
     const now = new Date().toISOString();
     setSendingSupplierRequest(true);
@@ -724,6 +726,7 @@ export default function RequestPage() {
         supplierId: safeSupplierId,
         quantity: Number(quantity),
         itemName: normalizedItemName,
+        unit: normalizedUnit,
         totalPrice: Number(totalPrice ?? 0),
         warehouseId: resolvedWarehouseId,
       };
