@@ -198,6 +198,7 @@ export function InventoryManagement() {
         supplierId: ZERO_UUID,
         quantity,
         itemName: selectedItem.name,
+        unit: selectedItem.unit,
         totalPrice,
       });
 
@@ -391,7 +392,7 @@ export function InventoryManagement() {
                 <option value="">Select item</option>
                 {warehouseItems.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.name} - stock {item.quantity} - price {item.price}
+                    {item.name} ({item.unit}) - stock {item.quantity} - price {item.price}
                   </option>
                 ))}
               </select>

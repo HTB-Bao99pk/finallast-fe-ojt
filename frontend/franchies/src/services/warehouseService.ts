@@ -1,4 +1,5 @@
 import { apiUtils } from "@/api/axios";
+import { normalizeWarehouseUnit } from "@/utils/unit";
 
 const BASE = "/api/warehouse-service";
 const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
@@ -129,6 +130,7 @@ const buildWarehouseRequestBody = (data: any, warehouseId: number) => {
     supplierId: normalizeUuid(data?.supplierId, ZERO_UUID),
     quantity: Number(data?.quantity ?? 0),
     itemName: String(data?.itemName || ""),
+    unit: normalizeWarehouseUnit(data?.unit, "GRAM"),
     totalPrice: Number(data?.totalPrice ?? 0),
   };
 };
@@ -204,6 +206,7 @@ export const createWarehouseServiceRequest = (data: {
   supplierId?: string | null;
   quantity: number;
   itemName: string;
+  unit?: string;
   totalPrice: number;
 }) => {
   const body = {
