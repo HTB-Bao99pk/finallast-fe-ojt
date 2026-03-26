@@ -1,7 +1,12 @@
 import type { CreateAddCartRequest, UpdateCartItemRequest, CartResponse } from "../types/Cart";
-import { CART_ADD_URL, CART_ITEM_DELETE_URL, CART_ITEM_URL, CART_URL } from "../constants/apiEndPoints";
 import api from "../api/axios";
 
+// Cart API - Using localhost:8180
+const CART_BASE_URL = "http://localhost:8180";
+const CART_URL = `${CART_BASE_URL}/api/products/cart`;
+const CART_ADD_URL = `${CART_BASE_URL}/api/products/cart/add`;
+const CART_ITEM_URL = `${CART_BASE_URL}/api/products/cart/item`;
+const CART_ITEM_DELETE_URL = `${CART_BASE_URL}/api/products/cart/item`;
 
 const CartService = {
     async addToCart(data: CreateAddCartRequest): Promise<{ message: string }> {
