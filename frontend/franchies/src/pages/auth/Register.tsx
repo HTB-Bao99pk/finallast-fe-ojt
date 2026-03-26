@@ -24,13 +24,31 @@ type RegisterForm = {
   password: string;
   address: string;
   phone: string;
-  franchiseIds: string[];
+  franchiseId: string;
 };
 
 type Franchise = {
   id: string;
   name: string;
 };
+
+// TODO: Remove mock data once API is fixed (401 error)
+const MOCK_FRANCHISES: Franchise[] = [
+  { id: '25816d91-d40b-4fb3-bc08-6cbd6bd65a7a', name: 'stringttttttt' },
+  { id: '35f3c2b1-9c7e-4b38-9d24-0be44a62a301', name: 'Coffee Express Q1' },
+  { id: '4fe03123-458e-4adb-aa6f-75bdb65b1abe', name: 'string36' },
+  { id: '67debbb9-05cc-412d-989c-134284ec259d', name: 'string' },
+  { id: '990e3efa-fac7-48bb-976b-469401848e73', name: 'Capital HCM' },
+  { id: '9e3b1ca5-9bff-400a-9df0-ec5fea74ec9e', name: 'Cà Phê Đông Hạ 2' },
+  { id: 'a9b3d4c5-6e7f-48a1-9b9f-0f2c5a6d4c02', name: 'Tea Corner Thu Duc' },
+  { id: 'bb8f0e88-e49b-4d30-9a1c-70d89f8ec806', name: 'Cà Phê Đông Hạ' },
+  { id: 'bd200e24-545c-4fb4-be74-f258892a845d', name: 'string' },
+  { id: 'c9899d5c-9bcf-456d-a725-4bcce35b19bb', name: 'Coffee SG' },
+  { id: 'd64a49d0-075b-4898-b366-6381861d4f6a', name: 'Capital HCM' },
+  { id: 'df69fa22-b851-470c-ad7a-6880a02ea94a', name: 'stringstring' },
+  { id: 'ea873d52-4668-4c76-bc6b-c4f23b3f0a91', name: 'Coffee Sài Gòn' },
+  { id: 'effc280f-4ca8-4aa0-9993-3b6f9aba9f93', name: 'Capital HCM' },
+];
 
 export function Register() {
   const navigate = useNavigate();
@@ -40,7 +58,7 @@ export function Register() {
     password: '',
     address: '',
     phone: '',
-    franchiseIds: [],
+    franchiseId: '',
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -65,16 +83,26 @@ export function Register() {
         }
 
         const data = await response.json();
-        const franchiseList = Array.isArray(data) ? data : data?.data || [];
+        const rawList = Array.isArray(data) ? data : data?.data || [];
+        // Map API response to Franchise format (franchiseId -> id, franchiseName -> name)
+        const franchiseList = rawList.map((f: any) => ({
+          id: f.franchiseId || f.id,
+          name: f.franchiseName || f.name,
+        }));
         setFranchises(franchiseList);
 
         // Auto-select first franchise if available
         if (franchiseList.length > 0) {
-          setForm((prev) => ({ ...prev, franchiseIds: [franchiseList[0].id] }));
+          setForm((prev) => ({ ...prev, franchiseId: franchiseList[0].id }));
         }
       } catch (err) {
-        setFranchiseError('Không thể tải danh sách cửa hàng. Vui lòng thử lại.');
         console.error('Error fetching franchises:', err);
+        // TODO: Remove fallback mock data once API is fixed (401 error)
+        console.log('[Register.fetchFranchises] Using mock data as fallback');
+        setFranchises(MOCK_FRANCHISES);
+        if (MOCK_FRANCHISES.length > 0) {
+          setForm((prev) => ({ ...prev, franchiseId: MOCK_FRANCHISES[0].id }));
+        }
       } finally {
         setLoadingFranchises(false);
       }
@@ -89,15 +117,7 @@ export function Register() {
     };
 
   const handleFranchiseChange = (franchiseId: string) => {
-    setForm((prev) => {
-      const isSelected = prev.franchiseIds.includes(franchiseId);
-      return {
-        ...prev,
-        franchiseIds: isSelected
-          ? prev.franchiseIds.filter((id) => id !== franchiseId)
-          : [...prev.franchiseIds, franchiseId],
-      };
-    });
+    setForm((prev) => ({ ...prev, franchiseId }));
   };
 
 
@@ -111,8 +131,8 @@ export function Register() {
       return;
     }
 
-    if (form.franchiseIds.length === 0) {
-      setError('Vui lòng chọn ít nhất một cửa hàng liên kết.');
+    if (!form.franchiseId) {
+      setError('Vui lòng chọn một cửa hàng liên kết.');
       return;
     }
 
@@ -134,7 +154,7 @@ export function Register() {
         address: form.address.trim(),
         phone: form.phone.trim(),
         role: 'CUSTOMER',
-        franchiseId: form.franchiseIds[0], // Use first selected franchise as primary
+        franchiseId: form.franchiseId, // Submit selected franchise
       });
 
       setSuccess(true);
@@ -295,7 +315,7 @@ export function Register() {
 
               {/* Franchise Selection */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1">
+                <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="franchiseId">
                   Cửa hàng liên kết
                 </label>
                 {franchiseError && (
@@ -304,30 +324,26 @@ export function Register() {
                   </div>
                 )}
                 {loadingFranchises ? (
-                  <div className="flex items-center justify-center py-8">
+                  <div className="flex items-center justify-center py-3 px-4 bg-gray-50 rounded-full">
                     <Loader className="w-4 h-4 animate-spin text-gray-500 mr-2" />
                     <span className="text-sm text-gray-500">Đang tải danh sách cửa hàng...</span>
                   </div>
                 ) : franchises.length > 0 ? (
-                  <div className="space-y-3 bg-gray-50 p-4 rounded-lg border border-gray-200">
+                  <select
+                    id="franchiseId"
+                    value={form.franchiseId}
+                    onChange={(event) => handleFranchiseChange(event.target.value)}
+                    className="w-full px-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
+                  >
+                    <option value="" disabled>
+                      -- Chọn cửa hàng --
+                    </option>
                     {franchises.map((franchise) => (
-                      <div key={franchise.id} className="flex items-center">
-                        <input
-                          type="checkbox"
-                          id={`franchise-${franchise.id}`}
-                          checked={form.franchiseIds.includes(franchise.id)}
-                          onChange={() => handleFranchiseChange(franchise.id)}
-                          className="w-4 h-4 text-[#006a33] bg-white border-gray-300 rounded focus:ring-[#006a33] cursor-pointer"
-                        />
-                        <label
-                          htmlFor={`franchise-${franchise.id}`}
-                          className="ml-3 text-sm font-medium text-gray-700 cursor-pointer hover:text-gray-900"
-                        >
-                          {franchise.name}
-                        </label>
-                      </div>
+                      <option key={franchise.id} value={franchise.id}>
+                        {franchise.name}
+                      </option>
                     ))}
-                  </div>
+                  </select>
                 ) : (
                   <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-center text-sm text-gray-500">
                     Không có cửa hàng nào khả dụng.
