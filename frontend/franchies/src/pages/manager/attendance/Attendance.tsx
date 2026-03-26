@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getShiftsByDate as getShiftsByDateService } from "../../../services/shiftService";
+import { Clock, MapPin, Users, RefreshCw, ChevronRight, CalendarX2 } from "lucide-react";
+import { useAuth } from "../../../context/AuthContext";
+import { http } from "../../../utils/axiosClient";
 
-async function fetchShiftsByDate(date) {
-    return getShiftsByDateService(date);
-}
 const getTodayDateLocal = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
 const getInitialAttendanceDate = () => {
     try {
         const dateFromQuery = new URLSearchParams(window.location.search).get("date");
@@ -17,34 +18,37 @@ const getInitialAttendanceDate = () => {
     return getTodayDateLocal();
 };
 
-const formatTime = (time) => {
-    if (!time) return "�";
+const formatTime = (time: any) => {
+    if (!time) return "--";
     if (typeof time === "string") return time.substring(0, 5);
     if (Array.isArray(time)) return `${String(time[0]).padStart(2, '0')}:${String(time[1] || 0).padStart(2, '0')}`;
-    return "�";
+    return "--";
 };
 
-const formatShiftId = (id) => {
-    if (!id) return "�";
+const formatShiftId = (id: string) => {
+    if (!id) return "--";
     return `SH-${id.substring(0, 5).toUpperCase()}`;
 };
 
-function getPeriod(startTime) {
+function getPeriod(startTime: any) {
     let h = 0;
     if (Array.isArray(startTime)) h = parseInt(startTime[0] ?? "0");
     else if (typeof startTime === "string") h = parseInt(startTime.split(":")[0] ?? "0");
-    if (h >= 5  && h < 12) return { label: "Morning",   color: "#f97316", bg: "#fff7ed", emoji: "??" };
-    if (h >= 12 && h < 18) return { label: "Afternoon", color: "#3b82f6", bg: "#eff6ff", emoji: "??"  };
-    return                        { label: "Night",      color: "#8b5cf6", bg: "#f5f3ff", emoji: "??" };
+    
+    // Đã thay thế các dấu ?? bằng Emoji chuẩn
+    if (h >= 5  && h < 12) return { label: "Morning",   color: "#f97316", bg: "#fff7ed", emoji: "🌅" };
+    if (h >= 12 && h < 18) return { label: "Afternoon", color: "#3b82f6", bg: "#eff6ff", emoji: "☀️"  };
+    return                        { label: "Night",      color: "#8b5cf6", bg: "#f5f3ff", emoji: "🌙" };
 }
 
-const STATUS_PILL = {
+const STATUS_PILL: Record<string, any> = {
     OPEN:      { bg: "#dcfce7", color: "#15803d", dot: "#22c55e", label: "Open"      },
     PREPARING: { bg: "#fef9c3", color: "#a16207", dot: "#eab308", label: "Preparing" },
     CLOSED:    { bg: "#f3f4f6", color: "#6b7280", dot: "#9ca3af", label: "Closed"    },
 };
 
-function ShiftCard({ shift, onClick, highlight = false, innerRef = null }) {
+// Truyền thêm branchDisplay vào prop
+function ShiftCard({ shift, onClick, highlight = false, innerRef = null, branchDisplay }: any) {
     const [hovered, setHovered]  = useState(false);
     const [pressed, setPressed]  = useState(false);
     const period  = getPeriod(shift.startTime);
@@ -87,19 +91,32 @@ function ShiftCard({ shift, onClick, highlight = false, innerRef = null }) {
                     <span style={{ width: 6, height: 6, borderRadius: "50%", background: pillCfg.dot }}/>{pillCfg.label}
                 </span>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                {[
-                    { icon: "?", text: `${formatTime(shift.startTime)} � ${formatTime(shift.endTime)}` },
-                    { icon: "??", text: shift.branchId ?? "�" },
-                    { icon: "??", text: `${shift.staffCount ?? "0"} staff assigned` },
-                ].map(({ icon, text }) => (
-                    <div key={text} style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13, color: "#374151" }}>
-                        <span style={{ fontSize: 14 }}>{icon}</span> {text}
-                    </div>
-                ))}
+            
+            {/* Sử dụng Lucide Icons với inline styling */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 4 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#374151" }}>
+                    <Clock size={16} style={{ color: "#9ca3af", flexShrink: 0 }} /> {formatTime(shift.startTime)} - {formatTime(shift.endTime)}
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#374151" }}>
+                    <MapPin size={16} style={{ color: "#9ca3af", flexShrink: 0 }} /> 
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 500 }}>{branchDisplay || shift.branchId}</span>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#374151" }}>
+                    <Users size={16} style={{ color: "#9ca3af", flexShrink: 0 }} /> {shift.staffCount ?? "0"} staff assigned
+                </div>
             </div>
-            <div style={{ padding: "10px 0", borderRadius: 10, textAlign: "center", fontSize: 13, fontWeight: 700, background: hovered ? (canMark ? period.color : "#e5e7eb") : (canMark ? "#fff7ed" : "#f9fafb"), color: hovered ? (canMark ? "#fff" : "#9ca3af") : (canMark ? period.color : "#9ca3af"), border: `1.5px solid ${canMark ? (hovered ? period.color : `${period.color}40`) : "#e5e7eb"}`, transition: "all .18s ease" }}>
-                {canMark ? (hovered ? "Mark Attendance ?" : "Mark Attendance") : "View Attendance"}
+
+            <div style={{ 
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                padding: "10px 0", borderRadius: 10, fontSize: 13, fontWeight: 700, 
+                background: hovered ? (canMark ? period.color : "#e5e7eb") : (canMark ? "#fff7ed" : "#f9fafb"), 
+                color: hovered ? (canMark ? "#fff" : "#9ca3af") : (canMark ? period.color : "#9ca3af"), 
+                border: `1.5px solid ${canMark ? (hovered ? period.color : `${period.color}40`) : "#e5e7eb"}`, 
+                transition: "all .18s ease",
+                marginTop: 4
+            }}>
+                {canMark ? "Mark Attendance" : "View Attendance"}
+                {hovered && <ChevronRight size={16} />}
             </div>
         </div>
     );
@@ -107,17 +124,48 @@ function ShiftCard({ shift, onClick, highlight = false, innerRef = null }) {
 
 export default function Attendance() {
     const navigate = useNavigate();
-    const [date, setDate] = useState(getInitialAttendanceDate());
-    const [shifts, setShifts] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-    const [targetShiftId, setTargetShiftId] = useState(null);
+    const { user } = useAuth();
+    
+    // Lấy franchiseId
+    const currentFranchiseId = user?.franchiseId || user?.raw?.franchiseId || "";
 
-    const load = (d) => {
+    const [date, setDate] = useState(getInitialAttendanceDate());
+    const [shifts, setShifts] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [targetShiftId, setTargetShiftId] = useState<string | null>(null);
+    const [branchDisplay, setBranchDisplay] = useState("");
+
+    // Fetch lấy tên chi nhánh (Y chang file ShiftList)
+    useEffect(() => {
+        if (currentFranchiseId) {
+            http(`/api/franchise-service/franchises/${currentFranchiseId}`)
+                .then((res: any) => {
+                    const data = res?.result || res?.data || res;
+                    const code = data?.code || data?.franchiseCode || "";
+                    const name = data?.name || data?.franchiseName || "";
+                    
+                    if (code && name) setBranchDisplay(`[${code}] ${name}`);
+                    else if (code) setBranchDisplay(`[${code}]`);
+                    else if (name) setBranchDisplay(name);
+                    else setBranchDisplay(String(currentFranchiseId).substring(0, 8) + "...");
+                })
+                .catch(err => {
+                    console.error("Lỗi lấy thông tin chi nhánh:", err);
+                    setBranchDisplay(String(currentFranchiseId).substring(0, 8) + "...");
+                });
+        }
+    }, [currentFranchiseId]);
+
+    const load = (d: string) => {
         setLoading(true); setError(null);
-        fetchShiftsByDate(d)
-            .then((data) => { const list = data?.content || (Array.isArray(data) ? data : []); setShifts(list); })
-            .catch((e) => setError(e.message))
+        // Truyền thêm currentFranchiseId vào service
+        getShiftsByDateService(d, currentFranchiseId as string)
+            .then((data: any) => { 
+                const list = data?.content || (Array.isArray(data) ? data : []); 
+                setShifts(list); 
+            })
+            .catch((e: any) => setError(e.message))
             .finally(() => setLoading(false));
     };
 
@@ -129,10 +177,11 @@ export default function Attendance() {
         } catch (e) { /* ignore */ }
     }, []);
 
-    useEffect(() => { load(date); }, [date]);
+    useEffect(() => { load(date); }, [date, currentFranchiseId]);
 
     return (
         <div style={{ fontFamily: "'Plus Jakarta Sans','DM Sans',sans-serif" }}>
+            <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
                 <div>
                     <h1 style={{ fontSize: 22, fontWeight: 800, color: "#111827", margin: 0 }}>Attendance</h1>
@@ -140,37 +189,36 @@ export default function Attendance() {
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <span style={{ fontSize: 13, color: "#6b7280", fontWeight: 600 }}>Date:</span>
-                    <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
-                    <button onClick={() => setDate(getTodayDateLocal())} className="px-3 py-2 rounded-lg text-sm font-bold text-white bg-amber-500 hover:bg-amber-600 transition-colors">Today</button>
-                    <button onClick={() => load(date)} className="px-3 py-2 rounded-lg text-sm font-semibold border border-gray-200 text-gray-500 bg-white hover:bg-gray-50 transition-colors">? Refresh</button>
+                    <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer" />
+                    <button onClick={() => setDate(getTodayDateLocal())} className="px-4 py-2 rounded-lg text-sm font-bold text-white bg-amber-500 hover:bg-amber-600 transition-colors shadow-sm">Today</button>
+                    <button onClick={() => load(date)} className="px-4 py-2 flex items-center gap-2 rounded-lg text-sm font-bold border border-gray-200 text-gray-600 bg-white hover:bg-gray-50 transition-colors">
+                        <RefreshCw size={16} style={{ animation: loading ? "spin 1s linear infinite" : "none" }} /> Refresh
+                    </button>
                 </div>
             </div>
 
-            {error && <div style={{ padding: "12px 16px", borderRadius: 10, marginBottom: 16, background: "#fef2f2", border: "1px solid #fca5a5", color: "#b91c1c", fontSize: 13 }}>? {error}</div>}
+            {error && <div style={{ padding: "12px 16px", borderRadius: 10, marginBottom: 16, background: "#fef2f2", border: "1px solid #fca5a5", color: "#b91c1c", fontSize: 13 }}>⚠️ {error}</div>}
 
             {loading ? (
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 72, gap: 10, color: "#9ca3af", fontSize: 14 }}>
-                    <svg style={{ animation: "spin 1s linear infinite", width: 20, height: 20 }} viewBox="0 0 24 24" fill="none">
-                        <style>{"@keyframes spin{to{transform:rotate(360deg)}}"}</style>
-                        <circle cx="12" cy="12" r="10" stroke="#e5e7eb" strokeWidth="3"/>
-                        <path d="M12 2a10 10 0 0 1 10 10" stroke="#f97316" strokeWidth="3" strokeLinecap="round"/>
-                    </svg>
-                    Loading shifts�
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 72, gap: 10, color: "#9ca3af", fontSize: 14, fontWeight: 500 }}>
+                    <RefreshCw style={{ animation: "spin 1s linear infinite" }} size={24} />
+                    Loading shifts...
                 </div>
             ) : shifts.length === 0 ? (
-                <div style={{ textAlign: "center", padding: 72 }}>
-                    <div style={{ fontSize: 40, marginBottom: 12 }}>??</div>
-                    <div style={{ fontSize: 15, fontWeight: 600, color: "#6b7280" }}>No shifts found for {date}</div>
+                <div style={{ textAlign: "center", padding: 72, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+                    <CalendarX2 size={48} style={{ color: "#d1d5db" }} />
+                    <div style={{ fontSize: 15, fontWeight: 600, color: "#6b7280" }}>No shifts found for <span style={{ color: "#b45309" }}>{date}</span></div>
                 </div>
             ) : (
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16 }}>
                     {shifts.map((shift, i) => (
                         <div key={shift.id} style={{ animation: `fadeIn .25s ease ${i * 55}ms both` }}>
                             <style>{"@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}"}</style>
                             <ShiftCard
-                                innerRef={el => { if (el) el.setAttribute('data-shift-id', shift.id); }}
+                                innerRef={(el: any) => { if (el) el.setAttribute('data-shift-id', shift.id); }}
                                 shift={shift}
                                 highlight={targetShiftId === shift.id}
+                                branchDisplay={branchDisplay} // Truyền tên chi nhánh vào đây
                                 onClick={() => navigate(`/manager/attendance/${shift.id}`)}
                             />
                         </div>
@@ -180,7 +228,3 @@ export default function Attendance() {
         </div>
     );
 }
-
-
-
-
