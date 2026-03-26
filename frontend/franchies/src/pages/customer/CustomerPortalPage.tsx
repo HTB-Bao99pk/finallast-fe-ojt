@@ -21,6 +21,7 @@ interface Customer {
   email: string;
   phone: string;
   avatar?: string;
+  address?: string;
   loyaltyPoints: number;
   status: string;
   memberSince: string;
@@ -68,6 +69,27 @@ const menuItems = [
   { id: "settings", label: "Settings", icon: Settings, apiRef: "CUS-20" },
 ];
 
+// Helper function to convert +84 format to 0 format
+const formatPhoneNumber = (phone: string): string => {
+  if (!phone) return "-";
+  if (phone.startsWith("+84")) {
+    return "0" + phone.slice(3);
+  }
+  return phone;
+};
+
+// Helper function to convert phone to standard format (+84)
+const normalizePhoneNumber = (phone: string): string => {
+  if (!phone) return "";
+  let cleaned = phone.replace(/\D/g, "");
+  if (cleaned.startsWith("0")) {
+    return "+84" + cleaned.slice(1);
+  } else if (!cleaned.startsWith("84")) {
+    return "+84" + cleaned;
+  }
+  return "+" + cleaned;
+};
+
 // -- Dashboard View ------------------------------------------------------------
 function DashboardView({ customer }: { customer: Customer | null }) {
   if (!customer) return null;
@@ -104,17 +126,17 @@ function DashboardView({ customer }: { customer: Customer | null }) {
         <div className="space-y-3">
           <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
             <span className="text-sm text-gray-600">Status</span>
-            <Badge className={customer.status === "Active" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}>
+            <Badge className={customer.status === "Active" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"} variant={undefined}>
               {customer.status}
             </Badge>
           </div>
           <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
             <span className="text-sm text-gray-600">Membership Tier</span>
-            <Badge className="bg-amber-100 text-amber-800">{customer.membershipTier || "Standard"}</Badge>
+            <Badge className="bg-amber-100 text-amber-800" variant={undefined}>{customer.membershipTier || "Standard"}</Badge>
           </div>
           <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
             <span className="text-sm text-gray-600">Email Verified</span>
-            <Badge className="bg-blue-100 text-blue-800">? Yes</Badge>
+            <Badge className="bg-blue-100 text-blue-800" variant={undefined}>? Yes</Badge>
           </div>
         </div>
       </div>
@@ -128,15 +150,28 @@ function ProfileView({ customer, onUpdate }: { customer: Customer | null; onUpda
   const [formData, setFormData] = useState<Customer>(customer || {} as Customer);
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    if (customer) {
+      setFormData(customer);
+    }
+  }, [customer]);
+
   const handleChange = (key: keyof Customer, value: any) => {
+    if (key === "phone") {
+      value = normalizePhoneNumber(value);
+    }
     setFormData({ ...formData, [key]: value });
   };
 
   const handleSave = async (): Promise<void> => {
     try {
       setSaving(true);
-      await updateCustomerInfo(customer?.id || "current", formData);
-      onUpdate(formData);
+      const dataToSave = {
+        ...formData,
+        phone: normalizePhoneNumber(formData.phone || ""),
+      };
+      await updateCustomerInfo(customer?.id || "current", dataToSave);
+      onUpdate(dataToSave);
       setIsEditing(false);
     } catch (error) {
       console.error("Error updating:", error);
@@ -149,36 +184,36 @@ function ProfileView({ customer, onUpdate }: { customer: Customer | null; onUpda
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold text-gray-900">Profile Information</h2>
-        <Button onClick={() => setIsEditing(!isEditing)} variant={isEditing ? "destructive" : "default"} size="sm">
+        <Button onClick={() => setIsEditing(!isEditing)} variant={isEditing ? "destructive" : "default"} size="sm" className={undefined}>
           {isEditing ? "Cancel" : <><Edit2 className="w-4 h-4 mr-2" />Edit</>}
         </Button>
       </div>
 
       <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
         {[
-          { label: "Name", key: "name" },
-          // { label: "Email", key: "email" }, // Hidden
-          { label: "Phone", key: "phone" },
-          { label: "Address", key: "address" },
-          { label: "Status", key: "status" },
+          { label: "Name", key: "name", editable: true },
+          { label: "Email", key: "email", editable: true },
+          { label: "Phone", key: "phone", editable: true },
+          { label: "Address", key: "address", editable: true },
+          { label: "Status", key: "status", editable: false },
         ].map((field) => (
           <div key={field.key}>
             <label className="text-sm font-medium text-gray-700">{field.label}</label>
-            {isEditing ? (
+            {isEditing && field.editable ? (
               <Input
-                type="text"
-                value={formData[field.key as keyof Customer] || ""}
+                type={field.key === "email" ? "email" : "text"}
+                value={field.key === "phone" ? formatPhoneNumber(formData[field.key as keyof Customer] || "") : (formData[field.key as keyof Customer] || "")}
                 onChange={(e: ChangeEvent<HTMLInputElement>) => handleChange(field.key as keyof Customer, e.target.value)}
                 className="mt-1"
               />
             ) : (
-              <p className="mt-1 p-2 bg-gray-50 rounded text-gray-900">{formData[field.key as keyof Customer] || "-"}</p>
+              <p className="mt-1 p-2 bg-gray-50 rounded text-gray-900">{field.key === "phone" ? formatPhoneNumber(formData[field.key as keyof Customer] || "") : (formData[field.key as keyof Customer] || "-")}</p>
             )}
           </div>
         ))}
 
         {isEditing && (
-          <Button onClick={handleSave} disabled={saving} className="w-full mt-6">
+          <Button onClick={handleSave} disabled={saving} className="w-full mt-6" variant={undefined} size={undefined}>
             {saving ? "Saving..." : "Save Changes"}
           </Button>
         )}
@@ -310,7 +345,7 @@ function AddressesView({ customer }: { customer: Customer | null }) {
             <div key={addr.id} className="bg-white rounded-lg border border-gray-200 p-4">
               <div className="flex justify-between items-start mb-2">
                 <p className="font-semibold text-gray-900">{addr.label}</p>
-                {addr.isDefault && <Badge className="bg-blue-100 text-blue-800 text-xs">Default</Badge>}
+                {addr.isDefault && <Badge className="bg-blue-100 text-blue-800 text-xs" variant={undefined}>Default</Badge>}
               </div>
               <p className="text-sm text-gray-600">{addr.street}</p>
               <p className="text-sm text-gray-600">{addr.city}</p>
@@ -454,7 +489,7 @@ function SettingsView({ customer }: { customer: Customer | null }) {
           </select>
         </div>
 
-        <Button onClick={handleSave} className="w-full mt-6">
+        <Button onClick={handleSave} className="w-full mt-6" variant={undefined} size={undefined}>
           Save Preferences
         </Button>
       </div>
@@ -493,6 +528,7 @@ export default function CustomerPortalPage() {
           name: userName || "Nguy?n Van A",
           email: userEmail || "customer@example.com",
           phone: "+84912345678",
+          address: "-",
           loyaltyPoints: 2430,
           totalOrders: 28,
           totalSpent: 3250000,
@@ -521,12 +557,12 @@ export default function CustomerPortalPage() {
           </div>
           <div className="flex-1">
             <h1 className="text-2xl font-bold text-gray-900">{customer?.name}</h1>
-            {/* <p className="text-sm text-gray-600">{customer?.email}</p> */}
+            <p className="text-sm text-gray-600">{customer?.email}</p>
             <div className="flex gap-2 mt-2">
-              <Badge className={customer?.status === "Active" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}>
+              <Badge className={customer?.status === "Active" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"} variant={undefined}>
                 {customer?.status}
               </Badge>
-              <Badge className="bg-amber-100 text-amber-800">{customer?.membershipTier || "Standard"}</Badge>
+              <Badge className="bg-amber-100 text-amber-800" variant={undefined}>{customer?.membershipTier || "Standard"}</Badge>
             </div>
           </div>
         </div>
@@ -537,7 +573,7 @@ export default function CustomerPortalPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div>
             <p className="text-xs text-gray-600 font-semibold">Phone</p>
-            <p className="text-sm font-medium text-gray-900 mt-1">{customer?.phone}</p>
+            <p className="text-sm font-medium text-gray-900 mt-1">{formatPhoneNumber(customer?.phone || "")}</p>
           </div>
           <div>
             <p className="text-xs text-gray-600 font-semibold">Loyalty Points</p>

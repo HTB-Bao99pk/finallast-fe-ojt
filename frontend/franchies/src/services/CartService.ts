@@ -13,7 +13,7 @@ let cartCache: { data: CartResponse | null; timestamp: number; customerId: strin
     customerId: ''
 };
 
-const CACHE_DURATION = 10000; // 10 seconds cache
+const CACHE_DURATION = 2000; // 2 seconds cache (reduced from 10 seconds)
 
 // Retry helper for 429 errors
 async function retryApiCall<T>(
@@ -201,12 +201,13 @@ const CartService = {
         }
     },
 
-    async getCart(customerId: string): Promise<CartResponse> {
-        console.log('🔍 CartService.getCart called with customerId:', customerId);
+    async getCart(customerId: string, forceRefresh: boolean = false): Promise<CartResponse> {
+        console.log('🔍 CartService.getCart called with customerId:', customerId, 'forceRefresh:', forceRefresh);
 
-        // Check cache first
+        // Check cache first (unless force refresh)
         const now = Date.now();
         if (
+            !forceRefresh &&
             cartCache.data &&
             cartCache.customerId === customerId &&
             (now - cartCache.timestamp) < CACHE_DURATION
@@ -216,13 +217,14 @@ const CartService = {
         }
 
         try {
+            console.log('📡 Fetching cart from server...');
             const response = await retryApiCall(() =>
                 api.get<CartResponse>(CART_URL, {
                     params: { customerId },
                 })
             );
 
-            console.log('✅ Server getCart success');
+            console.log('✅ Server getCart success', response.data);
 
             // Update cache
             cartCache = {

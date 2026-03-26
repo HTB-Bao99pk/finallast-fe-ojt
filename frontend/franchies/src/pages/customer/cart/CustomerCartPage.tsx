@@ -15,8 +15,11 @@ export default function CustomerCartPage() {
   const userId = extractUserId(user);
 
   // Load cart from API
-  const loadCart = async () => {
+  const loadCart = async (forceRefresh: boolean = false) => {
+    console.log('📦 loadCart called - isAuthenticated:', isAuthenticated, 'userId:', userId, 'forceRefresh:', forceRefresh);
+
     if (!isAuthenticated || !userId) {
+      console.warn('⚠️ Not authenticated or no userId', { isAuthenticated, userId });
       setCartData(null);
       return;
     }
@@ -24,7 +27,9 @@ export default function CustomerCartPage() {
     try {
       setIsLoading(true);
       setError(null);
-      const cart = await CartService.getCart(userId);
+      console.log('🔄 Calling CartService.getCart with userId:', userId);
+      const cart = await CartService.getCart(userId, forceRefresh);
+      console.log('✅ Cart loaded successfully:', cart);
       setCartData(cart);
     } catch (err) {
       console.error("Error loading cart:", err);
@@ -41,7 +46,7 @@ export default function CustomerCartPage() {
 
     try {
       await CartService.removeCartItem(cartItemId);
-      await loadCart(); // Reload cart after removing
+      await loadCart(true); // Reload cart with force refresh after removing
     } catch (err) {
       console.error("Error removing item:", err);
       setError("Không thể xóa sản phẩm. Vui lòng thử lại.");
@@ -60,7 +65,7 @@ export default function CustomerCartPage() {
         cartItemId,
         quantity: newQuantity,
       });
-      await loadCart(); // Reload cart after updating
+      await loadCart(true); // Reload cart with force refresh after updating
     } catch (err) {
       console.error("Error updating quantity:", err);
       setError("Không thể cập nhật số lượng. Vui lòng thử lại.");
@@ -68,8 +73,23 @@ export default function CustomerCartPage() {
   };
 
   useEffect(() => {
-    loadCart();
+    console.log('🔍 useEffect triggered - isAuthenticated:', isAuthenticated, 'userId:', userId);
+    // Force refresh on userId/auth change to bypass stale cache
+    loadCart(!!userId);
   }, [isAuthenticated, userId]);
+
+  // Force reload cart when page comes into focus
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        console.log('👁️ Page came into focus - reloading cart with force refresh');
+        loadCart(true);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [userId, isAuthenticated]);
 
   const handleCheckout = () => {
     if (!cartData || cartData.items.length === 0) return;
@@ -114,6 +134,9 @@ export default function CustomerCartPage() {
 
   const cartItems = cartData?.items || [];
   const total = cartData?.subtotal || 0;
+
+  // Debug rendering
+  console.log('🔍 Rendering cart page - cartData:', cartData, 'isLoading:', isLoading, 'error:', error);
 
   return (
     <section className="min-h-screen w-full px-4 py-10 sm:px-6 lg:px-8">

@@ -224,6 +224,9 @@ export const ADMIN_CUSTOMER_UNLOCK_URL = (userId: string) =>
 export const ADMIN_CUSTOMER_STATUS_URL = (userId: string) =>
   `/api/auth-service/admin/customers/${userId}/profile/status`;
 
+export const CUSTOMER_UPDATE_DETAILS_URL = (userId: string) =>
+  `/api/auth-service/public/internal/customers/${userId}/details`;
+
 // ============================================================
 // Supplier Service APIs (MERGED - NO DATA LOSS)
 // ============================================================
