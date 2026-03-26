@@ -1,51 +1,55 @@
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from "react-router-dom";
 
 const PaymentFailed = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const orderInfo = {
-    orderNumber: (location.state as { orderNumber?: string })?.orderNumber ?? '#ORD-20239482',
-    total: (location.state as { total?: number })?.total ?? 2450000,
+  const navState = (location.state || {}) as {
+    invoiceId?: string;
+    orderNumber?: string;
+    total?: number;
   };
 
-  const formatVND = (amount: number) => amount.toLocaleString('vi-VN');
+  const orderNumber = navState.orderNumber || navState.invoiceId || "-";
+  const totalAmount = Number(navState.total ?? 0);
+  const formatVND = (n: number) =>
+    (Number.isFinite(n) ? n : 0).toLocaleString("vi-VN");
 
   const failureReasons = [
     {
-      icon: 'account_balance_wallet',
-      title: 'Số dư không đủ',
-      desc: 'Tài khoản của bạn không đủ số dư để thực hiện giao dịch này.',
+      icon: "account_balance_wallet",
+      title: "Số dư không đủ",
+      desc: "Tài khoản của bạn không đủ số dư để thực hiện giao dịch này.",
     },
     {
-      icon: 'event_busy',
-      title: 'Thẻ hết hạn hoặc bị khóa',
-      desc: 'Thẻ thanh toán của bạn có thể đã hết hạn hoặc bị ngân hàng khóa tạm thời.',
+      icon: "event_busy",
+      title: "Thẻ hết hạn hoặc bị khóa",
+      desc: "Thẻ thanh toán của bạn có thể đã hết hạn hoặc bị ngân hàng khóa tạm thời.",
     },
     {
-      icon: 'sync_problem',
-      title: 'Lỗi kết nối mạng',
-      desc: 'Quá trình thanh toán bị gián đoạn do sự cố kết nối đường truyền.',
+      icon: "sync_problem",
+      title: "Lỗi kết nối mạng",
+      desc: "Quá trình thanh toán bị gián đoạn do sự cố kết nối đường truyền.",
     },
   ];
 
   return (
-    <div className="min-h-screen bg-background-light font-display flex flex-col">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-display flex flex-col text-slate-900 dark:text-slate-100">
       {/* Header */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10">
+        <div className="max-w-2xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-primary">
             <span
-              className="material-symbols-outlined text-primary text-3xl"
+              className="material-symbols-outlined text-3xl"
               style={{ fontVariationSettings: "'FILL' 1" }}
             >
               shopping_cart
             </span>
-            <span className="text-xl font-bold text-gray-900 tracking-tight">Thanh toán</span>
+            <span className="text-xl font-bold tracking-tight">Thanh toán</span>
           </div>
           <button
-            onClick={() => navigate('/')}
-            className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 transition-colors"
+            onClick={() => navigate("/")}
+            className="flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
           >
             <span className="material-symbols-outlined text-base">help_outline</span>
             Hỗ trợ
@@ -54,45 +58,45 @@ const PaymentFailed = () => {
       </header>
 
       {/* Main */}
-      <main className="flex-1 flex items-start justify-center py-10 px-4 sm:px-6 lg:px-8">
+      <main className="flex-1 flex items-start justify-center py-10 px-4 sm:px-6">
         <div className="w-full max-w-lg animate-fade-up">
           {/* Status card */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 p-8 text-center">
             {/* Icon */}
             <div className="relative inline-flex items-center justify-center mb-6">
               <span
-                className="absolute inline-block w-28 h-28 rounded-full bg-red-100 animate-ring-ping-red"
+                className="absolute inline-block w-24 h-24 rounded-full bg-red-100 dark:bg-red-900/30 animate-ping-slow"
                 aria-hidden="true"
               />
               <span
-                className="material-symbols-outlined text-red-500 text-7xl animate-cancel-pop"
+                className="material-symbols-outlined text-red-500 text-7xl relative z-10"
                 style={{ fontVariationSettings: "'FILL' 1" }}
               >
                 cancel
               </span>
             </div>
 
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">Thanh toán thất bại</h1>
-            <p className="text-gray-500 text-sm mb-6">
-              Rất tiếc, giao dịch của bạn không thể hoàn tất. Vui lòng kiểm tra thông tin và thử
-              lại.
+            <h1 className="text-2xl font-bold mb-2">Thanh toán thất bại</h1>
+            <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
+              Rất tiếc, giao dịch của bạn không thể hoàn tất. Vui lòng kiểm tra
+              thông tin và thử lại.
             </p>
 
             {/* Order summary */}
-            <div className="bg-gray-50 rounded-xl p-4 mb-6 text-left">
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-sm text-gray-500">Mã đơn hàng</span>
-                <span className="text-sm font-semibold text-gray-900">{orderInfo.orderNumber}</span>
+            <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-5 mb-6 text-left border border-slate-100 dark:border-slate-700/50">
+              <div className="flex justify-between items-center mb-3 pb-3 border-b border-slate-200 dark:border-slate-700">
+                <span className="text-sm text-slate-500 dark:text-slate-400">Mã đơn hàng</span>
+                <span className="text-sm font-bold">{orderNumber}</span>
               </div>
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-sm text-gray-500">Số tiền</span>
-                <span className="text-sm font-semibold text-red-500">
-                  {formatVND(orderInfo.total)} VND
+              <div className="flex justify-between items-center mb-3 pb-3 border-b border-slate-200 dark:border-slate-700">
+                <span className="text-sm text-slate-500 dark:text-slate-400">Số tiền</span>
+                <span className="text-sm font-bold text-red-500">
+                  {formatVND(totalAmount)} VND
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-sm text-gray-500">Trạng thái</span>
-                <span className="inline-flex items-center gap-1 text-xs font-medium bg-red-100 text-red-600 px-2.5 py-1 rounded-full">
+                <span className="text-sm text-slate-500 dark:text-slate-400">Trạng thái</span>
+                <span className="inline-flex items-center gap-1 text-xs font-medium bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 px-2.5 py-1 rounded-full">
                   <span
                     className="material-symbols-outlined text-xs"
                     style={{ fontVariationSettings: "'FILL' 1" }}
@@ -106,7 +110,7 @@ const PaymentFailed = () => {
 
             {/* Failure reasons */}
             <div className="text-left mb-6">
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">
+              <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-3">
                 Nguyên nhân có thể xảy ra
               </p>
               <ul className="space-y-3">
@@ -119,8 +123,10 @@ const PaymentFailed = () => {
                       {reason.icon}
                     </span>
                     <div>
-                      <p className="text-sm font-medium text-gray-800">{reason.title}</p>
-                      <p className="text-xs text-gray-500">{reason.desc}</p>
+                      <p className="text-sm font-medium">{reason.title}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {reason.desc}
+                      </p>
                     </div>
                   </li>
                 ))}
@@ -130,15 +136,15 @@ const PaymentFailed = () => {
             {/* Action buttons */}
             <div className="flex flex-col sm:flex-row gap-3 mb-4">
               <button
-                onClick={() => navigate('/')}
-                className="flex-1 flex items-center justify-center gap-2 bg-primary text-white text-sm font-semibold py-3 px-5 rounded-xl hover:opacity-90 transition-opacity"
+                onClick={() => navigate("/customer")}
+                className="flex-1 flex items-center justify-center gap-2 bg-primary text-white text-sm font-semibold py-3 px-5 rounded-xl hover:bg-primary/90 transition-colors"
               >
                 <span className="material-symbols-outlined text-base">refresh</span>
-                Thử lại thanh toán
+                Quay về trang chủ
               </button>
               <button
-                onClick={() => navigate('/')}
-                className="flex-1 flex items-center justify-center gap-2 bg-slate-100 text-slate-700 text-sm font-semibold py-3 px-5 rounded-xl hover:bg-slate-200 transition-colors"
+                onClick={() => navigate("/")}
+                className="flex-1 flex items-center justify-center gap-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-semibold py-3 px-5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
               >
                 <span className="material-symbols-outlined text-base">support_agent</span>
                 Liên hệ hỗ trợ
@@ -146,17 +152,17 @@ const PaymentFailed = () => {
             </div>
 
             {/* Back link */}
-            <button
-              onClick={() => navigate('/')}
-              className="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-gray-600 transition-colors"
+            {/* <button
+              onClick={() => navigate("/")}
+              className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
             >
               <span className="material-symbols-outlined text-base">arrow_back</span>
               Quay về trang chủ
-            </button>
+            </button> */}
           </div>
 
           {/* Footer trust badge */}
-          <div className="mt-6 flex items-center justify-center gap-4 text-xs text-gray-400">
+          <div className="mt-6 flex items-center justify-center gap-4 text-xs text-slate-400 dark:text-slate-500">
             <span className="flex items-center gap-1">
               <span className="material-symbols-outlined text-base text-green-500">
                 verified_user
@@ -180,4 +186,5 @@ const PaymentFailed = () => {
 };
 
 export default PaymentFailed;
+
  

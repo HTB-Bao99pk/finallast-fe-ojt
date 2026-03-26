@@ -3,8 +3,12 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import invoiceService from "../../../services/InvoiceService";
 import MomoService from "../../../services/MomoService";
+import CartService from "../../../services/CartService";
+import couponService from "../../../services/couponService";
+import pointsBalanceService from "../../../services/PointsBalanceService";
 import { getProductById } from "../../../services/productService";
 import type { Invoice } from "../../../types/Invoice";
+import type { CouponResponse } from "../../../types/coupon";
 import {
   extractUserId,
   getStoredToken,
@@ -64,6 +68,14 @@ const Checkout = () => {
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
+
+  // Real coupon + loyalty points from APIs
+  const [availableCoupons, setAvailableCoupons] = useState<CouponResponse[]>([]);
+  const [isLoadingCoupons, setIsLoadingCoupons] = useState(false);
+  const [loyaltyPoints, setLoyaltyPoints] = useState<number>(0);
+  const [loyaltyTierName, setLoyaltyTierName] = useState<string>("");
+  const [isLoadingPoints, setIsLoadingPoints] = useState(false);
+
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const [productNameById, setProductNameById] = useState<Record<string, string>>({});
@@ -80,43 +92,163 @@ const Checkout = () => {
   const hasValidToken = useMemo(() => !!getStoredToken(), []);
   const shouldShowLoginPrompt = !isAuthenticated && !hasValidToken && !userId;
 
-  const availableCoupons = [
-    {
-      id: 1,
-      code: "SUMMER24",
-      discount: 10,
-      discountLabel: "10%",
-      description: "Khuyến Mãi Hè 2024",
-    },
-    {
-      id: 2,
-      code: "WELCOME10",
-      discount: 10,
-      discountLabel: "10%",
-      description: "Giảm Giá Thành Viên Mới",
-    },
-    {
-      id: 3,
-      code: "GOLD15",
-      discount: 15,
-      discountLabel: "15%",
-      description: "Ưu Đãi Độc Quyền Hội Viên Vàng",
-    },
-    {
-      id: 4,
-      code: "FLASH20",
-      discount: 20,
-      discountLabel: "20%",
-      description: "Flash Sale - Giới Hạn",
-    },
-    {
-      id: 5,
-      code: "FREESHIP",
-      discount: 0,
-      discountLabel: "Miễn ship",
-      description: "Mã Miễn Phí Vận Chuyển",
-    },
-  ];
+  const toPositiveInt = (value: unknown): number | null => {
+    const num = typeof value === "number" ? value : Number(String(value ?? "").trim());
+    return Number.isFinite(num) && num > 0 ? Math.floor(num) : null;
+  };
+
+  const getStoredUserObject = (): any | null => {
+    const raw = localStorage.getItem("user") || sessionStorage.getItem("user");
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  };
+
+  const extractFranchiseId = (): string | null => {
+    const stored = getStoredUserObject();
+    const candidates = [
+      invoice?.franchiseId,
+      (user as any)?.franchiseId,
+      (user as any)?.raw?.franchiseId,
+      (user as any)?.raw?.user?.franchiseId,
+      (stored as any)?.franchiseId,
+      (stored as any)?.raw?.franchiseId,
+      (stored as any)?.raw?.data?.franchiseId,
+      (stored as any)?.raw?.user?.franchiseId,
+    ];
+    for (const c of candidates) {
+      if (c === undefined || c === null) continue;
+      const s = String(c).trim();
+      if (s) return s;
+    }
+    return null;
+  };
+
+  const extractCustomerNumericId = (): number | null => {
+    const stored = getStoredUserObject();
+    const candidates = [
+      (user as any)?.id,
+      (user as any)?.staffId,
+      (user as any)?.raw?.id,
+      (user as any)?.raw?.userId,
+      (user as any)?.raw?.user?.id,
+      (user as any)?.raw?.user?.userId,
+      (user as any)?.raw?.data?.userId,
+      (stored as any)?.id,
+      (stored as any)?.staffId,
+      (stored as any)?.userId,
+      (stored as any)?.raw?.id,
+      (stored as any)?.raw?.userId,
+      (stored as any)?.raw?.user?.id,
+      (stored as any)?.raw?.data?.userId,
+      invoice?.customerId,
+    ];
+    for (const c of candidates) {
+      const num = toPositiveInt(c);
+      if (num) return num;
+    }
+    return null;
+  };
+
+  const getCouponDiscountLabel = (coupon: CouponResponse): string => {
+    const type = String(coupon?.discountType || "").toUpperCase();
+    const value = Number(coupon?.discountValue || 0);
+    if (type.includes("PERCENT")) return `${value}%`;
+    if (type.includes("FIX")) return `${formatVND(value)}đ`;
+    return value ? `${value}%` : "";
+  };
+
+  const getCouponDescription = (coupon: CouponResponse): string => {
+    const parts: string[] = [];
+    if (Number(coupon?.minOrderValue || 0) > 0) {
+      parts.push(`Đơn tối thiểu ${formatVND(Number(coupon.minOrderValue))}đ`);
+    }
+    if (coupon?.maxDiscount !== null && coupon?.maxDiscount !== undefined && Number(coupon.maxDiscount) > 0) {
+      parts.push(`Giảm tối đa ${formatVND(Number(coupon.maxDiscount))}đ`);
+    }
+    if (coupon?.expiredAt) {
+      parts.push(`HSD: ${String(coupon.expiredAt).slice(0, 10)}`);
+    }
+    return parts.length ? parts.join(" • ") : "Mã giảm giá khả dụng";
+  };
+
+  // Load coupon list for customer
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadCoupons = async () => {
+      setIsLoadingCoupons(true);
+      try {
+        const data = await couponService.getActiveCouponsForCustomer();
+        if (!cancelled) setAvailableCoupons(Array.isArray(data) ? data : []);
+      } catch (err: any) {
+        console.error("[Checkout] Failed to load coupons:", err);
+        const status = err?.response?.status;
+        if (status === 401) {
+          alert("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để xem mã giảm giá.");
+          clearAuthStorage();
+          navigate("/login", { replace: true });
+          return;
+        }
+        if (!cancelled) setAvailableCoupons([]);
+      } finally {
+        if (!cancelled) setIsLoadingCoupons(false);
+      }
+    };
+
+    loadCoupons();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Load loyalty points for customer (depends on franchiseId/customerId)
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadPoints = async () => {
+      const customerIdNum = extractCustomerNumericId();
+      const franchiseId = extractFranchiseId();
+
+      if (!customerIdNum || !franchiseId) {
+        return;
+      }
+
+      setIsLoadingPoints(true);
+      try {
+        const result = await pointsBalanceService.getPointsBalance(customerIdNum, franchiseId);
+        if (!cancelled) {
+          const points = Number(result?.currentPoints ?? 0);
+          setLoyaltyPoints(points);
+          setLoyaltyPointsToUse((prev) => Math.min(prev, points));
+          setLoyaltyTierName(String(result?.tier?.tierName ?? ""));
+        }
+      } catch (err: any) {
+        console.error("[Checkout] Failed to load points balance:", err);
+        const status = err?.response?.status;
+        if (status === 401) {
+          alert("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để xem điểm thưởng.");
+          clearAuthStorage();
+          navigate("/login", { replace: true });
+          return;
+        }
+        if (!cancelled) {
+          setLoyaltyPoints(0);
+          setLoyaltyTierName("");
+        }
+      } finally {
+        if (!cancelled) setIsLoadingPoints(false);
+      }
+    };
+
+    loadPoints();
+    return () => {
+      cancelled = true;
+    };
+  }, [invoice?.franchiseId, invoice?.customerId, user]);
 
   const vndPerPoint = 250;
 
@@ -143,7 +275,6 @@ const Checkout = () => {
 
   // Get cart/invoice data and calculate totals
   const cartItems = invoice?.items || [];
-  const loyaltyPoints = 1000; // TODO: Get from user profile API
   const subtotal = invoice?.subtotal || 0;
   const couponDiscount = invoice?.discountAmount || 0;
   const loyaltyDiscount = invoice?.pointsDiscount || 0;
@@ -182,29 +313,77 @@ const Checkout = () => {
       try {
         setIsLoading(true);
 
-        // Check if we have invoiceId from navigation state
-        const existingInvoiceId = location.state?.invoiceId;
+        const navState = (location.state || {}) as any;
+
+        // 1) If we have invoiceId from navigation state, load it
+        const existingInvoiceId = navState?.invoiceId;
         if (existingInvoiceId && typeof existingInvoiceId === "string") {
-          // Load existing invoice
           if (process.env.NODE_ENV === 'development') {
             console.log("[Checkout] Loading existing invoice:", existingInvoiceId);
           }
           const data = await invoiceService.getInvoice(existingInvoiceId);
           setInvoice(data);
           setInvoiceId(existingInvoiceId);
-        } else {
-          // Create new invoice from cart
+          return;
+        }
+
+        // 2) "Buy now" mode: add item to cart first, then create invoice from cart
+        if (navState?.checkoutMode === "buy_now" && navState?.buyNowItem) {
           if (process.env.NODE_ENV === 'development') {
-            console.log("[Checkout] Creating new invoice for customer:", effectiveUserId);
+            console.log("[Checkout] Buy-now mode: adding item to cart first", navState.buyNowItem);
           }
           setIsCreatingInvoice(true);
+
+          // Step 1: Add the buy-now item to cart
+          const buyItem = navState.buyNowItem;
+          try {
+            await CartService.addToCart({
+              customerId: effectiveUserId,
+              productId: buyItem.productId,
+              variantId: buyItem.variantId || buyItem.productVariantId,
+              quantity: buyItem.quantity ?? buyItem.qty ?? 1,
+            });
+            if (process.env.NODE_ENV === 'development') {
+              console.log("[Checkout] Buy-now item added to cart successfully");
+            }
+          } catch (addErr: any) {
+            console.error("[Checkout] Failed to add buy-now item to cart:", addErr);
+            // If item already in cart or other non-fatal error, try to proceed
+            if (addErr?.response?.status !== 400 && addErr?.response?.status !== 409) {
+              throw addErr;
+            }
+            console.warn("[Checkout] Proceeding despite add-to-cart error (item may already exist)");
+          }
+
+          // Step 2: Create invoice from cart
           const newInvoice = await invoiceService.createInvoice({
             customerId: effectiveUserId,
           });
           setInvoice(newInvoice);
           setInvoiceId(newInvoice.id);
           setIsCreatingInvoice(false);
+          return;
         }
+
+        // 3) Cart mode: only create invoice from cart when user came from cart page
+        const cameFromCart = !!(navState?.checkoutMode === "cart" || navState?.fromCart || navState?.fromApi);
+        if (!cameFromCart) {
+          alert("Vui lòng vào giỏ hàng và nhấn Thanh toán, hoặc dùng chức năng Đặt ngay để thanh toán 1 sản phẩm.");
+          navigate("/cart", { replace: true });
+          return;
+        }
+
+        if (process.env.NODE_ENV === 'development') {
+          console.log("[Checkout] Creating cart invoice for customer:", effectiveUserId);
+        }
+        setIsCreatingInvoice(true);
+        const newInvoice = await invoiceService.createInvoice({
+          customerId: effectiveUserId,
+        });
+        setInvoice(newInvoice);
+        setInvoiceId(newInvoice.id);
+        setIsCreatingInvoice(false);
+        
       } catch (error: any) {
         console.error("Error initializing invoice:", error);
 
@@ -218,8 +397,17 @@ const Checkout = () => {
           return;
         }
 
+        const serverMessage =
+          error?.response?.data?.message ||
+          error?.response?.data?.error ||
+          (typeof error?.response?.data === "string" ? error.response.data : null);
+
         // For other errors, redirect back to cart
-        alert("Không thể tải thông tin hóa đơn. Vui lòng thử lại.");
+        alert(
+          serverMessage
+            ? `Không thể tải thông tin hóa đơn. Lỗi: ${serverMessage}`
+            : "Không thể tải thông tin hóa đơn. Vui lòng thử lại."
+        );
         navigate("/cart", { replace: true });
       } finally {
         setIsLoading(false);
@@ -349,21 +537,53 @@ const Checkout = () => {
   const handleCashPayment = async () => {
     if (!invoiceId) return;
 
-    setIsCashOrdering(true);
-    try {
-      const result = await invoiceService.checkout({ invoiceId });
-
-      // Navigate to customer portal orders page (route exists)
-      navigate("/customer/portal/my-orders", {
+    // If invoice already paid, just go to success page
+    if (invoice?.status === "PAID") {
+      navigate("/payment-success", {
         state: {
-          invoiceData: {
-            invoiceId: result.id,
-            items: result.items,
-            paymentMethod: "Cash",
-          },
+          invoiceId,
+          orderNumber: invoice?.code || invoiceId,
+          total: invoice?.totalAmount ?? 0,
+          orderedAt: invoice?.paidAt || invoice?.updatedAt || invoice?.createdAt || new Date().toISOString(),
+          paymentMethod: "Cash",
         },
       });
-    } catch (error) {
+      return;
+    }
+
+    setIsCashOrdering(true);
+    try {
+      // Checkout the invoice
+      await invoiceService.checkout({ invoiceId });
+
+      // Redirect immediately. PaymentSuccess will fetch invoice details.
+      navigate("/payment-success", {
+        state: {
+          invoiceId,
+          orderNumber: invoice?.code || invoiceId,
+          total: invoice?.totalAmount ?? 0,
+          orderedAt: invoice?.paidAt || invoice?.updatedAt || invoice?.createdAt || new Date().toISOString(),
+          paymentMethod: "Cash",
+        },
+      });
+    } catch (error: any) {
+      const status = error?.response?.status;
+      const message = String(error?.response?.data?.message || error?.message || "");
+
+      // If backend says invoice already paid, treat as success and redirect
+      if (status === 400 && message.toLowerCase().includes("already paid")) {
+        navigate("/payment-success", {
+          state: {
+            invoiceId,
+            orderNumber: invoice?.code || invoiceId,
+            total: invoice?.totalAmount ?? 0,
+            orderedAt: invoice?.paidAt || invoice?.updatedAt || invoice?.createdAt || new Date().toISOString(),
+            paymentMethod: "Cash",
+          },
+        });
+        return;
+      }
+
       console.error("Lỗi thanh toán tiền mặt:", error);
       setIsCashOrdering(false);
     }
@@ -374,12 +594,24 @@ const Checkout = () => {
 
     try {
       // Find the coupon to get discount percent
-      const selectedCoupon = availableCoupons.find(
-        (c) => c.code === couponCode,
-      );
+      const selectedCoupon = availableCoupons.find((c) => c.code === couponCode);
+
+      if (selectedCoupon && Number(selectedCoupon.minOrderValue || 0) > 0 && subtotal < Number(selectedCoupon.minOrderValue)) {
+        alert(`Đơn hàng chưa đạt tối thiểu ${formatVND(Number(selectedCoupon.minOrderValue))}đ để dùng mã này.`);
+        return;
+      }
+
+      const type = String(selectedCoupon?.discountType || "").toUpperCase();
+      const value = Number(selectedCoupon?.discountValue || 0);
       const discountPercent = selectedCoupon
-        ? selectedCoupon.discount / 100
-        : 0.1; // Default 10%
+        ? type.includes("PERCENT")
+          ? value / 100
+          : type.includes("FIX")
+            ? subtotal > 0
+              ? Math.min(value / subtotal, 1)
+              : 0
+            : value / 100
+        : 0.1; // fallback
 
       await invoiceService.applyCoupon({
         invoiceId,
@@ -442,7 +674,7 @@ const Checkout = () => {
           <div className="flex-1 w-full">
             <div className="flex items-center justify-between mb-6">
               <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-                Thanh Toán
+                Đơn Hàng
               </h1>
               {/* <span className="px-3 py-1 bg-primary/10 text-primary text-xs font-bold rounded-full uppercase tracking-wider">
                 Mã đơn hàng: #SHP-8291
@@ -567,7 +799,7 @@ const Checkout = () => {
                     Ưu Đãi Hội Viên
                   </h4>
                   <p className="text-sm text-slate-600 dark:text-slate-300">
-                    Bạn đang ở hạng Vàng. Dùng điểm thưởng để tiết kiệm ngay.
+                    Bạn đang ở hạng {loyaltyTierName || "Hội viên"}. Dùng điểm thưởng để tiết kiệm ngay.
                   </p>
                 </div>
               </div>
@@ -634,29 +866,37 @@ const Checkout = () => {
                             </span>
                           </div>
                           <ul>
-                            {availableCoupons.map((coupon) => (
-                              <li key={coupon.code}>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleSelectCoupon(coupon.code)
-                                  }
-                                  className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors border-0 bg-transparent"
-                                >
-                                  <div className="text-left">
-                                    <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                                      {coupon.code}
-                                    </div>
-                                    <div className="text-xs text-slate-500">
-                                      {coupon.description}
-                                    </div>
-                                  </div>
-                                  <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-                                    -{coupon.discountLabel}
-                                  </span>
-                                </button>
+                            {isLoadingCoupons ? (
+                              <li className="px-3 py-3 text-sm text-slate-500">
+                                Đang tải mã giảm giá...
                               </li>
-                            ))}
+                            ) : availableCoupons.length === 0 ? (
+                              <li className="px-3 py-3 text-sm text-slate-500">
+                                Không có mã giảm giá khả dụng.
+                              </li>
+                            ) : (
+                              availableCoupons.map((coupon) => (
+                                <li key={coupon.code}>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSelectCoupon(coupon.code)}
+                                    className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors border-0 bg-transparent"
+                                  >
+                                    <div className="text-left">
+                                      <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                        {coupon.code}
+                                      </div>
+                                      <div className="text-xs text-slate-500">
+                                        {getCouponDescription(coupon)}
+                                      </div>
+                                    </div>
+                                    <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                                      -{getCouponDiscountLabel(coupon)}
+                                    </span>
+                                  </button>
+                                </li>
+                              ))
+                            )}
                           </ul>
                         </div>
                       )}
@@ -889,7 +1129,7 @@ const Checkout = () => {
             </div>
 
             {/* Trust badges */}
-            <div className="mt-6 flex items-center justify-center gap-6 px-4">
+            <div className="mt-4 flex items-center justify-center gap-6 px-4">
               <div className="flex items-center gap-1.5 text-slate-400">
                 <span className="material-symbols-outlined text-lg">
                   verified_user
@@ -917,6 +1157,16 @@ const Checkout = () => {
             </div>
           </aside>
         </div>
+
+        {/* Floating back button (bottom-left) */}
+        <button
+          type="button"
+          onClick={() => navigate("/customer")}
+          className="fixed bottom-6 left-4 sm:left-8 inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-5 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-md backdrop-blur hover:bg-slate-50 dark:hover:bg-slate-800/70 transition z-20"
+        >
+          <span className="material-symbols-outlined text-base">arrow_back</span>
+          Quay về trang chủ
+        </button>
       </main>
 
       {/* ── Footer ── */}

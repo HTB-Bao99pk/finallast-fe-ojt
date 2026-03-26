@@ -20,6 +20,19 @@ const categoryColor = {
     'Sinh tố': 'bg-pink-50 text-pink-700',
     'Đá xay': 'bg-blue-50 text-blue-700',
 };
+
+const normalizedCategoryKeys = ['Cà phê', 'Trà', 'Sinh tố', 'Đá xay'];
+
+const normalizeCategory = (rawCategory: any) => {
+    if (!rawCategory) return normalizedCategoryKeys[0];
+    if (normalizedCategoryKeys.includes(rawCategory)) return rawCategory;
+    const lower = String(rawCategory).toLowerCase();
+    if (lower.includes('tea') || lower.includes('tra')) return 'Trà';
+    if (lower.includes('smoothie') || lower.includes('sinh')) return 'Sinh tố';
+    if (lower.includes('ice') || lower.includes('blend') || lower.includes('xay')) return 'Đá xay';
+    if (lower.includes('coffee') || lower.includes('ca phe')) return 'Cà phê';
+    return normalizedCategoryKeys[0];
+};
 // ── Product Card ──────────────────────────────────────────────────────────────
 function ProductCard({ product, onClick }) {
     const color = categoryColor[product.category];
@@ -71,8 +84,8 @@ function ProductCard({ product, onClick }) {
                     </div>
                     <div className="flex items-center gap-1 text-sm text-gray-500">
                         <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                        <span className="font-medium text-gray-700">{product.rating}</span>
-                        <span>({product.reviews.toLocaleString()})</span>
+                        <span className="font-medium text-gray-700">{Number(product?.rating ?? 0) || '-'}</span>
+                        <span>({Number(product?.reviews ?? 0).toLocaleString()})</span>
                     </div>
                 </div>
             </div>
@@ -173,8 +186,29 @@ export default function GuestPage() {
         setListLoading(true);
         setListError(null);
         try {
-          const resp = await getProducts({ page: 0, size: 100, status: 'ACTIVE' });
-          setProducts(resp?.content ?? []);
+          const resp: any = await getProducts({ page: 0, size: 100, status: 'ACTIVE' });
+
+          // Some http clients wrap responses, so be defensive.
+          const rawContent = resp?.content ?? resp?.data?.content ?? resp?.payload?.content;
+          const items = Array.isArray(rawContent) ? rawContent : [];
+
+          const mapped = items.map((p: any) => ({
+            ...p,
+            id: String(p?.id ?? ''),
+            name: p?.name || '',
+            description: p?.description || '',
+            category: normalizeCategory(p?.categoryName || p?.category),
+            price: Number(p?.price ?? 0),
+            rating: Number(p?.rating ?? 4.8),
+            reviews: Number(p?.reviews ?? 0),
+            originalPrice: p?.originalPrice ? Number(p.originalPrice) : undefined,
+          }));
+
+          if (mapped.length === 0) {
+            setListError('Không có sản phẩm để hiển thị.');
+          }
+
+          setProducts(mapped);
         } catch (err) {
           setListError(err instanceof Error ? err.message : 'Không thể tải sản phẩm');
         } finally {
@@ -194,7 +228,15 @@ export default function GuestPage() {
             getProductById(String(selectedProductId)),
             getProductVariants(String(selectedProductId)),
           ]);
-          const withVariants = prod ? ({ ...prod, variants }) : null;
+          const withVariants = prod ? ({
+            ...prod,
+            variants,
+            category: normalizeCategory((prod as any)?.categoryName || (prod as any)?.category),
+            price: Number((prod as any)?.price ?? 0),
+            rating: Number((prod as any)?.rating ?? 4.8),
+            reviews: Number((prod as any)?.reviews ?? 0),
+            originalPrice: (prod as any)?.originalPrice ? Number((prod as any).originalPrice) : undefined,
+          }) : null;
           setSelectedProduct(withVariants as any);
         } catch (err) {
           setDetailError(err instanceof Error ? err.message : 'Không thể tải chi tiết sản phẩm');
@@ -242,11 +284,13 @@ export default function GuestPage() {
     };
 
     const categories = useMemo(() => {
-      const setCats = new Set(products.map((p) => (p as any).categoryName || (p as any).category).filter(Boolean));
+      const setCats = new Set(products.map((p: any) => p?.category).filter(Boolean));
       return [ALL_CATEGORY, ...Array.from(setCats as any)];
     }, [products]);
 
-    const filtered = activeCategory === ALL_CATEGORY ? products : products.filter((p) => ((p as any).categoryName || (p as any).category) === activeCategory);
+    const filtered = activeCategory === ALL_CATEGORY
+      ? products
+      : products.filter((p: any) => p?.category === activeCategory);
 
     return (
         <div className="bg-surface text-on-surface flex flex-col min-h-screen">
@@ -376,11 +420,24 @@ export default function GuestPage() {
                     )}
 
                     {!listLoading && !listError && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                        {filtered.map((product) => (
-                            <ProductCard key={product.id} product={product} onClick={() => { setSelectedProductId(String(product.id)); setSelectedProduct(null); }} />
-                        ))}
-                    </div>
+                      filtered.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-gray-300 bg-white/70 p-8 text-center text-sm text-gray-500">
+                          Không có sản phẩm trong danh mục này.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                          {filtered.map((product) => (
+                            <ProductCard
+                              key={product.id}
+                              product={product}
+                              onClick={() => {
+                                setSelectedProductId(String(product.id));
+                                setSelectedProduct(null);
+                              }}
+                            />
+                          ))}
+                        </div>
+                      )
                     )}
                 </section>
                 </div>

@@ -5,7 +5,8 @@ import type {
 } from "axios";
 import { API_GATEWAY } from "../constants/api";
 import { toAppError } from "../utils/errorMessage";
-import { getStoredToken, clearAuthStorage, isProtectedPath } from "../utils/authHelpers";
+import { getStoredToken, getStoredRefreshToken, clearAuthStorage, isProtectedPath } from "../utils/authHelpers";
+import { refreshToken as refreshAccessToken } from "../services/authService";
 
 const apiUrl = import.meta.env.DEV ? "/api" : API_GATEWAY;
 
@@ -144,51 +145,99 @@ api.interceptors.request.use(
 
 
 // ================= RESPONSE =================
+let refreshPromise: Promise<string | null> | null = null;
+
+async function ensureFreshAccessToken(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise;
+
+  const rt = getStoredRefreshToken();
+  if (!rt) return null;
+
+  refreshPromise = (async () => {
+    try {
+      const data: any = await refreshAccessToken(rt);
+      const nextAccess =
+        data?.accessToken ||
+        data?.token ||
+        data?.access ||
+        data?.data?.accessToken ||
+        data?.data?.token ||
+        null;
+      const nextRefresh = data?.refreshToken || data?.data?.refreshToken || null;
+
+      if (typeof nextAccess === "string" && nextAccess.trim()) {
+        localStorage.setItem("accessToken", nextAccess);
+      }
+      if (typeof nextRefresh === "string" && nextRefresh.trim()) {
+        localStorage.setItem("refreshToken", nextRefresh);
+      }
+
+      return typeof nextAccess === "string" && nextAccess.trim() ? nextAccess : null;
+    } catch (e) {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     let skipGlobalErrorLog = false;
 
-    if (error.response) {
-      if (error.response.status === 401) {
-        const skipRedirect =
-          error.config?.headers?.["X-Skip-401-Redirect"] === "true" ||
-          error.config?.headers?.["X-Skip-401-Redirect"] === "1";
-        skipGlobalErrorLog = skipRedirect;
+    if (error?.response?.status === 401) {
+      const originalConfig = error.config as any;
+      const skipRedirect =
+        originalConfig?.headers?.["X-Skip-401-Redirect"] === "true" ||
+        originalConfig?.headers?.["X-Skip-401-Redirect"] === "1";
+      skipGlobalErrorLog = skipRedirect;
 
-        if (!skipRedirect) {
-          // Log để debug
-          console.warn("[Axios] 401 Unauthorized detected", {
-            url: error.config?.url,
-            method: error.config?.method,
-            hasToken: !!getStoredToken(),
-            pathname: globalThis.location?.pathname,
-          });
+      const requestUrl = String(originalConfig?.url || "");
+      const isAuthRefresh = /\/auth\/refresh|\/auth-service\/auth\/refresh/i.test(requestUrl);
 
-          // Use centralized protected path checking
-          const currentPath = globalThis.location?.pathname;
-          const isProtectedRoute = isProtectedPath(currentPath);
+      // Try refresh + retry ONCE (for any protected API like coupon/points)
+      if (!skipRedirect && !isAuthRefresh && !originalConfig?._retry) {
+        originalConfig._retry = true;
+        const nextAccess = await ensureFreshAccessToken();
 
-          if (!isProtectedRoute) {
-            // Use centralized auth storage clearing
-            clearAuthStorage();
-
-            if (globalThis.location && globalThis.location.pathname !== "/login") {
-              globalThis.location.href = "/login";
-            }
-          } else {
-            // Nếu ở protected path, log warning và để ProtectedRoute handle
-            console.warn(
-              "[Axios] 401 on protected path - letting ProtectedRoute handle it",
-              currentPath
-            );
-          }
+        if (nextAccess) {
+          originalConfig.headers = originalConfig.headers || {};
+          originalConfig.headers["Authorization"] = `Bearer ${nextAccess}`;
+          return api(originalConfig);
         }
       }
-      if (!skipGlobalErrorLog) {
-        console.error("API Error Response:", error.response.data);
+
+      if (!skipRedirect) {
+        console.warn("[Axios] 401 Unauthorized detected", {
+          url: originalConfig?.url,
+          method: originalConfig?.method,
+          hasToken: !!getStoredToken(),
+          pathname: globalThis.location?.pathname,
+        });
+
+        const currentPath = globalThis.location?.pathname;
+        const isProtectedRoute = isProtectedPath(currentPath);
+
+        if (!isProtectedRoute) {
+          clearAuthStorage();
+          if (globalThis.location && globalThis.location.pathname !== "/login") {
+            globalThis.location.href = "/login";
+          }
+        } else {
+          console.warn(
+            "[Axios] 401 on protected path - letting ProtectedRoute handle it",
+            currentPath
+          );
+        }
       }
-    } else {
+    }
+
+    if (error.response && !skipGlobalErrorLog) {
+      console.error("API Error Response:", error.response.data);
+    } else if (!error.response) {
       console.error("API Error:", error.message);
     }
 

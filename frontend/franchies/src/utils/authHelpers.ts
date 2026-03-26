@@ -133,6 +133,16 @@ export const getStoredToken = (): string | null => {
   }
 };
 
+export const getStoredRefreshToken = (): string | null => {
+  return (
+    globalThis.localStorage?.getItem("refreshToken") ??
+    globalThis.localStorage?.getItem("refresh_token") ??
+    globalThis.sessionStorage?.getItem("refreshToken") ??
+    globalThis.sessionStorage?.getItem("refresh_token") ??
+    null
+  );
+};
+
 // =================== PROTECTED ROUTES ===================
 
 export const PROTECTED_ROUTE_PATTERNS = [

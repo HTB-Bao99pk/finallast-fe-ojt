@@ -75,8 +75,78 @@ const invoiceService = {
       throw new Error('customerId is required');
     }
 
+    // Default: create invoice from server-side cart
     const response = await api.post(`${INVOICE_CREATE_URL}/${params.customerId}`);
     return response.data;
+  },
+
+  async createBuyNowInvoice(customerId: string, buyNowItem: any): Promise<Invoice> {
+    if (!customerId || typeof customerId !== 'string' || !customerId.trim()) {
+      throw new Error('customerId is required');
+    }
+    if (!buyNowItem) {
+      throw new Error('buyNowItem is required');
+    }
+
+    const url = `${INVOICE_CREATE_URL}/${customerId}`;
+
+    // Try multiple request shapes to match backend DTO expectations
+    const variantId = buyNowItem.variantId || buyNowItem.productVariantId;
+    const productId = buyNowItem.productId;
+    const quantity = buyNowItem.quantity ?? buyNowItem.qty;
+
+    const itemA = { productId, variantId, quantity };
+    const itemB = { productId, productVariantId: variantId, quantity };
+    const itemC = { variantId, quantity };
+    const itemD = { productVariantId: variantId, quantity };
+
+    const bodies: any[] = [
+      { items: [itemA] },
+      { items: [itemB] },
+      { items: [itemC] },
+      { items: [itemD] },
+      { invoiceItems: [itemA] },
+      { invoiceItems: [itemB] },
+      { cartItems: [itemA] },
+      { cartItems: [itemB] },
+      { item: itemA },
+      { item: itemB },
+      itemA,
+      itemB,
+    ];
+
+    const isDev = typeof process !== 'undefined' && process?.env?.NODE_ENV === 'development';
+
+    let lastError: any;
+    for (const body of bodies) {
+      try {
+        if (isDev) {
+          console.log('[InvoiceService] createBuyNowInvoice trying body:', body);
+        }
+        const res = await api.post(url, body, {
+          headers: { 'Content-Type': 'application/json' },
+        });
+        if (isDev) {
+          console.log('[InvoiceService] createBuyNowInvoice success');
+        }
+        return res.data;
+      } catch (e: any) {
+        lastError = e;
+        if (isDev) {
+          console.log('[InvoiceService] createBuyNowInvoice failed:', {
+            status: e?.response?.status,
+            data: e?.response?.data,
+          });
+        }
+        // Only continue trying on 400/415; otherwise throw
+        const status = e?.response?.status;
+        if (status !== 400 && status !== 415) {
+          throw e;
+        }
+      }
+    }
+
+    throw lastError;
   },
 
   async getAllInvoices(): Promise<Invoice[]> {

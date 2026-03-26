@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import { useAuth } from "../../../context/AuthContext";
 import CartService from "../../../services/CartService";
 import type { CartResponse } from "../../../types/Cart";
@@ -15,40 +17,35 @@ export default function CustomerCartPage() {
   const userId = extractUserId(user);
 
   // Load cart from API
-  const loadCart = async (forceRefresh: boolean = false) => {
+  const loadCart = async (forceRefresh: boolean = false, showLoading: boolean = true) => {
     console.log('📦 loadCart called - isAuthenticated:', isAuthenticated, 'userId:', userId, 'forceRefresh:', forceRefresh);
 
     if (!isAuthenticated || !userId) {
-<<<<<<< HEAD
       console.warn('⚠️ Not authenticated or no userId', { isAuthenticated, userId });
-=======
-      console.log("⚠️ Not authenticated or no userId");
->>>>>>> 3fbc574fc35814d7b605497ba4885b2bf9282771
       setCartData(null);
       return;
     }
 
     try {
-      setIsLoading(true);
+      // Only show loading indicator on initial load, not on refresh after actions
+      if (showLoading) {
+        setIsLoading(true);
+      }
       setError(null);
-<<<<<<< HEAD
       console.log('🔄 Calling CartService.getCart with userId:', userId);
       const cart = await CartService.getCart(userId, forceRefresh);
       console.log('✅ Cart loaded successfully:', cart);
-=======
-      console.log("🔄 Loading cart for userId:", userId);
-      const cart = await CartService.getCart(userId);
-      console.log("✅ Cart loaded successfully:", cart);
       console.log("📦 Cart items:", cart.items);
       console.log("💰 Subtotal:", cart.subtotal);
->>>>>>> 3fbc574fc35814d7b605497ba4885b2bf9282771
       setCartData(cart);
     } catch (err) {
       console.error("❌ Error loading cart:", err);
       setError("Không thể tải giỏ hàng. Vui lòng thử lại.");
       setCartData(null);
     } finally {
-      setIsLoading(false);
+      if (showLoading) {
+        setIsLoading(false);
+      }
     }
   };
 
@@ -58,7 +55,12 @@ export default function CustomerCartPage() {
 
     try {
       await CartService.removeCartItem(cartItemId);
-      await loadCart(true); // Reload cart with force refresh after removing
+      // Reload cart without showing loading indicator to prevent UI flash
+      await loadCart(true, false);
+      toast.success("Đã xóa sản phẩm", {
+        position: "top-right",
+        autoClose: 2000,
+      });
     } catch (err) {
       console.error("Error removing item:", err);
       setError("Không thể xóa sản phẩm. Vui lòng thử lại.");
@@ -77,7 +79,8 @@ export default function CustomerCartPage() {
         cartItemId,
         quantity: newQuantity,
       });
-      await loadCart(true); // Reload cart with force refresh after updating
+      // Reload cart without showing loading indicator to prevent UI flash
+      await loadCart(true, false);
     } catch (err) {
       console.error("Error updating quantity:", err);
       setError("Không thể cập nhật số lượng. Vui lòng thử lại.");
@@ -109,8 +112,10 @@ export default function CustomerCartPage() {
     // Navigate to checkout with cart data
     navigate("/customer/checkout", {
       state: {
+        checkoutMode: "cart",
         cartData,
         fromApi: true,
+        fromCart: true,
       },
     });
   };
@@ -154,9 +159,9 @@ export default function CustomerCartPage() {
     <section className="min-h-screen w-full px-4 py-10 sm:px-6 lg:px-8">
       <div className="max-w-5xl mx-auto space-y-6">
         <header className="flex flex-col gap-2">
-          <p className="text-sm font-semibold uppercase tracking-wide text-emerald-600">
+          {/* <p className="text-sm font-semibold uppercase tracking-wide text-emerald-600">
             Customer cart
-          </p>
+          </p> */}
           <h1 className="text-3xl font-bold text-gray-900">Giỏ hàng của bạn</h1>
           <p className="text-sm text-gray-500">
             Quản lý các sản phẩm trong giỏ hàng và tiến hành thanh toán.
@@ -267,7 +272,7 @@ export default function CustomerCartPage() {
                 onClick={handleCheckout}
                 className="rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition"
               >
-                Tiến hành thanh toán
+                Thanh toán
               </button>
               <button
                 onClick={() => navigate("/customer")}
@@ -279,6 +284,19 @@ export default function CustomerCartPage() {
           </div>
         )}
       </div>
+
+      <ToastContainer
+        position="top-right"
+        autoClose={4000}
+        hideProgressBar={false}
+        newestOnTop={true}
+        closeOnClick
+        pauseOnFocusLoss
+        draggable
+        pauseOnHover
+        theme="light"
+        style={{ zIndex: 9999 }}
+      />
     </section>
   );
 }

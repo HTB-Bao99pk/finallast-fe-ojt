@@ -20,11 +20,11 @@ export const INVOICE_URL = `${INVOICE_BASE_URL}/api/products/invoices`;
 export const INVOICE_CREATE_URL = `${INVOICE_BASE_URL}/api/products/invoices/create`;
 export const INVOICE_CHECKOUT_URL = `${INVOICE_BASE_URL}/api/products/invoices`;
 
-export const PAYMENT_URL = "/api/payment";
-
-export const MOMO_URL = "/api/products/momo";
-export const MOMO_CREATE_URL = "/api/products/momo/create";
-export const MOMO_RETURN_URL = "/api/products/momo/return";
+export const PAYMENT_BASE_URL = "http://localhost:8180";
+export const PAYMENT_URL = `${PAYMENT_BASE_URL}/api/products/payment`;
+export const MOMO_URL = `${PAYMENT_BASE_URL}/api/products/momo`;
+export const MOMO_CREATE_URL = `${PAYMENT_BASE_URL}/api/products/momo/create`;
+export const MOMO_RETURN_URL = `${PAYMENT_BASE_URL}/api/products/momo/return`;
 
 export const NOTIFICATION_URL = "/api/notifications";
 
