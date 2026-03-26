@@ -1,6 +1,16 @@
 import { apiUtils } from "@/api/axios";
 
 const BASE = "/api/warehouse-service";
+const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const normalizeUuid = (value: unknown, fallback: string = ZERO_UUID): string => {
+  const raw = String(value ?? "").trim();
+  if (!raw) return fallback;
+  if (!UUID_REGEX.test(raw)) return fallback;
+  return raw.toLowerCase();
+};
 
 /**
  * ==========================================
@@ -105,6 +115,7 @@ export const getRequests = (query: any = {}) => {
 
 const buildWarehouseRequestBody = (data: any, warehouseId: number) => {
   const now = new Date().toISOString();
+
   return {
     id: Number(data?.id ?? 0),
     warehouseId,
@@ -114,14 +125,8 @@ const buildWarehouseRequestBody = (data: any, warehouseId: number) => {
     handledBy: Number(data?.handledBy ?? 0),
     createdDate: String(data?.createdDate || now),
     updatedDate: String(data?.updatedDate || now),
-    franchiseId:
-      data?.franchiseId === undefined || data?.franchiseId === null || data?.franchiseId === ""
-        ? 0
-        : data?.franchiseId,
-    supplierId:
-      data?.supplierId === undefined || data?.supplierId === null || data?.supplierId === ""
-        ? 0
-        : Number(data?.supplierId),
+    franchiseId: normalizeUuid(data?.franchiseId, ZERO_UUID),
+    supplierId: normalizeUuid(data?.supplierId, ZERO_UUID),
     quantity: Number(data?.quantity ?? 0),
     itemName: String(data?.itemName || ""),
     totalPrice: Number(data?.totalPrice ?? 0),
@@ -183,6 +188,9 @@ export const getSupplierProducts = (
     size: query?.size ?? 10,
   });
 
+export const getSupplierById = (supplierId: string | number) =>
+  apiUtils.get(`/api/suppliers/${encodeURIComponent(String(supplierId))}`);
+
 export const createWarehouseServiceRequest = (data: {
   id?: number;
   warehouseId: string | number;
@@ -192,26 +200,27 @@ export const createWarehouseServiceRequest = (data: {
   handledBy?: number;
   createdDate?: string;
   updatedDate?: string;
-  franchiseId?: string | number | null;
-  supplierId?: string | number | null;
+  franchiseId?: string | null;
+  supplierId?: string | null;
   quantity: number;
   itemName: string;
   totalPrice: number;
 }) => {
   const body = {
     ...buildWarehouseRequestBody(data, Number(data.warehouseId)),
-    franchiseId:
-      data.franchiseId === undefined || data.franchiseId === null || data.franchiseId === ""
-        ? 0
-        : data.franchiseId,
-    supplierId:
-      data.supplierId === undefined || data.supplierId === null || data.supplierId === ""
-        ? 0
-        : Number(data.supplierId),
+    franchiseId: normalizeUuid(data.franchiseId, ZERO_UUID),
+    supplierId: normalizeUuid(data.supplierId, ZERO_UUID),
   };
   const warehouseId = Number(data.warehouseId);
   if (!Number.isFinite(warehouseId) || warehouseId <= 0) {
     throw new Error("warehouseId is required to create request.");
+  }
+  if (import.meta.env?.DEV) {
+    console.info("[warehouseService][createWarehouseServiceRequest] debug", {
+      endpoint: `${BASE}/requests/${warehouseId}`,
+      input: data,
+      normalizedBody: body,
+    });
   }
   return apiUtils.post(`${BASE}/requests/${warehouseId}`, body);
 };
