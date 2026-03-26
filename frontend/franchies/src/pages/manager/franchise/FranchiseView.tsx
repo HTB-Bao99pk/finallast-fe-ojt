@@ -2,7 +2,12 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Building2, Eye, Globe, MapPin, ChevronUp, ChevronDown, Settings, Users } from 'lucide-react';
 import franchiseService from '@/services/franchiseService';
-import { FranchiseStatusBadge, OnboardingStatusBadge } from '@/components/franchise/FranchiseBadges';
+import {
+  FranchiseStatusBadge,
+  OnboardingStatusBadge,
+  normalizeFranchiseStatus,
+  normalizeOnboardingStatus,
+} from '@/components/franchise/FranchiseBadges';
 
 const MOCK = [];
 export function FranchiseView() {
@@ -42,21 +47,31 @@ export function FranchiseView() {
             setSortDir('asc');
         }
     };
+
+    const normalizedFranchises = useMemo(() => {
+      const source = franchises.length ? franchises : MOCK;
+      return source.map((fr) => ({
+        ...fr,
+        normalizedStatus: normalizeFranchiseStatus(fr?.status),
+        normalizedOnboardingStatus: normalizeOnboardingStatus(fr?.onboardingStatus),
+      }));
+    }, [franchises]);
+
     const filtered = useMemo(() => {
-      let list = [...(franchises.length ? franchises : MOCK)];
+      let list = [...normalizedFranchises];
         if (search) {
             const q = search.toLowerCase();
-            list = list.filter(f => f.franchiseCode.toLowerCase().includes(q) || f.franchiseName.toLowerCase().includes(q));
+            list = list.filter(f => String(f?.franchiseCode ?? '').toLowerCase().includes(q) || String(f?.franchiseName ?? '').toLowerCase().includes(q));
         }
         if (statusFilter !== 'ALL')
-            list = list.filter(f => f.status === statusFilter);
+            list = list.filter(f => f.normalizedStatus === statusFilter);
         list.sort((a, b) => {
-            const av = a[sortKey];
-            const bv = b[sortKey];
-            return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+            const av = sortKey === 'status' ? a.normalizedStatus : a[sortKey] ?? '';
+            const bv = sortKey === 'status' ? b.normalizedStatus : b[sortKey] ?? '';
+            return sortDir === 'asc' ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
         });
         return list;
-    }, [search, statusFilter, sortKey, sortDir, franchises]);
+    }, [search, statusFilter, sortKey, sortDir, normalizedFranchises]);
     const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
     const getSortIcon = (col: string) => {
@@ -75,8 +90,7 @@ export function FranchiseView() {
       {/* Stats */}
       <div className="grid grid-cols-4 gap-4">
         {['ALL', 'ACTIVE', 'PENDING', 'SUSPENDED'].map(s => {
-          const source = franchises.length ? franchises : MOCK;
-          const count = s === 'ALL' ? source.length : source.filter(f => f.status === s).length;
+          const count = s === 'ALL' ? normalizedFranchises.length : normalizedFranchises.filter(f => f.normalizedStatus === s).length;
             const colorMap = { ALL: 'bg-gray-50 border-gray-200 text-gray-700', ACTIVE: 'bg-green-50 border-green-200 text-green-700', PENDING: 'bg-yellow-50 border-yellow-200 text-yellow-700', SUSPENDED: 'bg-red-50 border-red-200 text-red-700' };
             return (<button key={s} onClick={() => { setStatusFilter(s); setPage(1); }} className={`rounded-xl p-4 border text-left transition-all ${colorMap[s]} ${statusFilter === s ? 'ring-2 ring-amber-400' : ''}`}>
               <p className="text-2xl font-bold">{count}</p>
@@ -125,9 +139,9 @@ export function FranchiseView() {
                       <p className="text-xs text-gray-400 flex items-center gap-1 mt-0.5"><MapPin className="w-3 h-3"/>{f.address}</p>
                     </td>
                     <td className="py-3 px-4"><span className="flex items-center gap-1 text-gray-600"><Globe className="w-3 h-3"/>{f.region}</span></td>
-                    <td className="py-3 px-4"><FranchiseStatusBadge status={f.status} /></td>
+                    <td className="py-3 px-4"><FranchiseStatusBadge status={f.normalizedStatus} /></td>
                     <td className="py-3 px-4 text-gray-500 text-xs">{f.updatedAt}</td>
-                    <td className="py-3 px-4"><OnboardingStatusBadge status={f.onboardingStatus} /></td>
+                    <td className="py-3 px-4"><OnboardingStatusBadge status={f.normalizedOnboardingStatus} /></td>
                     <td className="py-3 px-4">
                       <div className="flex items-center justify-center gap-1">
                         <button onClick={() => navigate(`/manager/franchise-detail?id=${f.franchiseId}`)} title="View Detail" className="p-1.5 hover:bg-gray-100 rounded-lg">
@@ -162,4 +176,3 @@ export function FranchiseView() {
       </div>
     </div>);
 }
-
