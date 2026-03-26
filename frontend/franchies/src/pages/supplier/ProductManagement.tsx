@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Plus } from "lucide-react";
-import { searchSupplierProducts, updateSupplierProduct } from "../../services/supplierService";
+import { deleteSupplierProduct, getProductsBySupplierId, updateSupplierProduct } from "../../services/supplierService";
 import { useAuth } from "../../context/AuthContext";
 import "./ProductManagement.css";
 
@@ -9,29 +9,93 @@ const PAGE_SIZE = 5;
 
 interface ProductFilterState {
   keyword: string;
-  minPrice: string;
-  maxPrice: string;
-  deliveryDateTimes: string;
-  isActive: string;
   sort: string;
 }
 
 interface ProductItem {
-  id: string | number;
-  productId: string | number;
-  supplierId: string | number;
-  price: number | string;
-  deliveryDateTimes: number | string | null;
-  isActive: boolean;
+  id: string;
+  supplierId: string;
+  supplierName: string;
+  productId: string;
+  productNameSnapshot: string;
+  productUnitSnapshot: string;
+  name: string;
+  unit: string;
+  description: string;
+  pricePerUnit: number;
+  minOrderQuantity: number;
+  leadTimeDays: number;
+  isDeleted: boolean;
+  createBy: string;
+  createAt: string;
+  updateAt: string;
+}
+
+interface ProductPageResult {
+  content: ProductItem[];
+  totalPages: number;
+  number: number;
 }
 
 const DEFAULT_FILTERS: ProductFilterState = {
   keyword: "",
-  minPrice: "",
-  maxPrice: "",
-  deliveryDateTimes: "",
-  isActive: "",
   sort: "updateAt,desc",
+};
+
+const toNumber = (value: unknown): number => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const normalizeProduct = (row: unknown): ProductItem => {
+  const item = (row && typeof row === "object" ? row : {}) as Record<string, unknown>;
+
+  return {
+    id: String(item.id ?? item.productId ?? ""),
+    supplierId: String(item.supplierId ?? ""),
+    supplierName: String(item.supplierName ?? ""),
+    productId: String(item.productId ?? ""),
+    productNameSnapshot: String(item.productNameSnapshot ?? ""),
+    productUnitSnapshot: String(item.productUnitSnapshot ?? ""),
+    name: String(item.name ?? item.productNameSnapshot ?? ""),
+    unit: String(item.unit ?? item.productUnitSnapshot ?? ""),
+    description: String(item.description ?? ""),
+    pricePerUnit: toNumber(item.pricePerUnit),
+    minOrderQuantity: toNumber(item.minOrderQuantity),
+    leadTimeDays: toNumber(item.leadTimeDays),
+    isDeleted: Boolean(item.isDeleted),
+    createBy: String(item.createBy ?? ""),
+    createAt: String(item.createAt ?? ""),
+    updateAt: String(item.updateAt ?? ""),
+  };
+};
+
+const parseProductPage = (payload: unknown): ProductPageResult => {
+  if (!payload || typeof payload !== "object") {
+    return { content: [], totalPages: 0, number: 0 };
+  }
+
+  const level1 = payload as Record<string, unknown>;
+  const source =
+    (level1.result && typeof level1.result === "object" ? level1.result : null) ||
+    (level1.data && typeof level1.data === "object" ? level1.data : null) ||
+    level1;
+
+  const page = source as Record<string, unknown>;
+  const rawContent = Array.isArray(page.content) ? page.content : [];
+
+  return {
+    content: rawContent.map(normalizeProduct),
+    totalPages: toNumber(page.totalPages),
+    number: toNumber(page.number),
+  };
+};
+
+const formatDateTime = (value: string): string => {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return date.toLocaleString("vi-VN");
 };
 
 export default function ProductManagement() {
@@ -40,7 +104,7 @@ export default function ProductManagement() {
   const { supplierId: supplierIdParam } = useParams<{ supplierId: string }>();
   const { currentUser } = useAuth();
 
-  const supplierId = supplierIdParam || currentUser?.id;
+  const supplierId = supplierIdParam || currentUser?.supplierId || currentUser?.id;
 
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -52,30 +116,37 @@ export default function ProductManagement() {
   const [filters, setFilters] = useState<ProductFilterState>(DEFAULT_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState<ProductFilterState>(DEFAULT_FILTERS);
   const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
-  const [editPrice, setEditPrice] = useState("");
-  const [editDeliveryDateTimes, setEditDeliveryDateTimes] = useState("1");
-  const [editIsActive, setEditIsActive] = useState(true);
+  const [editName, setEditName] = useState("");
+  const [editUnit, setEditUnit] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editPricePerUnit, setEditPricePerUnit] = useState("0");
+  const [editMinOrderQuantity, setEditMinOrderQuantity] = useState("1");
+  const [editLeadTimeDays, setEditLeadTimeDays] = useState("1");
+  const [editIsDeleted, setEditIsDeleted] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
-
-  const userName = currentUser?.username || "Supplier Portal";
-  const userRole = currentUser?.role || "Supplier";
-
-  const avatarText = useMemo(() => {
-    const text = String(userName || "SP")
-      .split(" ")
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((item) => item.charAt(0).toUpperCase())
-      .join("");
-
-    return text || "SP";
-  }, [userName]);
 
   const formatPrice = (value: number | string | null | undefined) =>
     new Intl.NumberFormat("vi-VN", {
       style: "currency",
       currency: "VND",
     }).format(Number(value) || 0);
+
+  const filteredProducts = useMemo(() => {
+    const keyword = appliedFilters.keyword.trim().toLowerCase();
+    if (!keyword) return products;
+
+    return products.filter((item) => {
+      const values = [
+        item.productId,
+        item.name,
+        item.productNameSnapshot,
+        item.unit,
+      ]
+        .map((value) => String(value || "").toLowerCase());
+
+      return values.some((value) => value.includes(keyword));
+    });
+  }, [products, appliedFilters.keyword]);
 
   const loadProducts = useCallback(
     async (pageNumber = 0, selectedFilters: ProductFilterState = DEFAULT_FILTERS) => {
@@ -91,32 +162,58 @@ export default function ProductManagement() {
         setLoading(true);
         setErrorMessage("");
 
-        const [sortBy = "createAt", sortDirRaw = "desc"] = selectedFilters.sort.split(",");
+        const [sortBy = "updateAt", sortDirRaw = "desc"] = selectedFilters.sort.split(",");
         const sortDir = String(sortDirRaw).toLowerCase() === "asc" ? "asc" : "desc";
-        const normalizedKeyword = selectedFilters.keyword.trim();
 
-        const result = await searchSupplierProducts({
-          productId: normalizedKeyword !== "" ? normalizedKeyword : undefined,
-          supplierId,
-          minPrice: selectedFilters.minPrice !== "" ? selectedFilters.minPrice : undefined,
-          maxPrice: selectedFilters.maxPrice !== "" ? selectedFilters.maxPrice : undefined,
-          deliveryDateTimes:
-            selectedFilters.deliveryDateTimes !== ""
-              ? selectedFilters.deliveryDateTimes
-              : undefined,
-          isActive:
-            selectedFilters.isActive === ""
-              ? undefined
-              : String(selectedFilters.isActive) === "true",
+        const result = await getProductsBySupplierId(supplierId, {
           page: pageNumber,
           size: PAGE_SIZE,
-          sortBy,
-          sortDir,
         });
 
-        setProducts(Array.isArray(result?.content) ? result.content : []);
-        setTotalPages(typeof result?.totalPages === "number" ? result.totalPages : 0);
-        setPage(typeof result?.number === "number" ? result.number : pageNumber);
+        const parsedPage = parseProductPage(result);
+        const sorted = [...parsedPage.content].sort((left, right) => {
+          const leftValue = (() => {
+            switch (sortBy) {
+              case "name":
+                return left.name.toLowerCase();
+              case "pricePerUnit":
+                return left.pricePerUnit;
+              case "minOrderQuantity":
+                return left.minOrderQuantity;
+              case "leadTimeDays":
+                return left.leadTimeDays;
+              case "createAt":
+                return new Date(left.createAt).getTime() || 0;
+              default:
+                return new Date(left.updateAt).getTime() || 0;
+            }
+          })();
+
+          const rightValue = (() => {
+            switch (sortBy) {
+              case "name":
+                return right.name.toLowerCase();
+              case "pricePerUnit":
+                return right.pricePerUnit;
+              case "minOrderQuantity":
+                return right.minOrderQuantity;
+              case "leadTimeDays":
+                return right.leadTimeDays;
+              case "createAt":
+                return new Date(right.createAt).getTime() || 0;
+              default:
+                return new Date(right.updateAt).getTime() || 0;
+            }
+          })();
+
+          if (leftValue < rightValue) return sortDir === "asc" ? -1 : 1;
+          if (leftValue > rightValue) return sortDir === "asc" ? 1 : -1;
+          return 0;
+        });
+
+        setProducts(sorted);
+        setTotalPages(parsedPage.totalPages);
+        setPage(parsedPage.number);
       } catch (error) {
         setErrorMessage(
           error instanceof Error ? error.message : "Unable to fetch supplier products."
@@ -152,31 +249,32 @@ export default function ProductManagement() {
   const handleToggleStatus = async (product: ProductItem) => {
     if (!supplierId) return;
 
-    const nextStatus = !product.isActive;
-    const actionText = nextStatus ? "enable" : "disable";
+    if (product.isDeleted) {
+      return;
+    }
 
-    if (!window.confirm(`Are you sure you want to ${actionText} this product?`)) {
+    if (!window.confirm("Are you sure you want to archive this product?")) {
       return;
     }
 
     try {
-      await updateSupplierProduct(supplierId, product.productId, {
-        price: Number(product.price),
-        deliveryDateTimes: Number(product.deliveryDateTimes),
-        isActive: nextStatus,
-      });
+      await deleteSupplierProduct(supplierId, product.id);
 
       await loadProducts(page, appliedFilters);
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Update product failed.");
+      alert(error instanceof Error ? error.message : "Archive product failed.");
     }
   };
 
   const openEditModal = (product: ProductItem) => {
     setEditingProduct(product);
-    setEditPrice(String(product.price ?? ""));
-    setEditDeliveryDateTimes(String(product.deliveryDateTimes ?? 1));
-    setEditIsActive(Boolean(product.isActive));
+    setEditName(String(product.name ?? ""));
+    setEditUnit(String(product.unit ?? ""));
+    setEditDescription(String(product.description ?? ""));
+    setEditPricePerUnit(String(product.pricePerUnit ?? 0));
+    setEditMinOrderQuantity(String(product.minOrderQuantity ?? 1));
+    setEditLeadTimeDays(String(product.leadTimeDays ?? 1));
+    setEditIsDeleted(Boolean(product.isDeleted));
   };
 
   const closeEditModal = () => {
@@ -191,16 +289,32 @@ export default function ProductManagement() {
       return;
     }
 
-    const nextPrice = Number(editPrice);
-    const nextDeliveryDateTimes = Number(editDeliveryDateTimes);
+    const nextPricePerUnit = Number(editPricePerUnit);
+    const nextMinOrderQuantity = Number(editMinOrderQuantity);
+    const nextLeadTimeDays = Number(editLeadTimeDays);
 
-    if (!Number.isFinite(nextPrice) || nextPrice < 0) {
-      setErrorMessage("Price must be a valid number and >= 0.");
+    if (!editName.trim()) {
+      setErrorMessage("Product name is required.");
       return;
     }
 
-    if (!Number.isFinite(nextDeliveryDateTimes) || nextDeliveryDateTimes < 1) {
-      setErrorMessage("Delivery Date Times must be >= 1.");
+    if (!editUnit.trim()) {
+      setErrorMessage("Unit is required.");
+      return;
+    }
+
+    if (!Number.isFinite(nextPricePerUnit) || nextPricePerUnit < 0) {
+      setErrorMessage("Price per unit must be a valid number and >= 0.");
+      return;
+    }
+
+    if (!Number.isFinite(nextMinOrderQuantity) || nextMinOrderQuantity < 1) {
+      setErrorMessage("Min order quantity must be >= 1.");
+      return;
+    }
+
+    if (!Number.isFinite(nextLeadTimeDays) || nextLeadTimeDays < 1) {
+      setErrorMessage("Lead time days must be >= 1.");
       return;
     }
 
@@ -208,10 +322,14 @@ export default function ProductManagement() {
       setSavingEdit(true);
       setErrorMessage("");
 
-      await updateSupplierProduct(supplierId, editingProduct.productId, {
-        price: nextPrice,
-        deliveryDateTimes: nextDeliveryDateTimes,
-        isActive: editIsActive,
+      await updateSupplierProduct(supplierId, editingProduct.id, {
+        name: editName.trim(),
+        unit: editUnit.trim(),
+        description: editDescription.trim(),
+        pricePerUnit: nextPricePerUnit,
+        minOrderQuantity: nextMinOrderQuantity,
+        leadTimeDays: nextLeadTimeDays,
+        isDeleted: editIsDeleted,
       });
 
       closeEditModal();
@@ -222,16 +340,28 @@ export default function ProductManagement() {
     }
   };
 
+  const handleEditNameChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setEditName(event.target.value);
+  };
+
+  const handleEditUnitChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setEditUnit(event.target.value);
+  };
+
+  const handleEditDescriptionChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
+    setEditDescription(event.target.value);
+  };
+
   const handleEditPriceChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setEditPrice(event.target.value);
+    setEditPricePerUnit(event.target.value);
   };
 
-  const handleEditDeliveryChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setEditDeliveryDateTimes(event.target.value);
+  const handleEditMinOrderChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setEditMinOrderQuantity(event.target.value);
   };
 
-  const handleEditStatusChange = (event: ChangeEvent<HTMLSelectElement>) => {
-    setEditIsActive(event.target.value === "true");
+  const handleEditLeadTimeChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setEditLeadTimeDays(event.target.value);
   };
 
   const handleAddProduct = () => {
@@ -266,7 +396,7 @@ export default function ProductManagement() {
               type="text"
               value={filters.keyword}
               onChange={(event) => setFilters({ ...filters, keyword: event.target.value })}
-              placeholder="Search by productId or supplierId..."
+              placeholder="Search in current page (productId, name, unit)..."
             />
             <button type="button" onClick={handleSearch}>Search</button>
           </section>
@@ -276,11 +406,14 @@ export default function ProductManagement() {
               <table>
                 <thead>
                   <tr>
-                    <th>ProductId</th>
-                    <th>Product Name</th>
-                    <th>Price</th>
-                    <th>Delivery Date Times</th>
+                    {/* <th>ProductId</th> */}
+                    <th>Name</th>
+                    <th>Unit</th>
+                    <th>Price/Unit</th>
+                    <th>Min Qty</th>
+                    <th>Lead Days</th>
                     <th>Status</th>
+                    <th>Updated At</th>
                     <th className="actions">Actions</th>
                   </tr>
                 </thead>
@@ -288,24 +421,27 @@ export default function ProductManagement() {
                 <tbody>
                   {loading ? (
                     <tr>
-                      <td colSpan={6} className="empty">Loading...</td>
+                      <td colSpan={9} className="empty">Loading...</td>
                     </tr>
-                  ) : products.length === 0 ? (
+                  ) : filteredProducts.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="empty">No products found</td>
+                      <td colSpan={9} className="empty">No products found</td>
                     </tr>
                   ) : (
-                    products.map((item) => (
+                    filteredProducts.map((item) => (
                       <tr key={item.id ?? item.productId}>
-                        <td>{item.productId}</td>
-                        <td>{item.productName}</td>
-                        <td>{formatPrice(item.price)}</td>
-                        <td>{item.deliveryDateTimes ?? "-"}</td>
+                        {/* <td>{item.productId}</td> */}
+                        <td>{item.name || item.productNameSnapshot || "-"}</td>
+                        <td>{item.unit || item.productUnitSnapshot || "-"}</td>
+                        <td>{formatPrice(item.pricePerUnit)}</td>
+                        <td>{item.minOrderQuantity}</td>
+                        <td>{item.leadTimeDays}</td>
                         <td>
-                          <span className={`spm-status ${item.isActive ? "active" : "inactive"}`}>
-                            {item.isActive ? "Active" : "Inactive"}
+                          <span className={`spm-status ${item.isDeleted ? "inactive" : "active"}`}>
+                            {item.isDeleted ? "Deleted" : "Active"}
                           </span>
                         </td>
+                        <td>{formatDateTime(item.updateAt)}</td>
                         <td className="actions">
                           <div className="spm-actions-inline">
                             <button
@@ -319,13 +455,14 @@ export default function ProductManagement() {
 
                             <button
                               type="button"
-                              className={`spm-action-btn ${item.isActive ? "danger" : "safe"}`}
+                              className={`spm-action-btn ${item.isDeleted ? "safe" : "danger"}`}
                               onClick={() => {
                                 void handleToggleStatus(item);
                               }}
-                              disabled={loading || savingEdit}
+                              disabled={loading || savingEdit || item.isDeleted}
+                              title={item.isDeleted ? "This product is already archived" : "Archive this product"}
                             >
-                              {item.isActive ? "Disable" : "Enable"}
+                              {item.isDeleted ? "Archived" : "Archive"}
                             </button>
                           </div>
                         </td>
@@ -362,45 +499,72 @@ export default function ProductManagement() {
               <div className="spm-modal-card">
                 <div className="spm-modal-head">
                   <h3>Edit Product</h3>
-                  <p>Supplier ID: {supplierId}</p>
                 </div>
 
                 <form className="spm-modal-form" onSubmit={handleEditSubmit}>
-                  <label className="spm-modal-field">
-                    <span>Product ID</span>
-                    <input type="text" value={String(editingProduct.productId)} disabled />
+                  <label className="spm-modal-field spm-modal-field-full">
+                    <span>Name</span>
+                    <input
+                      type="text"
+                      value={editName}
+                      onChange={handleEditNameChange}
+                      required
+                    />
                   </label>
 
                   <label className="spm-modal-field">
-                    <span>Price</span>
+                    <span>Unit</span>
+                    <input
+                      type="text"
+                      value={editUnit}
+                      onChange={handleEditUnitChange}
+                      required
+                    />
+                  </label>
+
+                  <label className="spm-modal-field spm-modal-field-full">
+                    <span>Description</span>
+                    <textarea
+                      value={editDescription}
+                      onChange={handleEditDescriptionChange}
+                      rows={3}
+                    />
+                  </label>
+
+                  <label className="spm-modal-field">
+                    <span>Price/Unit</span>
                     <input
                       type="number"
                       min={0}
                       step="0.01"
-                      value={editPrice}
+                      value={editPricePerUnit}
                       onChange={handleEditPriceChange}
                       required
                     />
                   </label>
 
                   <label className="spm-modal-field">
-                    <span>Delivery Date Times</span>
+                    <span>Min Order Quantity</span>
                     <input
                       type="number"
                       min={1}
                       step="1"
-                      value={editDeliveryDateTimes}
-                      onChange={handleEditDeliveryChange}
+                      value={editMinOrderQuantity}
+                      onChange={handleEditMinOrderChange}
                       required
                     />
                   </label>
 
-                  <label className="spm-modal-field">
-                    <span>Status</span>
-                    <select value={String(editIsActive)} onChange={handleEditStatusChange}>
-                      <option value="true">Active</option>
-                      <option value="false">Inactive</option>
-                    </select>
+                  <label className="spm-modal-field spm-modal-field-full">
+                    <span>Lead Time Days</span>
+                    <input
+                      type="number"
+                      min={1}
+                      step="1"
+                      value={editLeadTimeDays}
+                      onChange={handleEditLeadTimeChange}
+                      required
+                    />
                   </label>
 
                   <div className="spm-modal-actions">
