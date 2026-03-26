@@ -44,7 +44,11 @@ const isZeroLike = (value: unknown): boolean => {
   if (value === null || value === undefined) return true;
   if (typeof value === "number") return value === 0;
   const normalized = String(value).trim();
-  return normalized === "" || normalized === "0";
+  return (
+    normalized === "" ||
+    normalized === "0" ||
+    normalized.toLowerCase() === "00000000-0000-0000-0000-000000000000"
+  );
 };
 
 export default function WarehouseRequests() {
@@ -67,7 +71,7 @@ export default function WarehouseRequests() {
       toDate.setHours(23, 59, 59, 0);
 
       const res: any = await getRequests({
-        type: "Export",
+        type: "Import",
         status: "PENDING",
         fromDate: toDateTimeParam(fromDate),
         toDate: toDateTimeParam(toDate),
@@ -79,8 +83,7 @@ export default function WarehouseRequests() {
 
       const supplierChannelOnly = list.filter((item: any) => {
         const hasSupplierId = !isZeroLike(item?.supplierId);
-        const isWarehouseToSupplierFlow = isZeroLike(item?.franchiseId);
-        return hasSupplierId && isWarehouseToSupplierFlow;
+        return hasSupplierId;
       });
 
       const filteredBySupplier = currentSupplierId

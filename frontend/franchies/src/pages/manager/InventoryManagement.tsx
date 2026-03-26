@@ -19,6 +19,7 @@ const badgeClassByStatus: Record<string, string> = {
 };
 
 const selectableItemStatuses = new Set(["ACTIVE", "AVAILABLE"]);
+const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
 
 export function InventoryManagement() {
   const { user, accessToken } = useAuth();
@@ -194,7 +195,7 @@ export function InventoryManagement() {
         requestType: "IMPORT",
         status: "PENDING",
         franchiseId,
-        supplierId: 0,
+        supplierId: ZERO_UUID,
         quantity,
         itemName: selectedItem.name,
         totalPrice,
@@ -468,8 +469,8 @@ export function InventoryManagement() {
               <AlertTriangle className="h-3.5 w-3.5" />
               Backend contract note
             </div>
-            Field <span className="font-mono">supplierId</span> dang duoc dung tam de gui{" "}
-            <span className="font-mono">selectedWarehouseId</span> theo API hien tai.
+            Field <span className="font-mono">supplierId</span> dang gui placeholder{" "}
+            <span className="font-mono">{ZERO_UUID}</span> cho luong franchise - warehouse.
           </div>
         </div>
       ) : null}

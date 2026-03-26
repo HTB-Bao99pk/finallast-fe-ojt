@@ -5,6 +5,7 @@ import {
   getCategories,
   getItemsByWarehouse,
   getRequestsByWarehouseId,
+  getSupplierById,
   getSupplierProducts,
   getSuppliers,
   updateItem,
@@ -43,6 +44,8 @@ type SupplierOption = {
   id: string;
   name: string;
   materialType?: string;
+  requestSupplierId: string;
+  raw?: unknown;
 };
 
 type SupplierProductOption = {
@@ -50,6 +53,8 @@ type SupplierProductOption = {
   name: string;
   unit?: string;
   pricePerUnit: number;
+  supplierId: string;
+  raw?: unknown;
 };
 
 type RequestTab = "franchise" | "supplier";
@@ -70,6 +75,18 @@ type WarehouseItemOption = {
   [key: string]: unknown;
 };
 
+const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
+const SUPPLIER_FLOW_FRANCHISE_PLACEHOLDER_ID =
+  "00000000-0000-0000-0000-000000000001";
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const normalizeUuid = (value: unknown): string => {
+  const raw = String(value ?? "").trim();
+  if (!raw || !UUID_REGEX.test(raw)) return "";
+  return raw.toLowerCase();
+};
+
 const toStatusUpper = (status: string | undefined): string =>
   String(status || "").trim().toUpperCase();
 
@@ -83,7 +100,7 @@ const isZeroLike = (value: unknown): boolean => {
   if (value === null || value === undefined) return true;
   if (typeof value === "number") return value === 0;
   const normalized = String(value).trim().toLowerCase();
-  return normalized === "" || normalized === "0";
+  return normalized === "" || normalized === "0" || normalized === ZERO_UUID;
 };
 
 const isFranchiseRequest = (row: WarehouseRequestRow): boolean => {
@@ -124,10 +141,83 @@ const extractList = <T,>(payload: unknown): T[] => {
   return [];
 };
 
+const scanSupplierUuidInObject = (value: unknown, depth = 0): string => {
+  if (depth > 6 || value === null || value === undefined) return "";
+
+  if (typeof value === "string") {
+    return normalizeUuid(value);
+  }
+
+  if (typeof value === "number") {
+    return "";
+  }
+
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = scanSupplierUuidInObject(item, depth + 1);
+      if (found) return found;
+    }
+    return "";
+  }
+
+  if (typeof value !== "object") return "";
+
+  const record = value as Record<string, unknown>;
+
+  for (const [key, fieldValue] of Object.entries(record)) {
+    const normalizedKey = key.trim().toLowerCase();
+    const isSupplierIdKey =
+      normalizedKey === "supplierid" ||
+      normalizedKey === "supplier_id" ||
+      normalizedKey === "supplier-id" ||
+      normalizedKey === "idsupplier";
+
+    if (!isSupplierIdKey) continue;
+
+    const parsed = normalizeUuid(fieldValue);
+    if (parsed) return parsed;
+  }
+
+  for (const fieldValue of Object.values(record)) {
+    const found = scanSupplierUuidInObject(fieldValue, depth + 1);
+    if (found) return found;
+  }
+
+  return "";
+};
+
+const resolveSupplierUuid = (value: any): string => {
+  const candidates = [
+    value?.supplierId,
+    value?.supplierID,
+    value?.supplier_id,
+    value?.supplier?.supplierId,
+    value?.supplier?.supplierID,
+    value?.supplier?.supplier_id,
+    value?.supplier?.id,
+    value?.id,
+    value?.userId,
+    value?.accountId,
+    value?.ownerId,
+  ];
+
+  for (const candidate of candidates) {
+    const parsed = normalizeUuid(candidate);
+    if (parsed) return parsed;
+  }
+
+  const scanned = scanSupplierUuidInObject(value);
+  if (scanned) return scanned;
+
+  return "";
+};
+
 const normalizeSupplier = (row: any): SupplierOption => ({
-  id: String(row?.id ?? ""),
+  id: String(row?.id ?? row?.supplierId ?? row?.code ?? ""),
   name: String(row?.name ?? "Unknown Supplier"),
   materialType: row?.materialType ? String(row.materialType) : undefined,
+  requestSupplierId: resolveSupplierUuid(row),
+  raw: row,
 });
 
 const normalizeSupplierProduct = (row: any): SupplierProductOption => ({
@@ -140,6 +230,8 @@ const normalizeSupplierProduct = (row: any): SupplierProductOption => ({
   ),
   unit: row?.unit ? String(row.unit) : row?.productUnitSnapshot,
   pricePerUnit: Number(row?.pricePerUnit || 0),
+  supplierId: resolveSupplierUuid(row),
+  raw: row,
 });
 
 const toLocalDateOnly = (): string => {
@@ -154,6 +246,12 @@ const toLocalDateOnly = (): string => {
 // BE currently adds +approvedQty to warehouse when ACCEPT.
 // To get final expected effect (warehouse -approvedQty), FE must deduct 2x approvedQty.
 const WAREHOUSE_DEDUCT_MULTIPLIER_AFTER_ACCEPT = 2;
+const isDebugMode = Boolean(import.meta.env?.DEV);
+
+const debugRequestSupplier = (stage: string, payload?: unknown) => {
+  if (!isDebugMode) return;
+  console.info(`[RequestSupplierDebug] ${stage}`, payload ?? "");
+};
 
 export default function RequestPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -226,9 +324,19 @@ export default function RequestPage() {
     try {
       const response = await getSuppliers({ page: 0, size: 100 });
       const rows = extractList<any>(response).map(normalizeSupplier);
+      debugRequestSupplier("loadSuppliers.response", response);
+      debugRequestSupplier(
+        "loadSuppliers.normalized",
+        rows.map((item) => ({
+          id: item.id,
+          name: item.name,
+          requestSupplierId: item.requestSupplierId,
+        })),
+      );
       setSuppliers(rows.filter((s) => s.id));
     } catch (error) {
       console.error("Load suppliers failed:", error);
+      debugRequestSupplier("loadSuppliers.error", error);
       setSuppliers([]);
     } finally {
       setLoadingSuppliers(false);
@@ -237,6 +345,7 @@ export default function RequestPage() {
 
   const loadSupplierProducts = async (supplierId: string) => {
     if (!supplierId) {
+      debugRequestSupplier("loadSupplierProducts.skip.emptySupplierId", { supplierId });
       setSupplierProducts([]);
       return;
     }
@@ -245,9 +354,21 @@ export default function RequestPage() {
     try {
       const response = await getSupplierProducts(supplierId, { page: 0, size: 100 });
       const rows = extractList<any>(response).map(normalizeSupplierProduct);
+      debugRequestSupplier("loadSupplierProducts.input", { supplierId });
+      debugRequestSupplier("loadSupplierProducts.response", response);
+      debugRequestSupplier(
+        "loadSupplierProducts.normalized",
+        rows.map((item) => ({
+          id: item.id,
+          name: item.name,
+          supplierId: item.supplierId,
+          pricePerUnit: item.pricePerUnit,
+        })),
+      );
       setSupplierProducts(rows.filter((p) => p.id));
     } catch (error) {
       console.error("Load supplier products failed:", error);
+      debugRequestSupplier("loadSupplierProducts.error", error);
       setSupplierProducts([]);
     } finally {
       setLoadingSupplierProducts(false);
@@ -266,8 +387,14 @@ export default function RequestPage() {
 
   useEffect(() => {
     setSelectedProductId("");
+    const selectedSupplier =
+      suppliers.find((supplier) => supplier.id === selectedSupplierId) || null;
+    debugRequestSupplier("supplier.changed", {
+      selectedSupplierId,
+      selectedSupplier,
+    });
     loadSupplierProducts(selectedSupplierId);
-  }, [selectedSupplierId]);
+  }, [selectedSupplierId, suppliers]);
 
   const resolveWarehouseItemForSync = async (
     itemName: string | undefined,
@@ -480,42 +607,134 @@ export default function RequestPage() {
   };
 
   const submitSupplierRequest = async () => {
-    if (!warehouseId) {
+    debugRequestSupplier("submitSupplierRequest.clicked", {
+      warehouseId,
+      selectedSupplierId,
+      selectedProductId,
+      quantity,
+    });
+
+    const resolvedWarehouseId = Number(warehouseId);
+    if (!Number.isFinite(resolvedWarehouseId) || resolvedWarehouseId <= 0) {
+      debugRequestSupplier("submitSupplierRequest.block.invalidWarehouseId", {
+        warehouseId,
+        resolvedWarehouseId,
+      });
       alert("Khong tim thay warehouseId.");
       return;
     }
     if (!selectedSupplierId) {
+      debugRequestSupplier("submitSupplierRequest.block.missingSupplier", {
+        selectedSupplierId,
+      });
       alert("Vui long chon supplier.");
       return;
     }
     if (!selectedProduct) {
+      debugRequestSupplier("submitSupplierRequest.block.missingProduct", {
+        selectedProductId,
+        supplierProductsCount: supplierProducts.length,
+      });
       alert("Vui long chon item.");
       return;
     }
     if (!quantity || quantity <= 0) {
+      debugRequestSupplier("submitSupplierRequest.block.invalidQuantity", { quantity });
       alert("So luong phai lon hon 0.");
       return;
     }
 
+    const selectedSupplier =
+      suppliers.find((supplier) => supplier.id === selectedSupplierId) || null;
+    const resolvedSupplierId =
+      selectedSupplier?.requestSupplierId ||
+      selectedProduct?.supplierId ||
+      resolveSupplierUuid(selectedSupplier) ||
+      resolveSupplierUuid(selectedSupplier?.raw) ||
+      resolveSupplierUuid(selectedProduct) ||
+      resolveSupplierUuid(selectedProduct?.raw) ||
+      normalizeUuid(selectedSupplierId);
+
+    let safeSupplierId = normalizeUuid(resolvedSupplierId);
+
+    if (!safeSupplierId) {
+      try {
+        const supplierDetailResponse = await getSupplierById(selectedSupplierId);
+        const fromSupplierDetail =
+          resolveSupplierUuid(supplierDetailResponse) ||
+          resolveSupplierUuid((supplierDetailResponse as any)?.data) ||
+          resolveSupplierUuid((supplierDetailResponse as any)?.result);
+
+        debugRequestSupplier("submitSupplierRequest.supplierDetailLookup", {
+          selectedSupplierId,
+          supplierDetailResponse,
+          fromSupplierDetail,
+        });
+
+        if (fromSupplierDetail) {
+          safeSupplierId = fromSupplierDetail;
+        }
+      } catch (lookupError) {
+        debugRequestSupplier("submitSupplierRequest.supplierDetailLookup.error", {
+          selectedSupplierId,
+          lookupError,
+        });
+      }
+    }
+
+    debugRequestSupplier("submitSupplierRequest.resolveSupplierId", {
+      selectedSupplierId,
+      selectedSupplier,
+      selectedProduct,
+      resolvedSupplierId,
+      safeSupplierId,
+    });
+
+    if (!safeSupplierId) {
+      debugRequestSupplier("submitSupplierRequest.block.unresolvedSupplierId", {
+        selectedSupplierId,
+        selectedSupplier,
+        selectedProduct,
+      });
+      alert("Khong resolve duoc supplierId UUID. Vui long xem log RequestSupplierDebug.");
+      return;
+    }
+
+    const normalizedItemName = String(selectedProduct.name || "").trim();
+    if (!normalizedItemName) {
+      debugRequestSupplier("submitSupplierRequest.block.invalidItemName", {
+        selectedProduct,
+      });
+      alert("Item name khong hop le.");
+      return;
+    }
+
+    const now = new Date().toISOString();
     setSendingSupplierRequest(true);
     try {
-      await createWarehouseServiceRequest({
+      const requestPayload = {
         id: 0,
-        requestType: "EXPORT",
+        requestType: "IMPORT",
         status: "PENDING",
-        rejectReason: "",
+        rejectReason: "N/A",
         handledBy: 0,
-        franchiseId: 0,
-        supplierId: selectedSupplierId,
-        quantity,
-        itemName: selectedProduct.name,
-        totalPrice,
-        warehouseId,
-      });
+        createdDate: now,
+        updatedDate: now,
+        franchiseId: SUPPLIER_FLOW_FRANCHISE_PLACEHOLDER_ID,
+        supplierId: safeSupplierId,
+        quantity: Number(quantity),
+        itemName: normalizedItemName,
+        totalPrice: Number(totalPrice ?? 0),
+        warehouseId: resolvedWarehouseId,
+      };
+
+      debugRequestSupplier("submitSupplierRequest.payload", requestPayload);
+      await createWarehouseServiceRequest(requestPayload);
       alert("Gui request den supplier thanh cong.");
       setSelectedProductId("");
       setQuantity(1);
     } catch (error: any) {
+      debugRequestSupplier("submitSupplierRequest.error", error);
       alert(error?.message || "Gui request den supplier that bai.");
     } finally {
       setSendingSupplierRequest(false);
