@@ -104,17 +104,17 @@ function DashboardView({ customer }: { customer: Customer | null }) {
         <div className="space-y-3">
           <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
             <span className="text-sm text-gray-600">Status</span>
-            <Badge className={customer.status === "Active" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}>
+            <Badge className={customer.status === "Active" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"} variant={undefined}>
               {customer.status}
             </Badge>
           </div>
           <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
             <span className="text-sm text-gray-600">Membership Tier</span>
-            <Badge className="bg-amber-100 text-amber-800">{customer.membershipTier || "Standard"}</Badge>
+            <Badge className="bg-amber-100 text-amber-800" variant={undefined}>{customer.membershipTier || "Standard"}</Badge>
           </div>
           <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
             <span className="text-sm text-gray-600">Email Verified</span>
-            <Badge className="bg-blue-100 text-blue-800">? Yes</Badge>
+            <Badge className="bg-blue-100 text-blue-800" variant={undefined}>? Yes</Badge>
           </div>
         </div>
       </div>
@@ -149,7 +149,7 @@ function ProfileView({ customer, onUpdate }: { customer: Customer | null; onUpda
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold text-gray-900">Profile Information</h2>
-        <Button onClick={() => setIsEditing(!isEditing)} variant={isEditing ? "destructive" : "default"} size="sm">
+        <Button onClick={() => setIsEditing(!isEditing)} variant={isEditing ? "destructive" : "default"} size="sm" className={undefined}>
           {isEditing ? "Cancel" : <><Edit2 className="w-4 h-4 mr-2" />Edit</>}
         </Button>
       </div>
@@ -178,7 +178,7 @@ function ProfileView({ customer, onUpdate }: { customer: Customer | null; onUpda
         ))}
 
         {isEditing && (
-          <Button onClick={handleSave} disabled={saving} className="w-full mt-6">
+          <Button onClick={handleSave} disabled={saving} className="w-full mt-6" variant={undefined} size={undefined}>
             {saving ? "Saving..." : "Save Changes"}
           </Button>
         )}
@@ -310,7 +310,7 @@ function AddressesView({ customer }: { customer: Customer | null }) {
             <div key={addr.id} className="bg-white rounded-lg border border-gray-200 p-4">
               <div className="flex justify-between items-start mb-2">
                 <p className="font-semibold text-gray-900">{addr.label}</p>
-                {addr.isDefault && <Badge className="bg-blue-100 text-blue-800 text-xs">Default</Badge>}
+                {addr.isDefault && <Badge className="bg-blue-100 text-blue-800 text-xs" variant={undefined}>Default</Badge>}
               </div>
               <p className="text-sm text-gray-600">{addr.street}</p>
               <p className="text-sm text-gray-600">{addr.city}</p>
@@ -454,7 +454,7 @@ function SettingsView({ customer }: { customer: Customer | null }) {
           </select>
         </div>
 
-        <Button onClick={handleSave} className="w-full mt-6">
+        <Button onClick={handleSave} className="w-full mt-6" variant={undefined} size={undefined}>
           Save Preferences
         </Button>
       </div>
@@ -523,10 +523,10 @@ export default function CustomerPortalPage() {
             <h1 className="text-2xl font-bold text-gray-900">{customer?.name}</h1>
             {/* <p className="text-sm text-gray-600">{customer?.email}</p> */}
             <div className="flex gap-2 mt-2">
-              <Badge className={customer?.status === "Active" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}>
+              <Badge className={customer?.status === "Active" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"} variant={undefined}>
                 {customer?.status}
               </Badge>
-              <Badge className="bg-amber-100 text-amber-800">{customer?.membershipTier || "Standard"}</Badge>
+              <Badge className="bg-amber-100 text-amber-800" variant={undefined}>{customer?.membershipTier || "Standard"}</Badge>
             </div>
           </div>
         </div>
