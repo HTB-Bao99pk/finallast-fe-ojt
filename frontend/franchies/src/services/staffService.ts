@@ -97,14 +97,23 @@ async function requestWithStaffBase<T>(
 
 export async function getAllStaffs(
   page = 0,
-  size = 10
+  size = 10,
+  branchId?: string
 ): Promise<Paginated<Staff>> {
   try {
+    const params: Record<string, any> = {
+      page,
+      size,
+    };
+    
+    // Add branchId if provided or get from logged-in user
+    const branch = branchId || getBranchId();
+    if (branch && branch !== DEFAULT_BRANCH_ID) {
+      params.branchId = branch;
+    }
+    
     const res = await requestWithStaffBase((base) =>
-      apiUtils.get<ApiResponse<Paginated<Staff>>>(base, {
-        page,
-        size,
-      })
+      apiUtils.get<ApiResponse<Paginated<Staff>>>(base, params)
     );
 
     return handleResponse<Paginated<Staff>>(res);

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Edit, Search, Mail, Phone, MapPin, RefreshCw, UserPlus } from "lucide-react";
 import { getAllStaffs, updateStaffStatus as updateStaffStatusAPI } from "@/services/staffService";
+import { getLoggedInBranchId } from "@/utils/branch";
 
 const STATUS_CFG = {
     ACTIVE: {
@@ -82,8 +83,24 @@ export default function StaffList() {
     const fetchStaffs = async () => {
         setLoading(true);
         try {
-            console.log("🔍 Fetching staffs from API...");
-            const data = await getAllStaffs();
+            const branchId = getLoggedInBranchId();
+            console.log("🔍 Fetching staffs for branch:", branchId);
+            
+            if (!branchId) {
+                console.warn("⚠️ WARNING: branchId is not set from getLoggedInBranchId!");
+                // Try to get from localStorage directly
+                const authUser = localStorage.getItem("auth_user");
+                if (authUser) {
+                    try {
+                        const parsed = JSON.parse(authUser);
+                        console.log("📋 Full auth_user object:", parsed);
+                    } catch (e) {
+                        console.error("❌ Failed to parse auth_user");
+                    }
+                }
+            }
+            
+            const data = await getAllStaffs(0, 100, branchId);
             console.log("✅ Raw API response:", data);
 
             // Log the structure
@@ -107,11 +124,32 @@ export default function StaffList() {
                 const withBranchId = list.filter(s => s.branchId).length;
                 const withoutBranchId = list.filter(s => !s.branchId).length;
                 console.log(`📊 Stats: ${withBranchId} with branchId, ${withoutBranchId} without`);
+                
+                // Check for newly created staff (usually highest ID or latest creation date)
+                const newestStaff = list[list.length - 1];
+                console.log("🆕 Newest staff:", {
+                    name: newestStaff?.name,
+                    email: newestStaff?.email,
+                    status: newestStaff?.status,
+                    createdAt: newestStaff?.createdAt,
+                    id: newestStaff?.id
+                });
+            } else {
+                console.warn("⚠️ API returned empty list. Possible reasons:");
+                console.warn("  1. No staffs exist for this branch");
+                console.warn("  2. New staff not yet synced from auth-service to shift-service");
+                console.warn("  3. Backend processing time");
             }
 
             setStaffs(list);
         } catch (e) {
             console.error("❌ Error fetching staffs:", e);
+            console.error("❌ Error details:", {
+                message: (e as any)?.message,
+                status: (e as any)?.response?.status,
+                statusText: (e as any)?.response?.statusText,
+                responseData: (e as any)?.response?.data,
+            });
             setStaffs([]);
         } finally {
             setLoading(false);
@@ -119,9 +157,25 @@ export default function StaffList() {
     };
 
     // Fetch on mount and when navigating back to this page
+    // Using both location.pathname and a manual flag to force refresh
     useEffect(() => {
+        console.log("📍 StaffList mounted/page changed, auto-refreshing staffs");
         fetchStaffs();
     }, [location.pathname]);
+
+    // Also setup a focus listener to refresh when user returns to the window
+    useEffect(() => {
+        const handleFocus = () => {
+            console.log("👀 Window focused, checking if need to refresh staffs...");
+            // Only refresh if not currently loading
+            if (!loading) {
+                setTimeout(() => fetchStaffs(), 500);
+            }
+        };
+
+        window.addEventListener('focus', handleFocus);
+        return () => window.removeEventListener('focus', handleFocus);
+    }, [loading]);
 
     const activeCount   = staffs.filter(s => s.status === "ACTIVE").length;
     const inactiveCount = staffs.filter(s => s.status === "INACTIVE").length;
@@ -195,10 +249,10 @@ export default function StaffList() {
                     ))}
                 </div>
 
-                <button onClick={fetchStaffs}
-                    className="px-4 py-2 flex items-center gap-2 rounded-lg text-sm font-bold border border-gray-200 text-gray-600 bg-white hover:bg-gray-50 transition-colors shadow-sm">
+                <button onClick={fetchStaffs} disabled={loading}
+                    className="px-4 py-2 flex items-center gap-2 rounded-lg text-sm font-bold border border-gray-200 text-gray-600 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm">
                     <RefreshCw size={15} className={loading ? "animate-spin text-amber-500" : ""}/>
-                    Refresh
+                    {loading ? "Loading..." : "Refresh"}
                 </button>
             </div>
 
