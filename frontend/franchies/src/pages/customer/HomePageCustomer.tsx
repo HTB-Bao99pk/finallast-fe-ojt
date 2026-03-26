@@ -881,285 +881,135 @@ export default function GuestPage() {
         };
     }, [selectedProductId]);
 
-    // 🛠️ Debug helpers for console testing
-    useEffect(() => {
-        // @ts-ignore - Debug helpers for console
-        if (typeof window !== 'undefined') {
-            window.debugCart = {
-                testAPI: async () => {
-                    console.log('🧪 Testing Cart API endpoint...');
-                    const result = await CartService.testEndpoint();
-                    console.log(result ? '✅ API is working' : '❌ API is not responding');
-                    return result;
-                },
-
-                testAddToCart: async (productId?: string, variantId?: string) => {
-                    const testPayload = {
-                        customerId: userId || 'test-customer',
-                        productId: productId || 'aaaaaaa1-aaaa-aaaa-aaaa-aaaaaaaaaaaa1',
-                        variantId: variantId || 'b1111112-aaaa-aaaa-aaaa-aaaaaaaaaaa2',
-                        quantity: 1
-                    };
-                    console.log('🧪 Testing addToCart with:', testPayload);
-                    try {
-                        const result = await CartService.addToCart(testPayload);
-                        console.log('✅ Test addToCart success:', result);
-                        return result;
-                    } catch (error) {
-                        console.error('❌ Test addToCart failed:', error);
-                        return error;
-                    }
-                },
-
-                logCache: () => CartService.logCartCache(),
-
-                getCurrentData: () => ({
-                    products: products.slice(0, 3),
-                    userId,
-                    isAuthenticated,
-                    cart: cartData,
-                    selectedProduct: selectedProduct?.id
-                }),
-
-                quickTest: async () => {
-                    console.log('🔬 Running quick diagnostic...');
-                    console.log('1. Testing API endpoint...');
-                    const apiTest = await window.debugCart.testAPI();
-
-                    console.log('2. Current auth state:', { userId, isAuthenticated });
-
-                    console.log('3. Sample product data:');
-                    const sampleProduct = products[0];
-                    if (sampleProduct) {
-                        console.log('   Product:', sampleProduct.name, sampleProduct.id);
-                        console.log('   Variants:', sampleProduct.sizes);
-                    }
-
-                    console.log('4. Testing add to cart with sample data...');
-                    if (sampleProduct && sampleProduct.sizes?.[0]) {
-                        const result = await window.debugCart.testAddToCart(
-                            sampleProduct.id,
-                            sampleProduct.sizes[0].variantId
-                        );
-                        console.log('   Result:', result);
-                    }
-
-                    return { apiTest, userId, isAuthenticated, sampleProduct };
-                },
-
-                // NEW: Database connection info
-                showDatabaseInfo: () => {
-                    const isDev = import.meta.env.DEV;
-                    const dbInfo = {
-                        environment: isDev ? 'DEVELOPMENT' : 'PRODUCTION',
-
-                        // Frontend URLs
-                        frontend: {
-                            currentUrl: window.location.origin,
-                            apiProxy: isDev ? 'http://localhost:5173/api' : `${window.location.origin}/api`
-                        },
-
-                        // Backend URLs (Real from .env)
-                        backend: {
-                            apiGateway: import.meta.env.VITE_API_GATEWAY || 'https://api-gate-way.onrender.com',
-                            authService: import.meta.env.VITE_AUTH_SERVICE_URL || 'https://auth-service-wq2a.onrender.com',
-                            cartEndpoint: '/api/products/cart',
-                            healthCheck: '/api/health'
-                        },
-
-                        // Database (Real from .env)
-                        database: {
-                            url: 'jdbc:mysql://localhost:3306/payment_db',
-                            host: 'localhost:3306',
-                            name: 'payment_db',
-                            type: 'MySQL',
-                            sampleData: {
-                                productId: 'aaaaaaa1-aaaa-aaaa-aaaa-aaaaaaaaaaaa1',
-                                variantId: 'b1111111-aaaa-aaaa-aaaa-aaaaaaaaaaa1',
-                                customerId: userId || 'f3c3aef4-68c6-48c8-90f9-e7c54358d4cd'
-                            },
-                            expectedTables: ['products', 'product_variants', 'customers', 'cart_items']
-                        },
-
-                        // Data Flow (Real services)
-                        dataFlow: [
-                            '1. Frontend → http://localhost:5173/api/products/cart/add',
-                            '2. Vite Proxy/API Gateway → https://api-gate-way.onrender.com',
-                            '3. Backend Service → MySQL (jdbc:mysql://localhost:3306/payment_db)',
-                            '4. MySQL → Backend → API Gateway → Frontend'
-                        ],
-
-                        // Environment (Real vars from .env)
-                        env: {
-                            mode: import.meta.env.MODE,
-                            isDev: import.meta.env.DEV,
-                            baseUrl: import.meta.env.BASE_URL,
-                            apiGateway: import.meta.env.VITE_API_GATEWAY,
-                            authService: import.meta.env.VITE_AUTH_SERVICE_URL,
-                            viteVars: Object.keys(import.meta.env).filter(k => k.startsWith('VITE_'))
-                        }
-                    };
-
-                    console.log('🗄️ ====== REAL DATABASE & API INFO ======');
-                    console.log('📋 Configuration from .env file:');
-                    console.log('   🗄️ Database: jdbc:mysql://localhost:3306/payment_db');
-                    console.log('   🌐 API Gateway:', import.meta.env.VITE_API_GATEWAY || 'https://api-gate-way.onrender.com');
-                    console.log('   🔐 Auth Service:', import.meta.env.VITE_AUTH_SERVICE_URL || 'https://auth-service-wq2a.onrender.com');
-                    console.log('');
-                    console.log('📊 Full Configuration Object:');
-                    console.log(dbInfo);
-                    console.log('🗄️ =====================================');
-                    return dbInfo;
-                },
-                diagnoseBackend: async () => {
-                    console.log('🏥 Running advanced backend diagnostic...');
-                    const diagnosis = await CartService.diagnoseBackend();
-                    console.log('📊 Diagnosis results:', diagnosis);
-                    return diagnosis;
-                },
-
-                // NEW: Test product loading stability
-                testProductStability: async () => {
-                    console.log('🧪 === PRODUCT LOADING STABILITY TEST ===');
-
-                    const results = {
-                        tests: [],
-                        summary: { success: 0, failed: 0, total: 0 }
-                    };
-
-                    // Test 1: Basic product loading
-                    console.log('\n1. Testing basic product loading...');
-                    try {
-                        const products = await getProducts({ page: 0, size: 5 });
-                        const success = products?.content?.length > 0;
-                        results.tests.push({
-                            name: 'Basic Product Loading',
-                            success,
-                            details: `Found ${products?.content?.length || 0} products`
-                        });
-                        if (success) results.summary.success++;
-                        else results.summary.failed++;
-                        console.log(success ? '✅ Basic product loading: PASS' : '❌ Basic product loading: FAIL');
-                    } catch (error: any) {
-                        results.tests.push({
-                            name: 'Basic Product Loading',
-                            success: false,
-                            details: `Error: ${error.message}`
-                        });
-                        results.summary.failed++;
-                        console.log('❌ Basic product loading: FAIL -', error.message);
-                    }
-
-                    // Test 2: Product variants loading
-                    console.log('\n2. Testing product variants loading...');
-                    try {
-                        const products = await getProducts({ page: 0, size: 1 });
-                        if (products?.content?.length > 0) {
-                            const productId = products.content[0].id;
-                            const variants = await getProductVariants(String(productId));
-                            const success = Array.isArray(variants) && variants.length > 0;
-                            results.tests.push({
-                                name: 'Product Variants Loading',
-                                success,
-                                details: `Found ${variants?.length || 0} variants for product ${productId}`
-                            });
-                            if (success) results.summary.success++;
-                            else results.summary.failed++;
-                            console.log(success ? '✅ Product variants loading: PASS' : '❌ Product variants loading: FAIL');
-                        } else {
-                            results.tests.push({
-                                name: 'Product Variants Loading',
-                                success: false,
-                                details: 'No products available to test variants'
-                            });
-                            results.summary.failed++;
-                            console.log('❌ Product variants loading: FAIL - No products available');
-                        }
-                    } catch (error: any) {
-                        results.tests.push({
-                            name: 'Product Variants Loading',
-                            success: false,
-                            details: `Error: ${error.message}`
-                        });
-                        results.summary.failed++;
-                        console.log('❌ Product variants loading: FAIL -', error.message);
-                    }
-
-                    results.summary.total = results.tests.length;
-
-                    console.log('\n📊 === TEST SUMMARY ===');
-                    console.log(`Total Tests: ${results.summary.total}`);
-                    console.log(`✅ Passed: ${results.summary.success}`);
-                    console.log(`❌ Failed: ${results.summary.failed}`);
-                    console.log(`Success Rate: ${((results.summary.success / results.summary.total) * 100).toFixed(1)}%`);
-
-                    return results;
-                },
-
-                // NEW: Full system check
-                fullSystemCheck: async () => {
-                    console.log('🔍 === FULL SYSTEM DIAGNOSTIC ===');
-
-                    console.log('\n1. 🏥 Backend Health...');
-                    const backendHealth = await window.debugCart.diagnoseBackend();
-
-                    console.log('\n2. 🧪 Frontend State...');
-                    const frontendState = window.debugCart.getCurrentData();
-
-                    console.log('\n3. 🔄 Quick Functionality Test...');
-                    const functionalTest = await window.debugCart.quickTest();
-
-                    console.log('\n📋 === SUMMARY ===');
-                    const summary = {
-                        backend: backendHealth,
-                        frontend: frontendState,
-                        functional: functionalTest,
-                        timestamp: new Date().toISOString()
-                    };
-
-                    console.log('📊 Complete system status:', summary);
-                    return summary;
-                }
-            };
-
-            console.log('🛠️ Cart Debug Tools Ready! Available commands:');
-            console.log('   🔍 window.debugCart.fullSystemCheck()     - Complete system diagnostic');
-            console.log('   🧪 window.debugCart.testProductStability() - Test product loading stability');
-            console.log('   🏥 window.debugCart.diagnoseBackend()     - Backend health check');
-            console.log('   🗄️ window.debugCart.showDatabaseInfo()   - Database connection info');
-            console.log('   ⚡ window.debugCart.quickTest()           - Quick functionality test');
-            console.log('   🌐 window.debugCart.testAPI()            - Test API connectivity');
-            console.log('   🛒 window.debugCart.testAddToCart()      - Test add to cart');
-            console.log('   📊 window.debugCart.getCurrentData()     - Show current state');
-            console.log('   💾 window.debugCart.logCache()          - Show cart cache');
-        }
-    }, [products, userId, isAuthenticated, cartData, selectedProduct]);
-
     const handleAddToCart = async (product, size, quantity) => {
-    // 1. Kiểm tra nhanh sản phẩm và đăng nhập
-    if (typeof product.id === 'number') {
-        return toast.warning("⚠️ Đây là sản phẩm mẫu, không thể thêm vào giỏ hàng.");
-    }
-
-    if (!isAuthenticated || !userId) {
-        return toast.error("Vui lòng đăng nhập để thực hiện chức năng này");
-    }
-
-    // 2. Tìm Variant ID từ size đã chọn
-    const selectedSizeObj = product.sizes?.find(s => s.label === size);
-    const variantId = selectedSizeObj?.variantId;
-
-    if (!variantId) {
-        return toast.error("❌ Không tìm thấy biến thể sản phẩm cho size này.");
-    }
-
-    try {
-        const cartPayload = {
-            customerId: userId,
-            productId: String(product.id),
-            variantId: String(variantId),
+        // Debug logging
+        console.log('🔍 Debug product info:', {
+            product,
+            productId: product.id,
+            productIdType: typeof product.id,
+            isDemoProduct: typeof product.id === 'number',
+            size,
             quantity
+        });
+
+        console.log('🔍 Debug thông tin đăng nhập:', {
+            isAuthenticated,
+            userId,
+            user,
+            accessToken: localStorage.getItem('accessToken'),
+            userFromStorage: localStorage.getItem('user')
+        });
+
+        // Check if this is a fallback/demo product (number ID instead of UUID)
+        const isDemoProduct = typeof product.id === 'number';
+        if (isDemoProduct) {
+            console.warn('⚠️ This is a demo product with numeric ID:', product.id);
+            toast.warning("⚠️ Đây là sản phẩm mẫu, không thể thêm vào giỏ hàng. Vui lòng liên hệ admin để thêm sản phẩm thực.", {
+                position: "top-right",
+                autoClose: 5000,
+            });
+            return;
+        }
+
+        console.log('✅ This is a real product with UUID:', product.id);
+
+        if (!isAuthenticated || !userId) {
+            console.error('❌ Lỗi xác thực:', { isAuthenticated, userId });
+            toast.error("Vui lòng đăng nhập để thêm vào giỏ hàng", {
+                position: "top-right",
+                autoClose: 3000,
+            });
+            return;
+        }
+
+        // Validate UUID format (but allow fallback/test UUIDs)
+        const isValidUUID = (str: string) => {
+            const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+            const fallbackUuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+            return uuidRegex.test(str) || fallbackUuidRegex.test(str);
         };
+
+        if (!isValidUUID(userId)) {
+            console.error('❌ Invalid userId format:', userId);
+            toast.error("Lỗi định danh người dùng. Vui lòng đăng xuất và đăng nhập lại.", {
+                position: "top-right",
+                autoClose: 3000,
+            });
+            return;
+        }
+
+        // Declare these before try block so they're accessible in catch block
+        let selectedSizeObj;
+        let variantId;
+
+        try {
+            // ✅ OPTIMIZED: Get variant ID directly from product.sizes (already loaded with variants)
+            console.log('🔍 Product sizes:', product.sizes);
+            console.log('🔍 Selected size:', size);
+
+            // Check if product has sizes array
+            if (!product.sizes || product.sizes.length === 0) {
+                console.error('❌ Product has no sizes/variants:', product);
+                toast.error("❌ Sản phẩm này chưa có biến thể trong hệ thống. Vui lòng liên hệ admin.", {
+                    position: "top-right",
+                    autoClose: 5000,
+                });
+                return;
+            }
+
+            // Find the selected size in product.sizes array
+            selectedSizeObj = product.sizes.find(s => s.label === size);
+            variantId = selectedSizeObj?.variantId;
+
+            console.log('🔍 Selected size object:', selectedSizeObj);
+            console.log('🔍 Variant ID:', variantId);
+
+            // Validate variantId exists
+            if (!variantId) {
+                console.error('❌ No variant ID found for size:', size);
+                toast.error("❌ Không tìm thấy biến thể sản phẩm cho size này", {
+                    position: "top-right",
+                    autoClose: 3000,
+                });
+                return;
+            }
+
+            // Validate all UUIDs
+            if (!isValidUUID(String(product.id))) {
+                console.error('❌ Invalid productId format:', product.id);
+                toast.error("Lỗi định danh sản phẩm", {
+                    position: "top-right",
+                    autoClose: 3000,
+                });
+                return;
+            }
+
+            if (!isValidUUID(String(variantId))) {
+                console.error('❌ Invalid variantId format:', variantId);
+                toast.error("Lỗi định danh biến thể sản phẩm", {
+                    position: "top-right",
+                    autoClose: 3000,
+                });
+                return;
+            }
+
+            // ⚠️ Warning check for test/fake variant IDs
+            const variantIdStr = String(variantId);
+            if (variantIdStr.includes('aaaa') || variantIdStr.includes('1111') ||
+                variantIdStr.includes('2222') || variantIdStr.includes('test')) {
+                console.warn('⚠️ Detected test/fake variant ID:', variantIdStr);
+                toast.warning(`⚠️ Cảnh báo: Variant ID có vẻ là dữ liệu test (${variantIdStr.substring(0, 20)}...). Sản phẩm này có thể không tồn tại trong database thực.`, {
+                    position: "top-right",
+                    autoClose: 8000,
+                });
+            }
+
+            const cartPayload = {
+                customerId: userId,
+                productId: String(product.id),
+                variantId: String(variantId),
+                quantity
+            };
 
         console.log('🛒 Adding to cart with payload:', cartPayload);
 

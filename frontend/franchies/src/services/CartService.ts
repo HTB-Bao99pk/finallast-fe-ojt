@@ -110,6 +110,12 @@ async function diagnoseBackend(): Promise<object> {
     return results;
 }
 
+// Cart API - Using localhost:8180
+const CART_BASE_URL = "http://localhost:8180";
+const CART_URL = `${CART_BASE_URL}/api/products/cart`;
+const CART_ADD_URL = `${CART_BASE_URL}/api/products/cart/add`;
+const CART_ITEM_URL = `${CART_BASE_URL}/api/products/cart/item`;
+const CART_ITEM_DELETE_URL = `${CART_BASE_URL}/api/products/cart/item`;
 
 const CartService = {
     async addToCart(data: CreateAddCartRequest): Promise<{ message: string }> {

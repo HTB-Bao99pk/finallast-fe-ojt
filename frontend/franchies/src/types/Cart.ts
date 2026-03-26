@@ -16,7 +16,7 @@ export interface CartItemResponse {
   cartItemId: number;
   productId: string;
   productName: string;
-  productImage: string;
+  productImage: string; 
   productPrice: number;
   quantity: number;
   totalPrice: number;
