@@ -2,24 +2,30 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   createWarehouseServiceRequest,
+  getCategories,
+  getItemsByWarehouse,
   getRequestsByWarehouseId,
   getSupplierProducts,
   getSuppliers,
+  updateItem,
   updateRequestStatus,
 } from "@/services/warehouseService";
+import { importOrAddStockByFranchise } from "@/services/inventoryService";
 import "@/assets/css/warehouseRequest.css";
 
 type WarehouseRequestRow = {
   id?: number;
+  itemId?: string | number;
   requestType?: string;
   status?: string;
   rejectReason?: string;
   handledBy?: number;
   createdDate?: string;
-  franchiseId?: string;
-  supplierId?: number;
+  franchiseId?: string | number;
+  supplierId?: string | number;
   quantity?: number;
   itemName?: string;
+  unit?: string;
   totalPrice?: number;
 };
 
@@ -48,6 +54,22 @@ type SupplierProductOption = {
 
 type RequestTab = "franchise" | "supplier";
 
+type WarehouseItemOption = {
+  id?: string | number;
+  name?: string;
+  unit?: string;
+  categoryName?: string;
+  quantity?: number;
+  price?: number;
+  supplierName?: string;
+  status?: string;
+  reorderLevel?: number;
+  description?: string;
+  categoryId?: string | number;
+  category?: { id?: string | number };
+  [key: string]: unknown;
+};
+
 const toStatusUpper = (status: string | undefined): string =>
   String(status || "").trim().toUpperCase();
 
@@ -55,6 +77,17 @@ const toFilterStatus = (status: string): string => {
   if (status === "ACCEPT") return "ACCEPTED";
   if (status === "REJECT") return "REJECTED";
   return status;
+};
+
+const isZeroLike = (value: unknown): boolean => {
+  if (value === null || value === undefined) return true;
+  if (typeof value === "number") return value === 0;
+  const normalized = String(value).trim().toLowerCase();
+  return normalized === "" || normalized === "0";
+};
+
+const isFranchiseRequest = (row: WarehouseRequestRow): boolean => {
+  return !isZeroLike(row.franchiseId) && isZeroLike(row.supplierId);
 };
 
 const normalizeRow = (row: WarehouseRequestRow): DisplayRequest => {
@@ -109,12 +142,25 @@ const normalizeSupplierProduct = (row: any): SupplierProductOption => ({
   pricePerUnit: Number(row?.pricePerUnit || 0),
 });
 
+const toLocalDateOnly = (): string => {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+};
+
+// Temporary compensation:
+// BE currently adds +approvedQty to warehouse when ACCEPT.
+// To get final expected effect (warehouse -approvedQty), FE must deduct 2x approvedQty.
+const WAREHOUSE_DEDUCT_MULTIPLIER_AFTER_ACCEPT = 2;
+
 export default function RequestPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const warehouseId = searchParams.get("warehouseId") || "";
 
-  const [franchiseRequests, setFranchiseRequests] = useState<DisplayRequest[]>(
+  const [franchiseRequests, setFranchiseRequests] = useState<WarehouseRequestRow[]>(
     [],
   );
   const [filter, setFilter] = useState("ALL");
@@ -165,7 +211,7 @@ export default function RequestPage() {
         page: 1,
         size: 1000,
       });
-      const rows = extractList<WarehouseRequestRow>(response).map(normalizeRow);
+      const rows = extractList<WarehouseRequestRow>(response);
       setFranchiseRequests(rows);
     } catch (error) {
       console.error("Load request by warehouseId failed:", error);
@@ -223,10 +269,182 @@ export default function RequestPage() {
     loadSupplierProducts(selectedSupplierId);
   }, [selectedSupplierId]);
 
+  const resolveWarehouseItemForSync = async (
+    itemName: string | undefined,
+  ): Promise<WarehouseItemOption | null> => {
+    const resolvedWarehouseId = Number(warehouseId);
+    if (!Number.isFinite(resolvedWarehouseId) || resolvedWarehouseId <= 0) {
+      return null;
+    }
+
+    const normalizedName = String(itemName || "").trim().toLowerCase();
+    if (!normalizedName) {
+      return null;
+    }
+
+    try {
+      const response = await getItemsByWarehouse(resolvedWarehouseId);
+      const items = extractList<any>(response);
+      const matched = items.find(
+        (item) => String(item?.name || "").trim().toLowerCase() === normalizedName,
+      );
+
+      if (!matched) return null;
+      return {
+        ...matched,
+      };
+    } catch (error) {
+      console.error("Resolve warehouse item for sync failed:", error);
+      return null;
+    }
+  };
+
+  const resolveCategoryIdForWarehouseItem = async (
+    matchedItem: WarehouseItemOption | null,
+    resolvedWarehouseId: number,
+  ): Promise<number> => {
+    const rawCategoryId = matchedItem?.categoryId ?? matchedItem?.category?.id;
+    const parsedCategoryId = Number(rawCategoryId);
+    if (Number.isFinite(parsedCategoryId) && parsedCategoryId > 0) {
+      return parsedCategoryId;
+    }
+
+    if (!Number.isFinite(resolvedWarehouseId) || resolvedWarehouseId <= 0) {
+      return 0;
+    }
+
+    try {
+      const categoryRes = await getCategories(resolvedWarehouseId);
+      const categories = extractList<any>(categoryRes);
+      if (categories.length === 0) return 0;
+
+      const targetCategoryName = String(
+        matchedItem?.categoryName ?? matchedItem?.category?.name ?? "",
+      )
+        .trim()
+        .toLowerCase();
+
+      const matchedCategory =
+        (targetCategoryName
+          ? categories.find(
+              (c) =>
+                String(c?.name || "")
+                  .trim()
+                  .toLowerCase() === targetCategoryName,
+            )
+          : null) ??
+        categories.find((c) => Number(c?.id) > 0) ??
+        categories[0];
+
+      const fallbackCategoryId = Number(matchedCategory?.id);
+      return Number.isFinite(fallbackCategoryId) ? fallbackCategoryId : 0;
+    } catch (error) {
+      console.error("Resolve categoryId for warehouse item failed:", error);
+      return 0;
+    }
+  };
+
+  const deductWarehouseStockAfterAccepted = async (
+    matchedItem: WarehouseItemOption | null,
+    approvedQty: number,
+    fallbackUnit: string,
+  ) => {
+    if (!matchedItem?.id) {
+      throw new Error("Khong tim thay item warehouse de tru kho.");
+    }
+
+    const itemId = Number(matchedItem.id);
+    if (!Number.isFinite(itemId) || itemId <= 0) {
+      throw new Error(`itemId warehouse khong hop le: ${String(matchedItem.id)}`);
+    }
+
+    const resolvedWarehouseId = Number(warehouseId);
+
+    const currentQty = Number(matchedItem.quantity ?? 0);
+    const manualDeductQty =
+      Math.abs(approvedQty) * WAREHOUSE_DEDUCT_MULTIPLIER_AFTER_ACCEPT;
+    const nextQty = Math.max(0, currentQty - manualDeductQty);
+    const normalizedCategoryId = await resolveCategoryIdForWarehouseItem(
+      matchedItem,
+      resolvedWarehouseId,
+    );
+    const normalizedUnit = String(
+      matchedItem.unit || fallbackUnit || "GRAM",
+    )
+      .trim()
+      .toUpperCase();
+
+    const payload: Record<string, unknown> = {
+      name: String(matchedItem.name || ""),
+      quantity: nextQty,
+      unit: normalizedUnit || "GRAM",
+      price: Number(matchedItem.price ?? 0),
+      supplierName: String(matchedItem.supplierName || "WAREHOUSE_INTERNAL"),
+      status: String(matchedItem.status || "ACTIVE"),
+      reorderLevel: Number(matchedItem.reorderLevel ?? 0),
+      description: String(matchedItem.description || ""),
+      categoryId: normalizedCategoryId || 0,
+    };
+
+    try {
+      await updateItem(itemId, payload);
+    } catch {
+      const fallbackPayload: Record<string, unknown> = {
+        ...matchedItem,
+        quantity: nextQty,
+        unit: normalizedUnit || "GRAM",
+        categoryId: normalizedCategoryId || 0,
+      };
+      delete fallbackPayload.id;
+      await updateItem(itemId, fallbackPayload);
+    }
+  };
+
+  const syncFranchiseInventoryAfterAccepted = async (request: WarehouseRequestRow) => {
+    const resolvedFranchiseId = String(request.franchiseId ?? "").trim();
+    if (!resolvedFranchiseId || resolvedFranchiseId === "0") {
+      return;
+    }
+
+    const matchedItem = await resolveWarehouseItemForSync(request.itemName);
+    const targetIngredientName =
+      request.itemName || matchedItem?.name || "UNKNOWN_ITEM";
+    const requestQuantity = Number(request.quantity ?? 0);
+    const syncQuantity = requestQuantity > 0 ? requestQuantity : Math.abs(requestQuantity) || 0.01;
+    const normalizedUnit = String(request.unit || matchedItem?.unit || "GRAM")
+      .trim()
+      .toUpperCase();
+
+    await importOrAddStockByFranchise(resolvedFranchiseId, {
+      ingredientId:
+        request.itemId ??
+        matchedItem?.id ??
+        "00000000-0000-0000-0000-000000000000",
+      ingredientName: targetIngredientName,
+      quantityToAdd: syncQuantity,
+      unit: normalizedUnit || "GRAM",
+      supplierInfo: `WAREHOUSE_${warehouseId || "0"}`,
+      expirationDate: toLocalDateOnly(),
+      reason: `REQUEST_${String(request.id ?? 0)}_ACCEPTED_MANUAL_SYNC`,
+    });
+
+    await deductWarehouseStockAfterAccepted(
+      matchedItem,
+      syncQuantity,
+      normalizedUnit || "GRAM",
+    );
+  };
+
   const handleApproveReject = async (
-    requestId: string,
+    request: WarehouseRequestRow,
     action: "ACCEPTED" | "REJECTED",
   ) => {
+    const requestId = request.id != null ? String(request.id) : "";
+    if (!requestId) {
+      alert("Khong tim thay requestId.");
+      return;
+    }
+
     try {
       let reason = "";
 
@@ -239,7 +457,22 @@ export default function RequestPage() {
       }
 
       await updateRequestStatus(requestId, action, reason);
-      alert(`Request ${action} thanh cong.`);
+
+      if (action === "ACCEPTED" && isFranchiseRequest(request)) {
+        try {
+          await syncFranchiseInventoryAfterAccepted(request);
+          alert(`Request ${action} thanh cong va da sync inventory cho franchise.`);
+        } catch (syncError: any) {
+          const statusCode = syncError?.status ? ` [status: ${syncError.status}]` : "";
+          alert(
+            `Request ${action} thanh cong, nhung sync inventory that bai: ${
+              syncError?.message || "Unknown error"
+            }${statusCode}`,
+          );
+        }
+      } else {
+        alert(`Request ${action} thanh cong.`);
+      }
       await loadFranchiseRequests();
     } catch (error: any) {
       alert(error?.message || "Duyet request that bai.");
@@ -267,8 +500,12 @@ export default function RequestPage() {
     setSendingSupplierRequest(true);
     try {
       await createWarehouseServiceRequest({
-        requestType: "SUPPLIER",
+        id: 0,
+        requestType: "EXPORT",
         status: "PENDING",
+        rejectReason: "",
+        handledBy: 0,
+        franchiseId: 0,
         supplierId: selectedSupplierId,
         quantity,
         itemName: selectedProduct.name,
@@ -287,7 +524,10 @@ export default function RequestPage() {
 
   const filteredData = useMemo(
     () =>
-      franchiseRequests.filter((r) => filter === "ALL" || r.status === filter),
+      franchiseRequests
+        .filter((r) => isFranchiseRequest(r))
+        .map((raw) => ({ raw, display: normalizeRow(raw) }))
+        .filter(({ display }) => filter === "ALL" || display.status === filter),
     [franchiseRequests, filter],
   );
 
@@ -365,42 +605,42 @@ export default function RequestPage() {
                         </td>
                       </tr>
                     ) : (
-                      filteredData.map((r, index) => (
-                        <tr key={`${r.id}-${index}`}>
+                      filteredData.map(({ raw, display }, index) => (
+                        <tr key={`${display.id}-${index}`}>
                           <td>{index + 1}</td>
-                          <td>{r.id}</td>
+                          <td>{display.id}</td>
                           <td>
-                            <strong>{r.itemName}</strong>
+                            <strong>{display.itemName}</strong>
                           </td>
                           <td>
-                            <span className={`badge-type ${String(r.requestType || "").toLowerCase()}`}>
-                              {r.requestType}
+                            <span className={`badge-type ${String(display.requestType || "").toLowerCase()}`}>
+                              {display.requestType}
                             </span>
                           </td>
-                          <td>{r.quantity}</td>
-                          <td>{r.performedBy}</td>
+                          <td>{display.quantity}</td>
+                          <td>{display.performedBy}</td>
                           <td>
-                            <span className={`status-pill ${String(r.status || "").toLowerCase()}`}>
-                              {r.status}
+                            <span className={`status-pill ${String(display.status || "").toLowerCase()}`}>
+                              {display.status}
                             </span>
-                            {r.status === "REJECTED" && r.rejectReason ? (
+                            {display.status === "REJECTED" && display.rejectReason ? (
                               <div style={{ color: "#c62828", fontSize: "12px", marginTop: "4px" }}>
-                                Reason: {r.rejectReason}
+                                Reason: {display.rejectReason}
                               </div>
                             ) : null}
                           </td>
                           <td style={{ textAlign: "center" }}>
-                            {r.status === "PENDING" ? (
+                            {display.status === "PENDING" ? (
                               <div className="action-btns-flex">
                                 <button
                                   className="btn-approve"
-                                  onClick={() => handleApproveReject(r.id, "ACCEPTED")}
+                                  onClick={() => handleApproveReject(raw, "ACCEPTED")}
                                 >
                                   ACCEPT
                                 </button>
                                 <button
                                   className="btn-reject"
-                                  onClick={() => handleApproveReject(r.id, "REJECTED")}
+                                  onClick={() => handleApproveReject(raw, "REJECTED")}
                                 >
                                   REJECT
                                 </button>

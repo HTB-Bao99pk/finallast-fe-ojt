@@ -126,15 +126,15 @@ export const createSupplierProduct = async (
     });
 };
 
-export const updateSupplierProduct = async (supplierId: string | number, productId: string | number, dataBody: any): Promise<any> => {
-    return http(`${SUPPLIER_URL}/${supplierId}/products/${productId}`, {
+export const updateSupplierProduct = async (supplierId: string | number, supplierProductId: string | number, dataBody: any): Promise<any> => {
+    return http(`${SUPPLIER_URL}/${supplierId}/products/${supplierProductId}`, {
         method: "PATCH",
         body: JSON.stringify(dataBody),
     });
 };
 
-export const deleteSupplierProduct = async (supplierId: string | number, productId: string | number): Promise<any> => {
-    return http(`${SUPPLIER_URL}/${supplierId}/products/${productId}`, {
+export const deleteSupplierProduct = async (supplierId: string | number, supplierProductId: string | number): Promise<any> => {
+    return http(`${SUPPLIER_URL}/${supplierId}/products/${supplierProductId}`, {
         method: "DELETE",
     });
 };

@@ -181,6 +181,10 @@ export function InventoryManagement() {
       setErrorMessage("Quantity phai lon hon 0.");
       return;
     }
+    if (selectedItem && quantity > (selectedItem.quantity ?? 0)) {
+      setErrorMessage("Quantity không được vượt quá Available Stock.");
+      return;
+    }
 
     setIsSubmitting(true);
     setErrorMessage("");
@@ -407,9 +411,29 @@ export function InventoryManagement() {
                 type="number"
                 min={1}
                 value={quantity}
-                onChange={(e) => setQuantity(Number(e.target.value))}
+                onChange={(e) => {
+                  const val = Number(e.target.value) || 0;
+                  if (val < 1) {
+                    setQuantity(1);
+                    setErrorMessage("Quantity phải lớn hơn 0.");
+                    return;
+                  }
+
+                  const available = selectedItem?.quantity ?? 0;
+                  if (selectedItem && val > available) {
+                    setQuantity(available);
+                    setErrorMessage("Quantity không được vượt quá Available Stock.");
+                    return;
+                  }
+
+                  setErrorMessage("");
+                  setQuantity(val);
+                }}
                 className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
               />
+              {errorMessage ? (
+                <p className="mt-1 text-sm text-red-600">{errorMessage}</p>
+              ) : null}
             </div>
             <div className="rounded-lg bg-gray-50 p-3">
               <p className="text-xs text-gray-500">Available Stock</p>

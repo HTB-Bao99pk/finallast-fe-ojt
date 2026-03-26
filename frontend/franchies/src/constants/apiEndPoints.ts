@@ -78,6 +78,14 @@ export const COUPON_VALIDATE_URL = (code: string) =>
 export const COUPON_STATS_URL = (promotionId: number) =>
   `${COUPON_BASE_URL}/stats/${promotionId}`;
 
+export const COUPON_APPLY = `${COUPON_BASE_URL}/apply`;
+
+export const COUPON_QR_URL = (code: string) =>
+  `${COUPON_BASE_URL}/qr?code=${encodeURIComponent(code)}`;
+
+export const COUPON_MY_APPLIED = (customerId: string) =>
+  `${COUPON_BASE_URL}/my-applied/${customerId}`;
+
 // Loyalty APIs
 export const LOYALTY_BASE_URL =
   `${API_ENDPOINT.ENGAGEMENT}/admin/loyalty`;

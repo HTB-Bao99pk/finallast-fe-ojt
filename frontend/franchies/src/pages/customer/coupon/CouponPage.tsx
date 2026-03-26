@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, Copy, TicketPercent, Users } from "lucide-react";
+import { CalendarDays, Copy, TicketCheck, TicketPercent, Users } from "lucide-react";
 import couponService from "../../../services/couponService";
 import type { CouponResponse } from "../../../types/coupon";
+import { DiscountType } from "../../../types/coupon";
+import { extractUserIdFromToken } from "../../../utils/authHelpers";
 
 const formatCurrency = (value: number) =>
   new Intl.NumberFormat("vi-VN", {
@@ -10,11 +12,37 @@ const formatCurrency = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value);
 
+const getCurrentUserId = (): string | null => {
+  try {
+    const token = localStorage.getItem('accessToken') || localStorage.getItem('token');
+    const tokenUserId = extractUserIdFromToken(token);
+    if (tokenUserId) return tokenUserId;
+
+    const rawUser = localStorage.getItem('user');
+    if (rawUser) {
+      const parsed = JSON.parse(rawUser) as Record<string, unknown>;
+      const userId = parsed.id ?? parsed.userId;
+      if (typeof userId === 'string' && userId.trim()) {
+        return userId.trim();
+      }
+      if (typeof userId === 'number' && Number.isFinite(userId)) {
+        return String(userId);
+      }
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+};
+
 const CouponPage = () => {
   const [coupons, setCoupons] = useState<CouponResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [applyingCode, setApplyingCode] = useState<string | null>(null);
+  const [applySuccess, setApplySuccess] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -72,6 +100,36 @@ const CouponPage = () => {
       document.body.removeChild(textArea);
       setCopiedCode(code);
       window.setTimeout(() => setCopiedCode(null), 1200);
+    }
+  };
+
+  const handleApplyCoupon = async (code: string) => {
+    setApplyingCode(code);
+    setApplySuccess(null);
+    try {
+      // Lấy customerId từ token/localStorage
+      const customerId = getCurrentUserId();
+      if (!customerId) {
+        alert('Vui lòng đăng nhập để áp dụng coupon.');
+        return;
+      }
+
+      const result = await couponService.applyCoupon({
+        customerId,
+        couponCode: code
+      });
+
+      if (result.status.toUpperCase() === 'PENDING') {
+        setApplySuccess(code);
+        window.setTimeout(() => setApplySuccess(null), 3000);
+      } else {
+        alert(`Áp dụng thành công với trạng thái: ${result.status}`);
+      }
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || "Không thể áp dụng coupon.";
+      alert(msg);
+    } finally {
+      setApplyingCode(null);
     }
   };
 
@@ -142,12 +200,10 @@ const CouponPage = () => {
       {!loading && !error && coupons.length > 0 && (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {coupons.map((coupon) => {
-            const isPercent = String(coupon.discountType)
-              .toLowerCase()
-              .includes("percent");
-
-            const discountLabel = isPercent
+            const discountLabel = coupon.discountType === DiscountType.PERCENT
               ? `${coupon.discountValue}%`
+              : coupon.discountType === DiscountType.POINT_DISCOUNT
+              ? `${coupon.discountValue} điểm`
               : formatCurrency(coupon.discountValue);
 
             return (
@@ -204,14 +260,30 @@ const CouponPage = () => {
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleCopyCode(coupon.code)}
-                    className="mt-4 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
-                  >
-                    <Copy size={14} />
-                    {copiedCode === coupon.code ? "Đã copy" : "Copy mã"}
-                  </button>
+                  <div className="mt-4 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleCopyCode(coupon.code)}
+                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
+                    >
+                      <Copy size={14} />
+                      {copiedCode === coupon.code ? "Đã copy" : "Copy mã"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleApplyCoupon(coupon.code)}
+                      disabled={applyingCode === coupon.code}
+                      className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <TicketCheck size={14} />
+                      {applyingCode === coupon.code
+                        ? "Đang áp dụng..."
+                        : applySuccess === coupon.code
+                        ? "Đã áp dụng"
+                        : "Áp dụng"}
+                    </button>
+                  </div>
                 </div>
               </article>
             );

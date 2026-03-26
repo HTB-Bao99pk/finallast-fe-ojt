@@ -18,6 +18,7 @@ import {
   History,
   Settings,
   LogOut,
+  TicketCheck,
   Loader,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
@@ -36,11 +37,12 @@ interface MenuItem {
 }
 
 const menuByRole: Record<UserRole, MenuItem[]> = {
-  admin: [
-    { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={20} />, path: "/admin/dashboard" },
-    { id: "franchises", label: "Franchises", icon: <Building2 size={20} />, path: "/admin/franchises" },
-    { id: "contracts", label: "Contracts", icon: <FileText size={20} />, path: "/admin/contracts" },
-    { id: "products", label: "Products", icon: <Package size={20} />, path: "/admin/products" },
+    admin: [
+      { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={20} />, path: "/admin/dashboard" },
+      { id: "franchises", label: "Franchises", icon: <Building2 size={20} />, path: "/admin/franchises" },
+      { id: "contracts", label: "Contracts", icon: <FileText size={20} />, path: "/admin/contracts" },
+      { id: "orders", label: "Orders", icon: <ClipboardList size={20} />, path: "/admin/orders" },
+      { id: "products", label: "Products", icon: <Package size={20} />, path: "/admin/products" },
     { id: "warehouseMapping", label: "Warehouse Mapping", icon: <Warehouse size={20} />, path: "/admin/warehouse-mapping" },
     { id: "warehouse", label: "Warehouse", icon: <Warehouse size={20} />, path: "/admin/warehouse" },
     { id: "suppliers", label: "Suppliers", icon: <Truck size={20} />, path: "/admin/suppliers" },
@@ -79,6 +81,7 @@ const menuByRole: Record<UserRole, MenuItem[]> = {
     { id: "home", label: "Home", icon: <Coffee size={20} />, path: "/customer" },
     { id: "portal", label: "My Portal", icon: <History size={20} />, path: "/customer/portal/my-portal" },
     { id: "coupons", label: "Coupons", icon: <Calendar size={20} />, path: "/customer/portal/coupons" },
+    { id: "appliedCoupons", label: "Applied Coupons", icon: <TicketCheck size={20} />, path: "/customer/portal/applied-coupons" },
     { id: "orders", label: "My Orders", icon: <FileText size={20} />, path: "/customer/portal/my-orders" },
     { id: "delivery", label: "Track Delivery", icon: <History size={20} />, path: "/customer/portal/track-delivery" },
     { id: "nearby", label: "Nearby Stores", icon: <History size={20} />, path: "/customer/portal/nearby-stores" },
