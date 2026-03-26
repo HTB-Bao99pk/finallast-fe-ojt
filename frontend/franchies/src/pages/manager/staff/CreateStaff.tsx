@@ -14,11 +14,25 @@ const maxDob = () => {
 // Helper to get manager user ID from authentication context
 const getManagerUserId = (): string | null => {
     try {
-        const authUser = localStorage.getItem("auth_user");
+        // Try 'user' first (main auth storage key)
+        const authUser = localStorage.getItem("user");
         if (authUser) {
             const user = JSON.parse(authUser);
-            return user?.id || user?.userId || null;
+            const userId = user?.id || user?.userId || user?.staffId || null;
+            console.log("Found manager ID from 'user' key:", userId);
+            return userId;
         }
+
+        // Fallback to 'auth_user' if available
+        const altAuthUser = localStorage.getItem("auth_user");
+        if (altAuthUser) {
+            const user = JSON.parse(altAuthUser);
+            const userId = user?.id || user?.userId || user?.staffId || null;
+            console.log("Found manager ID from 'auth_user' key:", userId);
+            return userId;
+        }
+
+        console.warn("No auth user data found in localStorage");
     } catch (e) {
         console.error("Failed to get manager user ID:", e);
     }
@@ -52,24 +66,34 @@ export default function CreateStaff() {
             try {
                 setLoadingBranches(true);
                 const response = await apiUtils.get("/api/franchise-service/franchises/manager");
+                console.log("Branches API response:", response);
                 const responseData = (response as any)?.data || (response as any)?.result || response;
                 const branchList = responseData?.content || [];
 
+                console.log("Branch list:", branchList);
+
                 if (Array.isArray(branchList)) {
-                    setBranches(
-                        branchList.map((b: any) => ({
-                            value: b.franchiseId,
-                            label: `${b.franchiseName || b.name || "Unknown"} (${b.franchiseCode || b.id})`
-                        }))
-                    );
+                    const mappedBranches = branchList.map((b: any) => ({
+                        value: b.franchiseId,
+                        label: `${b.franchiseName || b.name || "Unknown"} (${b.franchiseCode || b.id})`
+                    }));
+                    console.log("Mapped branches:", mappedBranches);
+                    setBranches(mappedBranches);
 
                     // Set first branch as default if available
-                    if (branchList.length > 0) {
+                    if (mappedBranches.length > 0) {
+                        console.log("Setting default branch to:", mappedBranches[0].value);
                         setForm((prev) => ({
                             ...prev,
-                            branchId: branchList[0].franchiseId
+                            branchId: mappedBranches[0].value
                         }));
+                    } else {
+                        console.warn("No branches available");
+                        toast.error("No branches available. Please contact administrator.");
                     }
+                } else {
+                    console.error("Branch list is not an array:", branchList);
+                    toast.error("Failed to load branches");
                 }
             } catch (err) {
                 console.error("Failed to fetch branches:", err);
@@ -85,14 +109,18 @@ export default function CreateStaff() {
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        console.log("=== Create Staff Form Submitted ===");
+        console.log("Form data:", form);
 
         // Validate form
         if (!form.branchId) {
+            console.warn("Branch ID is empty");
             toast.error("Please select a branch");
             return;
         }
 
         if (!form.name || !form.email || !form.phone || !form.dateOfBirth) {
+            console.warn("Missing required fields");
             toast.error("Please fill in all required fields");
             return;
         }
@@ -102,14 +130,25 @@ export default function CreateStaff() {
         setError(null);
 
         try {
+            // Get manager user ID from auth context
+            const managerUserId = getManagerUserId();
+            console.log("Manager User ID:", managerUserId);
+            if (!managerUserId) {
+                console.error("Unable to get manager user ID");
+                toast.error("Unable to determine your user ID. Please log in again.");
+                setLoading(false);
+                return;
+            }
+
             // Prepare payload with all required fields matching backend StaffCreateRequest
             const payload = {
                 name: form.name.trim(),
                 email: form.email.trim(),
                 phone: form.phone.trim(),
                 gender: form.gender.toUpperCase(),
-                branchId: form.branchId.trim(),
                 dateOfBirth: form.dateOfBirth, // Already in YYYY-MM-DD format from input
+                managerUserId: managerUserId, // Include manager user ID
+                branchId: form.branchId.trim(), // Include branch ID
             };
 
             console.log("Submitting staff payload:", JSON.stringify(payload, null, 2));
@@ -123,13 +162,15 @@ export default function CreateStaff() {
                 navigate("/manager/staff");
             }, 500);
         } catch (err: any) {
-            console.error("Error creating staff:", err);
+            console.error("=== Error creating staff ===");
+            console.error("Error object:", err);
             console.error("Error details:", {
                 status: err?.response?.status,
                 statusText: err?.response?.statusText,
                 data: err?.response?.data,
                 message: err?.message,
             });
+            console.error("Full error object:", err);
 
             // Handle validation errors from backend
             if (err?.response?.status === 400 && err?.response?.data?.fieldErrors) {

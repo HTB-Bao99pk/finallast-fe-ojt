@@ -5,6 +5,34 @@ import { toast } from "sonner";
 import { getStaffById, updateStaff as updateStaffAPI, updateStaffStatus as updateStaffStatusAPI } from "@/services/staffService";
 import { apiUtils } from "@/api/axios";
 
+// Helper to get manager user ID from authentication context
+const getManagerUserId = (): string | null => {
+    try {
+        // Try 'user' first (main auth storage key)
+        const authUser = localStorage.getItem("user");
+        if (authUser) {
+            const user = JSON.parse(authUser);
+            const userId = user?.id || user?.userId || user?.staffId || null;
+            console.log("Found manager ID from 'user' key:", userId);
+            return userId;
+        }
+
+        // Fallback to 'auth_user' if available
+        const altAuthUser = localStorage.getItem("auth_user");
+        if (altAuthUser) {
+            const user = JSON.parse(altAuthUser);
+            const userId = user?.id || user?.userId || user?.staffId || null;
+            console.log("Found manager ID from 'auth_user' key:", userId);
+            return userId;
+        }
+
+        console.warn("No auth user data found in localStorage");
+    } catch (e) {
+        console.error("Failed to get manager user ID:", e);
+    }
+    return null;
+};
+
 const STATUS_CFG = {
     ACTIVE: {
         label:       "Working",
@@ -99,12 +127,25 @@ export default function UpdateStaff() {
         e.preventDefault();
         setLoading(true);
         try {
-            // Ensure branchId is included in payload
+            // Get manager user ID from auth context
+            const managerUserId = getManagerUserId();
+            if (!managerUserId) {
+                toast.error("Unable to determine your user ID. Please log in again.");
+                setLoading(false);
+                return;
+            }
+
+            // Prepare payload with required fields
             const payload = {
-                ...form,
-                branchId: form.branchId || "", // Include branchId
+                name: form.name.trim(),
+                email: form.email.trim(),
+                phone: form.phone.trim(),
+                gender: form.gender.toUpperCase(),
+                dateOfBirth: form.dateOfBirth,
+                managerUserId: managerUserId, // Include manager user ID
+                branchId: form.branchId.trim(), // Include branch ID
             };
-            console.log("Updating staff with payload:", payload);
+            console.log("Updating staff with payload:", JSON.stringify(payload, null, 2));
             await updateStaffAPI(id, payload);
             toast.success("Staff updated successfully!");
             navigate("/manager/staff");
