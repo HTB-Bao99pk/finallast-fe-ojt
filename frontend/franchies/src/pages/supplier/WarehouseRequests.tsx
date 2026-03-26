@@ -40,34 +40,29 @@ const formatMoney = (value?: number) =>
 
 export default function WarehouseRequests() {
   const { currentUser } = useAuth();
+  // Must use supplier profile id from /api/suppliers/account/{accountId} -> result.id
   const currentSupplierId = currentUser?.supplierId
     ? String(currentUser.supplierId)
-    : (currentUser?.id ? String(currentUser.id) : "");
+    : "";
 
   const [requests, setRequests] = useState<WarehouseRequest[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReasonInput, setRejectReasonInput] = useState("");
-  const [supplierIdFilter, setSupplierIdFilter] = useState(currentSupplierId);
-  const [appliedSupplierIdFilter, setAppliedSupplierIdFilter] = useState(currentSupplierId);
-  const fetchedKeyRef = useRef<string>("");
+  const initialLoadedRef = useRef(false);
 
-  useEffect(() => {
-    if (!currentSupplierId) return;
-    setSupplierIdFilter((prev) => (prev ? prev : currentSupplierId));
-    setAppliedSupplierIdFilter((prev) => (prev ? prev : currentSupplierId));
-  }, [currentSupplierId]);
-
-  const loadRequests = useCallback(async (supplierIdParam?: string) => {
+  const loadRequests = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const normalizedSupplierId = (supplierIdParam || "").trim();
       const res = (await getRequests({
+        type: "EXPORT",
+        status: "PENDING",
+        fromDate: "2026-03-26T00:00:00",
+        toDate: "2026-03-26T23:59:59",
         page: 1,
         size: 1000,
-        supplierId: normalizedSupplierId || undefined,
       })) as RequestsResponseShape | WarehouseRequest[];
 
       const payload = Array.isArray(res) ? res : (
@@ -76,14 +71,10 @@ export default function WarehouseRequests() {
       const data = Array.isArray(payload) ? payload : [];
       const list = Array.isArray(data) ? data : [];
 
-      // Fallback local filter in case backend ignores supplierId query.
-      const filteredBySupplier = normalizedSupplierId
-        ? list.filter((item) => {
-            if (item?.supplierId === undefined || item?.supplierId === null || item?.supplierId === "") {
-              return true;
-            }
-            return String(item.supplierId) === normalizedSupplierId;
-          })
+      // Filter only on frontend based on logged-in supplier profile id.
+      const normalizedCurrentSupplierId = currentSupplierId.trim();
+      const filteredBySupplier = normalizedCurrentSupplierId
+        ? list.filter((item) => String(item?.supplierId ?? "") === normalizedCurrentSupplierId)
         : list;
 
       setRequests(filteredBySupplier as WarehouseRequest[]);
@@ -94,26 +85,13 @@ export default function WarehouseRequests() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentSupplierId]);
 
   useEffect(() => {
-    const key = appliedSupplierIdFilter || "__all__";
-    if (fetchedKeyRef.current === key) return;
-    fetchedKeyRef.current = key;
-    void loadRequests(appliedSupplierIdFilter);
-  }, [appliedSupplierIdFilter, loadRequests]);
-
-  const applySupplierFilter = () => {
-    const nextValue = supplierIdFilter.trim();
-    setAppliedSupplierIdFilter(nextValue);
-    fetchedKeyRef.current = "";
-  };
-
-  const clearSupplierFilter = () => {
-    setSupplierIdFilter("");
-    setAppliedSupplierIdFilter("");
-    fetchedKeyRef.current = "";
-  };
+    if (initialLoadedRef.current) return;
+    initialLoadedRef.current = true;
+    void loadRequests();
+  }, [currentSupplierId, loadRequests]);
 
   const handleApprove = async (requestId: string | number) => {
     const isConfirmed = window.confirm("Are you sure you want to approve this request?");
@@ -171,22 +149,6 @@ export default function WarehouseRequests() {
       </div>
 
       {error ? <div className="swr-error">{error}</div> : null}
-
-      <div className="swr-filter-row">
-        <input
-          type="text"
-          className="swr-filter-input"
-          value={supplierIdFilter}
-          onChange={(event) => setSupplierIdFilter(event.target.value)}
-          placeholder="Filter by supplierId (e.g. 1001)"
-        />
-        <button type="button" className="swr-btn swr-btn-secondary" onClick={clearSupplierFilter}>
-          Clear
-        </button>
-        <button type="button" className="swr-btn swr-btn-approve" onClick={applySupplierFilter}>
-          Apply
-        </button>
-      </div>
 
       <div className="swr-card">
         <div className="swr-table-wrap">

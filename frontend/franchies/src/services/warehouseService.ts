@@ -91,44 +91,15 @@ export const updateLocation = (id: number, data: any) =>
 
 export const deleteLocation = (id: number) => apiUtils.delete(`${BASE}/locations/${id}`);
 
-// export const getRequests = (query: {
-//   type?: string;
-//   status?: string;
-//   fromDate?: string;
-//   toDate?: string;
-//   page?: number;
-//   size?: number;
-//   warehouseId?: number | string;
-// } = {}) => {
-//   return apiUtils.get(`${BASE}/requests`, {
-//     type: query.type || undefined,
-//     status: query.status || undefined,
-//     fromDate: query.fromDate || undefined,
-//     toDate: query.toDate || undefined,
-//     page: query.page ?? 1,
-//     size: query.size ?? 10,
-//     warehouseId: query.warehouseId !== undefined ? Number(query.warehouseId) : undefined,
-//   });
-// };
-export const getRequests = (query: {
-  page?: number;
-  size?: number;
-  type?: string;
-  status?: string;
-  fromDate?: string;
-  toDate?: string;
-  warehouseId?: number | string;
-  supplierId?: number | string;
-} = {}) => {
+export const getRequests = (query: any = {}) => {
   return apiUtils.get(`${BASE}/requests`, {
-    page: query.page ?? 1,
-    size: query.size ?? 10,
+    page: query.page || 1,
+    size: query.size || 10,
     type: query.type || undefined,
     status: query.status || undefined,
     fromDate: query.fromDate || undefined,
     toDate: query.toDate || undefined,
-    warehouseId: query.warehouseId !== undefined ? Number(query.warehouseId) : undefined,
-    supplierId: query.supplierId ?? undefined,
+    warehouseId: query.warehouseId ? Number(query.warehouseId) : undefined,
   });
 };
 
@@ -143,7 +114,10 @@ const buildWarehouseRequestBody = (data: any, warehouseId: number) => {
     handledBy: Number(data?.handledBy ?? 0),
     createdDate: String(data?.createdDate || now),
     updatedDate: String(data?.updatedDate || now),
-    franchiseId: data?.franchiseId ?? null,
+    franchiseId:
+      data?.franchiseId === undefined || data?.franchiseId === null || data?.franchiseId === ""
+        ? 0
+        : data?.franchiseId,
     supplierId:
       data?.supplierId === undefined || data?.supplierId === null || data?.supplierId === ""
         ? 0
@@ -226,7 +200,10 @@ export const createWarehouseServiceRequest = (data: {
 }) => {
   const body = {
     ...buildWarehouseRequestBody(data, Number(data.warehouseId)),
-    franchiseId: data.franchiseId ?? null,
+    franchiseId:
+      data.franchiseId === undefined || data.franchiseId === null || data.franchiseId === ""
+        ? 0
+        : data.franchiseId,
     supplierId:
       data.supplierId === undefined || data.supplierId === null || data.supplierId === ""
         ? 0
