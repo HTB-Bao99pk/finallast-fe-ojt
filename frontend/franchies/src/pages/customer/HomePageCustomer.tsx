@@ -726,6 +726,10 @@ export default function GuestPage() {
             return;
         }
 
+        // Declare these before try block so they're accessible in catch block
+        let selectedSizeObj;
+        let variantId;
+
         try {
             // ✅ OPTIMIZED: Get variant ID directly from product.sizes (already loaded with variants)
             console.log('🔍 Product sizes:', product.sizes);
@@ -742,8 +746,8 @@ export default function GuestPage() {
             }
 
             // Find the selected size in product.sizes array
-            const selectedSizeObj = product.sizes.find(s => s.label === size);
-            const variantId = selectedSizeObj?.variantId;
+            selectedSizeObj = product.sizes.find(s => s.label === size);
+            variantId = selectedSizeObj?.variantId;
 
             console.log('🔍 Selected size object:', selectedSizeObj);
             console.log('🔍 Variant ID:', variantId);

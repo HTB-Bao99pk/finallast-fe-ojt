@@ -1,4 +1,4 @@
-import type { Reward } from '../types/Reward';
+import type { Reward } from '../types/reward';
 import './RewardCard.css';
 
 interface RewardCardProps {
