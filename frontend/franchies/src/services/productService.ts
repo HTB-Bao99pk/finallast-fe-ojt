@@ -160,3 +160,22 @@ export async function updateProductById(
     throw new Error(errMsg);
   }
 }
+
+export async function updateProductImage(
+  id: string,
+  imageUrl: string,
+): Promise<any> {
+  try {
+    return await http(`${API_BASE}/${id}/image`, {
+      method: 'PUT',
+      body: JSON.stringify({ imageUrl }),
+    });
+  } catch (error: any) {
+    const errMsg =
+      error?.response?.data?.message ||
+      error?.response?.data?.error ||
+      error?.message ||
+      'Update product image failed';
+    throw new Error(errMsg);
+  }
+}
