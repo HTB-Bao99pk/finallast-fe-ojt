@@ -59,6 +59,7 @@ const menuByRole: Record<UserRole, MenuItem[]> = {
     { id: "franchises", label: "Franchises", icon: <Building2 size={20} />, path: "/manager/franchises" },
     { id: "franchiseConfig", label: "Franchise Config", icon: <Settings size={20} />, path: "/manager/franchise-config" },
     { id: "staff", label: "Staff", icon: <Users size={20} />, path: "/manager/staff/list" },
+    { id: "staffSchedules", label: "Staff Schedules", icon: <Calendar size={20} />, path: "/manager/staff/schedules" },
     { id: "shifts", label: "Shifts", icon: <Clock3 size={20} />, path: "/manager/shifts" },
     { id: "assignStaff", label: "Assign Staff", icon: <UserCheck size={20} />, path: "/manager/assign-staff" },
     { id: "attendance", label: "Attendance", icon: <UserCheck size={20} />, path: "/manager/attendance" },

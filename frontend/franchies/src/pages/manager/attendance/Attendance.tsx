@@ -138,7 +138,7 @@ export default function Attendance() {
 
     // Fetch lấy tên chi nhánh (Y chang file ShiftList)
     useEffect(() => {
-        if (currentFranchiseId) {
+        if (currentFranchiseId && currentFranchiseId.trim()) {
             http(`/api/franchise-service/franchises/${currentFranchiseId}`)
                 .then((res: any) => {
                     const data = res?.result || res?.data || res;
@@ -151,14 +151,24 @@ export default function Attendance() {
                     else setBranchDisplay(String(currentFranchiseId).substring(0, 8) + "...");
                 })
                 .catch(err => {
-                    console.error("Lỗi lấy thông tin chi nhánh:", err);
+                    console.warn("Warning fetching branch info:", err);
+                    // Fallback - still show shortened ID on error
                     setBranchDisplay(String(currentFranchiseId).substring(0, 8) + "...");
                 });
+        } else {
+            setBranchDisplay("Loading...");
         }
     }, [currentFranchiseId]);
 
     const load = (d: string) => {
-        setLoading(true); setError(null);
+        if (!currentFranchiseId || !currentFranchiseId.trim()) {
+            console.warn("Cannot load shifts - franchiseId is empty");
+            setError("Waiting for user authentication...");
+            return;
+        }
+        
+        setLoading(true); 
+        setError(null);
         // Truyền thêm currentFranchiseId vào service
         getShiftsByDateService(d, currentFranchiseId as string)
             .then((data: any) => { 
@@ -177,7 +187,11 @@ export default function Attendance() {
         } catch (e) { /* ignore */ }
     }, []);
 
-    useEffect(() => { load(date); }, [date, currentFranchiseId]);
+    useEffect(() => { 
+        if (date && currentFranchiseId && currentFranchiseId.trim()) {
+            load(date); 
+        }
+    }, [date, currentFranchiseId]);
 
     return (
         <div style={{ fontFamily: "'Plus Jakarta Sans','DM Sans',sans-serif" }}>
