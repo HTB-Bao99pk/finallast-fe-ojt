@@ -90,7 +90,7 @@ export function VerifyOTP() {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-amber-50 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-br from-[#004920]/5 via-white to-[#004920]/5 flex items-center justify-center p-4">
         <div className="w-full max-w-md">
           <div className="bg-white rounded-3xl shadow-xl p-8 text-center space-y-6">
             <div className="flex justify-center">
@@ -107,7 +107,7 @@ export function VerifyOTP() {
             </div>
 
             <div className="pt-4 border-t border-gray-200">
-              <Loader className="w-6 h-6 animate-spin text-amber-600 mx-auto" />
+              <Loader className="w-6 h-6 animate-spin text-[#006A33] mx-auto" />
             </div>
           </div>
         </div>
@@ -116,31 +116,31 @@ export function VerifyOTP() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-amber-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-[#004920]/5 via-white to-[#004920]/5 flex items-center justify-center p-4">
       <div className="w-full max-w-6xl grid md:grid-cols-2 gap-8 items-center">
         {/* Left Side - Info */}
         <div className="hidden md:block">
-          <div className="bg-gradient-to-br from-amber-900 to-amber-950 rounded-3xl p-12 text-white">
+          <div className="bg-gradient-to-br from-[#004920] to-[#002c14] rounded-3xl p-12 text-white">
             <div className="flex items-center gap-3 mb-8">
-              <div className="bg-amber-600 p-3 rounded-xl">
+              <div className="bg-[#006A33] p-3 rounded-xl">
                 <Coffee className="w-8 h-8" />
               </div>
               <div>
-                <h1 className="text-3xl font-bold">Capital Coffee</h1>
-                <p className="text-amber-300">Supply Chain Management</p>
+                <h1 className="text-3xl font-bold !text-white">Capital Coffee</h1>
+                <p className="text-[#4CAF50]">Supply Chain Management</p>
               </div>
             </div>
 
             <div className="mt-12 space-y-6">
               <div>
                 <h3 className="text-xl font-semibold mb-4 text-white">Xác nhận OTP</h3>
-                <p className="text-amber-100 leading-relaxed">
+                <p className="text-green-100 leading-relaxed">
                   Chúng tôi vừa gửi một mã OTP 6 chữ số tới email của bạn. Vui lòng kiểm tra hộp thư đến hoặc thư mục spam.
                 </p>
               </div>
 
-              <div className="bg-amber-800/50 rounded-lg p-4 border border-amber-700">
-                <p className="text-sm text-amber-100">
+              <div className="bg-[#004920]/50 rounded-lg p-4 border border-[#00632B]">
+                <p className="text-sm text-green-100">
                   ⏰ OTP sẽ hết hạn sau 10 phút vì lý do bảo mật.
                 </p>
               </div>
@@ -153,7 +153,7 @@ export function VerifyOTP() {
           {/* Back Link */}
           <Link
             to="/forgot-password"
-            className="flex items-center gap-2 text-amber-600 hover:text-amber-700 font-medium mb-8 transition-colors"
+            className="flex items-center gap-2 text-[#006A33] hover:text-[#00632B] font-medium mb-8 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             Quay lại
@@ -179,15 +179,15 @@ export function VerifyOTP() {
               <label className="block text-sm font-medium text-gray-700 mb-4">
                 Nhập mã OTP (6 chữ số)
               </label>
-              <div className="flex justify-center mb-4">
-                <InputOTP maxLength={6} value={otp} onChange={handleOTPChange} disabled={loading} className="w-full" containerClassName="flex justify-center gap-2">
+              <div className="flex justify-center">
+                <InputOTP maxLength={6} value={otp} onChange={handleOTPChange} disabled={loading}>
                   <InputOTPGroup className="flex justify-center gap-2">
-                    <InputOTPSlot index={0} className="h-12 w-12 border border-gray-300 rounded-lg flex items-center justify-center text-lg font-semibold" />
-                    <InputOTPSlot index={1} className="h-12 w-12 border border-gray-300 rounded-lg flex items-center justify-center text-lg font-semibold" />
-                    <InputOTPSlot index={2} className="h-12 w-12 border border-gray-300 rounded-lg flex items-center justify-center text-lg font-semibold" />
-                    <InputOTPSlot index={3} className="h-12 w-12 border border-gray-300 rounded-lg flex items-center justify-center text-lg font-semibold" />
-                    <InputOTPSlot index={4} className="h-12 w-12 border border-gray-300 rounded-lg flex items-center justify-center text-lg font-semibold" />
-                    <InputOTPSlot index={5} className="h-12 w-12 border border-gray-300 rounded-lg flex items-center justify-center text-lg font-semibold" />
+                    <InputOTPSlot index={0} className="h-12 w-12 border-2 border-[#006A33] rounded-lg flex items-center justify-center text-lg font-semibold bg-white text-black focus:border-[#006A33] focus:ring-2 focus:ring-[#006A33]/30" />
+                    <InputOTPSlot index={1} className="h-12 w-12 border-2 border-[#006A33] rounded-lg flex items-center justify-center text-lg font-semibold bg-white text-black focus:border-[#006A33] focus:ring-2 focus:ring-[#006A33]/30" />
+                    <InputOTPSlot index={2} className="h-12 w-12 border-2 border-[#006A33] rounded-lg flex items-center justify-center text-lg font-semibold bg-white text-black focus:border-[#006A33] focus:ring-2 focus:ring-[#006A33]/30" />
+                    <InputOTPSlot index={3} className="h-12 w-12 border-2 border-[#006A33] rounded-lg flex items-center justify-center text-lg font-semibold bg-white text-black focus:border-[#006A33] focus:ring-2 focus:ring-[#006A33]/30" />
+                    <InputOTPSlot index={4} className="h-12 w-12 border-2 border-[#006A33] rounded-lg flex items-center justify-center text-lg font-semibold bg-white text-black focus:border-[#006A33] focus:ring-2 focus:ring-[#006A33]/30" />
+                    <InputOTPSlot index={5} className="h-12 w-12 border-2 border-[#006A33] rounded-lg flex items-center justify-center text-lg font-semibold bg-white text-black focus:border-[#006A33] focus:ring-2 focus:ring-[#006A33]/30" />
                   </InputOTPGroup>
                 </InputOTP>
               </div>
@@ -197,7 +197,7 @@ export function VerifyOTP() {
             <button
               type="submit"
               disabled={loading || otp.length !== 6}
-              className="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full bg-gradient-to-r from-[#006A33] to-[#00632B] hover:from-[#005C2B] hover:to-[#004920] text-white font-medium py-3 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {loading ? (
                 <>
@@ -218,7 +218,7 @@ export function VerifyOTP() {
                 type="button"
                 onClick={handleResendOTP}
                 disabled={resendLoading || resendCooldown > 0 || loading}
-                className="text-amber-600 hover:text-amber-700 font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="text-[#006A33] hover:text-[#00632B] font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {resendLoading ? (
                   <span className="flex items-center gap-2 justify-center">
@@ -234,8 +234,8 @@ export function VerifyOTP() {
             </div>
 
             {/* Info Box */}
-            <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
-              <p className="text-xs text-amber-900">
+            <div className="p-4 bg-[#004920]/5 rounded-lg border border-[#006A33]">
+              <p className="text-xs text-[#002c14]">
                 💡 <strong>Mẹo:</strong> Nếu không tìm thấy email, hãy kiểm tra thư mục Spam hoặc Junk của bạn.
               </p>
             </div>

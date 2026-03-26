@@ -7,15 +7,15 @@ export const CATEGORY_URL = "/categories";
 export const PRODUCT_URL = "/products/";
 export const POINTS_URL = "/points";
 
-//Payment URl
-export const CART_URL = "/api/cart";
-export const CART_ADD_URL = "/api/cart/add";
-export const CART_ITEM_URL = "/api/cart/item";
-export const CART_ITEM_DELETE_URL = "/api/cart/item";
+//Payment URLs
+export const CART_URL = "/api/products/cart";
+export const CART_ADD_URL = "/api/products/cart/add";
+export const CART_ITEM_URL = "/api/products/cart/item";
+export const CART_ITEM_DELETE_URL = "/api/products/cart/item";
 
-export const INVOICE_URL = "/api/invoices";
-export const INVOICE_CREATE_URL = "/api/invoices/create";
-export const INVOICE_CHECKOUT_URL = "/api/invoices";
+export const INVOICE_URL = "/api/products/invoices";
+export const INVOICE_CREATE_URL = "/api/products/invoices/create";
+export const INVOICE_CHECKOUT_URL = "/api/products/invoices";
 
 export const PAYMENT_URL = "/api/payment";
 
@@ -77,6 +77,14 @@ export const COUPON_VALIDATE_URL = (code: string) =>
 
 export const COUPON_STATS_URL = (promotionId: number) =>
   `${COUPON_BASE_URL}/stats/${promotionId}`;
+
+export const COUPON_APPLY = `${COUPON_BASE_URL}/apply`;
+
+export const COUPON_QR_URL = (code: string) =>
+  `${COUPON_BASE_URL}/qr?code=${encodeURIComponent(code)}`;
+
+export const COUPON_MY_APPLIED = (customerId: string) =>
+  `${COUPON_BASE_URL}/my-applied/${customerId}`;
 
 // Loyalty APIs
 export const LOYALTY_BASE_URL =

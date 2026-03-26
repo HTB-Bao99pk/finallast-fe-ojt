@@ -6,6 +6,7 @@ export { API_GATE_WAY } from '../constants/api';
 // Use relative paths so `http()` can route via `/api` proxy in dev and gateway env in production.
 export const MANAGER_FRANCHISE_URL = '/franchise-service/franchises/manager';
 export const ADMIN_FRANCHISE_URL = '/franchise-service/franchises';
+export const PUBLIC_FRANCHISE_URL = ADMIN_FRANCHISE_URL;
 export function FRANCHISE_DETAIL_URL(id) {
   return `/franchise-service/franchises/${id}`;
 }
@@ -50,6 +51,10 @@ export function OPENING_HOURS_URL(id) {
 
 export async function getAdminFranchises() {
   return http(ADMIN_FRANCHISE_URL);
+}
+
+export async function getPublicFranchises() {
+  return http(PUBLIC_FRANCHISE_URL, { skipAuth: true });
 }
 
 export async function createFranchise(payload) {
@@ -164,6 +169,7 @@ const franchiseService = {
   updateOpeningHours: (franchiseId, openingHours) => updateOpeningHours(franchiseId, openingHours),
   getManagerFranchises: () => getManagerFranchises(),
   getAdminFranchises: () => getAdminFranchises(),
+  getPublicFranchises: () => getPublicFranchises(),
 };
 
 export default franchiseService;

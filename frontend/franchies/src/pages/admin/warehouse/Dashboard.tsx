@@ -90,16 +90,6 @@ const WarehouseDashboard = () => {
         >
           Locations
         </button>
-        
-        <button onClick={() => navigate("/admin/warehouse/request")}
-        >
-          Requests
-        </button>
-        
-        <button onClick={() => navigate("/admin/warehouse/request-history")}
-        >
-          Request History
-        </button>
       </div>
 
       {/* ===== STATS ===== */}

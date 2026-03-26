@@ -221,3 +221,110 @@ export const deductInventoryStock = async (
 
   return { data: res?.data || null };
 };
+
+export type ImportOrAddStockPayload = {
+  ingredientId?: string | number;
+  ingredientName?: string;
+  quantityToAdd?: number;
+  unit?: string;
+  supplierInfo?: string;
+  expirationDate?: string;
+  reason?: string;
+};
+
+export const importOrAddStockByFranchise = async (
+  franchiseId: string,
+  payload: ImportOrAddStockPayload
+) => {
+  const safeFranchiseId = String(franchiseId || "").trim();
+  if (!safeFranchiseId || safeFranchiseId === "0") {
+    throw new Error("franchiseId is required.");
+  }
+  const isFranchiseUuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      safeFranchiseId
+    );
+  if (!isFranchiseUuid) {
+    throw new Error(`franchiseId "${safeFranchiseId}" is not a valid UUID.`);
+  }
+
+  const today = new Date();
+  const defaultExpiration = new Date(today);
+  defaultExpiration.setDate(defaultExpiration.getDate() + 1);
+  const yyyy = defaultExpiration.getFullYear();
+  const mm = String(defaultExpiration.getMonth() + 1).padStart(2, "0");
+  const dd = String(defaultExpiration.getDate()).padStart(2, "0");
+  const rawIngredientId = String(payload.ingredientId || "").trim();
+  const isUuidLike =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      rawIngredientId
+    );
+  const fallbackIngredientUuid = "3fa85f64-5717-4562-b3fc-2c963f66afa6";
+  const normalizedIngredientId = isUuidLike
+    ? rawIngredientId
+    : fallbackIngredientUuid;
+  const parsedQuantity = Number(payload.quantityToAdd);
+  const normalizedQuantity =
+    Number.isFinite(parsedQuantity) && parsedQuantity !== 0
+      ? parsedQuantity
+      : 0.01;
+  const rawUnit = String(payload.unit || "").trim().toUpperCase();
+  const allowedUnits = new Set([
+    "GRAM",
+    "KILOGRAM",
+    "MILLILITER",
+    "LITER",
+    "PIECE",
+    "UNIT",
+  ]);
+  const normalizedUnit = allowedUnits.has(rawUnit) ? rawUnit : "GRAM";
+
+  const bodyWithIngredientId = {
+    ingredientId: normalizedIngredientId,
+    ingredientName: String(payload.ingredientName || "UNKNOWN_ITEM"),
+    quantityToAdd: normalizedQuantity,
+    unit: normalizedUnit,
+    supplierInfo: String(payload.supplierInfo || "WAREHOUSE_TRANSFER"),
+    expirationDate: String(payload.expirationDate || `${yyyy}-${mm}-${dd}`),
+    reason: String(payload.reason || "WAREHOUSE_REQUEST_ACCEPTED_MANUAL_SYNC"),
+  };
+  const bodyWithoutIngredientId = {
+    ingredientName: String(payload.ingredientName || "UNKNOWN_ITEM"),
+    quantityToAdd: normalizedQuantity,
+    unit: normalizedUnit,
+    supplierInfo: String(payload.supplierInfo || "WAREHOUSE_TRANSFER"),
+    expirationDate: String(payload.expirationDate || `${yyyy}-${mm}-${dd}`),
+    reason: String(payload.reason || "WAREHOUSE_REQUEST_ACCEPTED_MANUAL_SYNC"),
+  };
+
+  const primaryUrl = `${BASE}/ingredients/${encodeURIComponent(
+    safeFranchiseId
+  )}/import-or-add-stock`;
+  const fallbackUrl = `${BASE}/ingredients/franchise/${encodeURIComponent(
+    safeFranchiseId
+  )}/import-or-add-stock`;
+
+  const requestBodies = [bodyWithIngredientId, bodyWithoutIngredientId];
+  let lastError: any = null;
+
+  for (const requestBody of requestBodies) {
+    try {
+      const res = await apiUtils.post<ApiResponse<any>>(primaryUrl, requestBody);
+      return { data: res?.data || null };
+    } catch (error: any) {
+      if (error?.status !== 404) {
+        lastError = error;
+        continue;
+      }
+
+      try {
+        const fallbackRes = await apiUtils.post<ApiResponse<any>>(fallbackUrl, requestBody);
+        return { data: fallbackRes?.data || null };
+      } catch (fallbackError: any) {
+        lastError = fallbackError;
+      }
+    }
+  }
+
+  throw lastError || new Error("Import/add stock failed.");
+};

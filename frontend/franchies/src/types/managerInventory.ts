@@ -1,7 +1,7 @@
 export type InventoryStockStatus = "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
 
 export interface MockInventoryItem {
-  id: number;
+  id: string;
   ingredientName: string;
   unit: string;
   quantity: number;
@@ -37,10 +37,16 @@ export interface WarehouseItem {
 }
 
 export interface CreateWarehouseRequestPayload {
+  id?: number;
+  warehouseId: number;
   requestType: string;
-  status: string;
-  franchiseId: string;
-  supplierId: number;
+  status?: string;
+  rejectReason?: string;
+  handledBy?: number;
+  createdDate?: string;
+  updatedDate?: string;
+  franchiseId?: string | null;
+  supplierId?: number | null;
   quantity: number;
   itemName: string;
   totalPrice: number;

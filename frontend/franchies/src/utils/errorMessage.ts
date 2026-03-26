@@ -13,6 +13,52 @@ export type AppError = Error & {
   raw?: unknown;
 };
 
+const SENSITIVE_SQL_REGEX =
+  /could not execute statement|ERROR:|value too long for type|SQLException|ConstraintViolationException|org\.postgresql|at java\.|org\.springframework|SQL \[|insert into|update .* set/i;
+
+const mapKnownBackendMessage = (message: string): string | null => {
+  const msg = String(message || "");
+  const lower = msg.toLowerCase();
+
+  if (lower.includes("value too long for type character varying")) {
+    return "Du lieu vuot qua do dai cho phep. Vui long rut gon noi dung roi thu lai.";
+  }
+
+  if (
+    lower.includes("users_phone_key") ||
+    (lower.includes("duplicate key") && lower.includes("phone"))
+  ) {
+    return "So dien thoai nay da duoc dang ky. Vui long dung so khac.";
+  }
+
+  if (
+    lower.includes("users_email_key") ||
+    (lower.includes("duplicate key") && lower.includes("email"))
+  ) {
+    return "Email nay da ton tai. Vui long su dung email khac.";
+  }
+
+  if (lower.includes("register failed: 400")) {
+    return "Du lieu dang ky khong hop le. Vui long kiem tra lai thong tin.";
+  }
+
+  return null;
+};
+
+const sanitizeMessage = (message: string, status?: number): string => {
+  const trimmed = String(message || "").trim();
+  if (!trimmed) return mapStatusToMessage(status);
+
+  const mapped = mapKnownBackendMessage(trimmed);
+  if (mapped) return mapped;
+
+  if (SENSITIVE_SQL_REGEX.test(trimmed)) {
+    return mapStatusToMessage(status);
+  }
+
+  return trimmed;
+};
+
 const getServerMessage = (data: unknown): string => {
   if (!data) return "";
   if (typeof data === "string") return data;
@@ -25,7 +71,29 @@ const getServerMessage = (data: unknown): string => {
       ? (obj.error as Record<string, unknown>).message
       : undefined);
 
-  return typeof message === "string" ? message : "";
+  if (typeof message === "string" && message.trim().length > 0) {
+    return message;
+  }
+
+  const errors =
+    obj.errors && typeof obj.errors === "object"
+      ? (obj.errors as Record<string, unknown>)
+      : null;
+  if (errors) {
+    for (const value of Object.values(errors)) {
+      if (Array.isArray(value) && value.length > 0) {
+        const first = value.find((item) => typeof item === "string");
+        if (typeof first === "string" && first.trim().length > 0) {
+          return first;
+        }
+      }
+      if (typeof value === "string" && value.trim().length > 0) {
+        return value;
+      }
+    }
+  }
+
+  return "";
 };
 
 const mapStatusToMessage = (status?: number): string => {
@@ -68,13 +136,18 @@ export const getNormalizedError = (error: unknown): NormalizedError => {
     }
 
     return {
-      message: serverMessage || mapStatusToMessage(status),
+      message: sanitizeMessage(serverMessage || "", status),
       status,
       raw: error,
     };
   }
 
   if (error instanceof Error) {
+    const mappedFromError = sanitizeMessage(error.message, undefined);
+    if (mappedFromError !== error.message) {
+      return { message: mappedFromError, raw: error };
+    }
+
     const fetchLike =
       error.message.includes("Failed to fetch") ||
       error.message.includes("NetworkError") ||
@@ -87,7 +160,7 @@ export const getNormalizedError = (error: unknown): NormalizedError => {
       };
     }
 
-    return { message: error.message, raw: error };
+    return { message: sanitizeMessage(error.message, undefined), raw: error };
   }
 
   if (error && typeof error === "object") {
@@ -99,7 +172,7 @@ export const getNormalizedError = (error: unknown): NormalizedError => {
       "";
 
     return {
-      message: message || mapStatusToMessage(status),
+      message: sanitizeMessage(message || "", status),
       status,
       raw: error,
     };
@@ -118,4 +191,3 @@ export const toAppError = (error: unknown): AppError => {
   appError.raw = normalized.raw ?? error;
   return appError;
 };
-

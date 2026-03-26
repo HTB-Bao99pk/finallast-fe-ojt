@@ -230,11 +230,21 @@ const Item = () => {
           className="tab-btn"
           onClick={() =>
             navigate(
-              `/admin/warehouse/warehouse-request?warehouseId=${warehouseId}`,
+              `/admin/warehouse/request?warehouseId=${warehouseId}&tab=franchise`,
             )
           }
         >
-          Requests
+          Request Franchies
+        </button>
+        <button
+          className="tab-btn"
+          onClick={() =>
+            navigate(
+              `/admin/warehouse/request?warehouseId=${warehouseId}&tab=supplier`,
+            )
+          }
+        >
+          Request Supplier
         </button>
       </div>
 
@@ -468,3 +478,4 @@ const Item = () => {
 };
 
 export default Item;
+

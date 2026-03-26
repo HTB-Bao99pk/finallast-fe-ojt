@@ -1,88 +1,86 @@
 import api from "../api/axios";
 import { INVOICE_CREATE_URL, INVOICE_URL } from "../constants/apiEndPoints";
-import type { ApiResponse } from "../types/ApiResponse";
 import type {
   postPointRequest,
+  postCouponRequest,
   postCheckoutRequest,
   postCreateInvoiceRequest,
-  InvoiceDetail
+  Invoice,
+  InvoiceResponse,
 } from "../types/Invoice";
 
 const invoiceService = {
 
-  async getInvoice(invoiceId: number): Promise<InvoiceDetail> {
-    // Validate invoiceId
-    if (!invoiceId || typeof invoiceId !== 'number' || isNaN(invoiceId) || invoiceId <= 0) {
+  async getInvoice(invoiceId: string): Promise<Invoice> {
+    if (!invoiceId || typeof invoiceId !== 'string' || !invoiceId.trim()) {
       throw new Error(`Invalid invoiceId: ${invoiceId}`);
     }
     const response = await api.get(`${INVOICE_URL}/${invoiceId}`);
     return response.data;
   },
 
-  async postPoint(params: postPointRequest): Promise<ApiResponse> {
-    // Validate invoiceId
-    if (!params.invoiceId || typeof params.invoiceId !== 'number' || isNaN(params.invoiceId) || params.invoiceId <= 0) {
+  async applyPoints(params: postPointRequest): Promise<Invoice> {
+    if (!params.invoiceId || typeof params.invoiceId !== 'string' || !params.invoiceId.trim()) {
       throw new Error(`Invalid invoiceId: ${params.invoiceId}`);
     }
+    if (typeof params.points !== 'number' || params.points <= 0) {
+      throw new Error('Points must be a positive number');
+    }
+
     const response = await api.post(
       `${INVOICE_URL}/${params.invoiceId}/points`,
       null,
       {
-        params: { points: params.points } // ⚠️ sửa lại key
+        params: { points: params.points }
       }
     );
     return response.data;
   },
 
-  async postCoupon(invoiceId: number, code: string): Promise<ApiResponse> {
-    // Validate invoiceId
-    if (!invoiceId || typeof invoiceId !== 'number' || isNaN(invoiceId) || invoiceId <= 0) {
-      throw new Error(`Invalid invoiceId: ${invoiceId}`);
-    }
-    if (!code || typeof code !== 'string' || !code.trim()) {
-      throw new Error('Invalid coupon code');
-    }
-    const response = await api.post(
-      `${INVOICE_URL}/${invoiceId}/coupon`,
-      { code } // ✅ backend tự xử lý discount
-    );
-    return response.data;
-  },
-
-  async postCheckout(params: postCheckoutRequest): Promise<ApiResponse> {
-    // Validate invoiceId
-    if (!params.invoiceId || typeof params.invoiceId !== 'number' || isNaN(params.invoiceId) || params.invoiceId <= 0) {
+  async applyCoupon(params: postCouponRequest): Promise<Invoice> {
+    if (!params.invoiceId || typeof params.invoiceId !== 'string' || !params.invoiceId.trim()) {
       throw new Error(`Invalid invoiceId: ${params.invoiceId}`);
     }
+    if (!params.couponCode || typeof params.couponCode !== 'string' || !params.couponCode.trim()) {
+      throw new Error('Invalid coupon code');
+    }
+    if (typeof params.discountPercent !== 'number' || params.discountPercent < 0 || params.discountPercent > 1) {
+      throw new Error('Discount percent must be between 0 and 1');
+    }
+
     const response = await api.post(
-      `${INVOICE_URL}/${params.invoiceId}/checkout`
+      `${INVOICE_URL}/${params.invoiceId}/coupon`,
+      null,
+      {
+        params: {
+          couponCode: params.couponCode,
+          discountPercent: params.discountPercent
+        }
+      }
     );
     return response.data;
   },
 
-  async postCreateInvoice(params: postCreateInvoiceRequest): Promise<ApiResponse> {
-    // Validate customerId
-    if (!params.customerId) {
+  async checkout(params: postCheckoutRequest): Promise<InvoiceResponse> {
+    if (!params.invoiceId || typeof params.invoiceId !== 'string' || !params.invoiceId.trim()) {
+      throw new Error(`Invalid invoiceId: ${params.invoiceId}`);
+    }
+
+    const response = await api.post(`${INVOICE_URL}/${params.invoiceId}/checkout`);
+    return response.data;
+  },
+
+  async createInvoice(params: postCreateInvoiceRequest): Promise<Invoice> {
+    if (!params.customerId || typeof params.customerId !== 'string' || !params.customerId.trim()) {
       throw new Error('customerId is required');
     }
 
-    // Prepare request body - always send with body for guest checkout
-    const body: any = {};
+    const response = await api.post(`${INVOICE_CREATE_URL}/${params.customerId}`);
+    return response.data;
+  },
 
-    if (params.items && params.items.length > 0) {
-      body.items = params.items;
-    }
-
-    // If guest, also include customerId in body
-    if (params.customerId === "guest") {
-      body.customerId = params.customerId;
-    }
-
-    const endpoint = `${INVOICE_CREATE_URL}/${params.customerId}`;
-    console.log('📤 POST', endpoint, 'Body:', body);
-
-    const response = await api.post(endpoint, body);
-    console.log('✅ Response:', response.data);
+  async getAllInvoices(): Promise<Invoice[]> {
+    const response = await api.get(INVOICE_URL);
     return response.data;
   }
 };

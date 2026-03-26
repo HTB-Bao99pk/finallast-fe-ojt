@@ -1,17 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import './CouponManagement.css';
 import type { PromotionOption, TierOption, CouponResponse } from "../../../types/coupon";
+import { DiscountType } from "../../../types/coupon";
 import couponService from '../../../services/couponService';
 
 interface CouponRequest {
   promotionId: number | null;
   code: string;
-  discountType: string;
+  discountType: DiscountType;
   discountValue: number | '';
   minOrderValue: number | '';
   maxDiscount: number | '';
   usageLimit: number | '';
   userLimit: number | '';
+  startAt: string;
   expiredAt: string;
   minTierId: number | null;
   isPublic: boolean;
@@ -20,27 +22,29 @@ interface CouponRequest {
 const emptyForm: CouponRequest = {
   promotionId: null,
   code: '',
-  discountType: 'percentage',
+  discountType: DiscountType.PERCENT,
   discountValue: '',
   minOrderValue: '',
   maxDiscount: '',
   usageLimit: '',
   userLimit: '',
+  startAt: '',
   expiredAt: '',
   minTierId: null,
   isPublic: true,
 };
 
-const normalizeDiscountType = (value: string | null | undefined): 'percentage' | 'fixed' => {
-  const normalized = value?.toLowerCase();
-  if (normalized === 'percentage' || normalized === 'percent') {
-    return 'percentage';
+const getDiscountTypeLabel = (type: DiscountType): string => {
+  switch (type) {
+    case DiscountType.PERCENT:
+      return 'Phần trăm (%)';
+    case DiscountType.FIXED_AMOUNT:
+      return 'Cố định (₫)';
+    case DiscountType.POINT_DISCOUNT:
+      return 'Giảm điểm';
+    default:
+      return type;
   }
-  return 'fixed';
-};
-
-const toApiDiscountType = (value: string | null | undefined): 'PERCENT' | 'FIXED_AMOUNT' => {
-  return normalizeDiscountType(value) === 'percentage' ? 'PERCENT' : 'FIXED_AMOUNT';
 };
 
 const formatDateTime = (dateValue?: string | null) => {
@@ -131,12 +135,13 @@ const CouponManagement: React.FC = () => {
     setForm({
       promotionId: coupon.promotionId,
       code: coupon.code,
-      discountType: normalizeDiscountType(coupon.discountType),
+      discountType: coupon.discountType,
       discountValue: coupon.discountValue,
       minOrderValue: coupon.minOrderValue,
       maxDiscount: coupon.maxDiscount ?? '',
       usageLimit: coupon.usageLimit,
       userLimit: coupon.userLimit,
+      startAt: coupon.startAt ? coupon.startAt.slice(0, 16) : '',
       expiredAt: coupon.expiredAt ? coupon.expiredAt.slice(0, 16) : '',
       minTierId: coupon.minTier?.id ?? null,
       isPublic: coupon.isPublic,
@@ -161,13 +166,11 @@ const CouponManagement: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const normalizedDiscountType = normalizeDiscountType(form.discountType);
-    const apiDiscountType = toApiDiscountType(form.discountType);
 
     if (!form.code.trim()) { setFormError('Vui lòng nhập mã coupon.'); return; }
     if (!form.promotionId || Number(form.promotionId) <= 0) { setFormError('Vui lòng nhập Promotion ID hợp lệ.'); return; }
     if (form.discountValue === '' || Number(form.discountValue) <= 0) { setFormError('Giá trị giảm phải lớn hơn 0.'); return; }
-    if (normalizedDiscountType === 'percentage' && Number(form.discountValue) > 100) {
+    if (form.discountType === DiscountType.PERCENT && Number(form.discountValue) > 100) {
       setFormError('Giá trị giảm theo phần trăm phải từ 1 đến 100.');
       return;
     }
@@ -182,6 +185,7 @@ const CouponManagement: React.FC = () => {
       const maxDiscount = form.maxDiscount === '' ? null : Number(form.maxDiscount);
       const usageLimit = Number(form.usageLimit);
       const userLimit = form.userLimit === '' ? 0 : Number(form.userLimit);
+      const startAt = form.startAt ? toLocalDateTimeString(form.startAt) : null;
       const expiredAt = toLocalDateTimeString(form.expiredAt);
       if (!expiredAt) {
         setFormError('Ngày hết hạn không đúng định dạng.');
@@ -192,12 +196,13 @@ const CouponManagement: React.FC = () => {
         const updatePayload = {
           code: form.code.trim().toUpperCase(),
           promotionId: form.promotionId,
-          discountType: apiDiscountType,
+          discountType: form.discountType,
           discountValue,
           minOrderValue,
           maxDiscount,
           usageLimit,
           userLimit,
+          startAt,
           expiredAt,
           expiryAt: expiredAt,
           expiresAt: expiredAt,
@@ -210,13 +215,14 @@ const CouponManagement: React.FC = () => {
       } else {
         const createPayload = {
           ...form,
-          discountType: apiDiscountType,
+          discountType: form.discountType,
           discountValue,
           minOrderValue,
           maxDiscount,
           usageLimit,
           userLimit,
           usedCount: 0,
+          startAt,
           expiredAt,
           expiryAt: expiredAt,
           expiresAt: expiredAt,
@@ -297,6 +303,7 @@ const CouponManagement: React.FC = () => {
               <th>Đơn Tối Thiểu</th>
               <th>Giảm Tối Đa</th>
               <th>Sử Dụng</th>
+              <th>Ngày Bắt Đầu</th>
               <th>Ngày Hết Hạn</th>
               <th>Công Khai</th>
               <th>Thao Tác</th>
@@ -305,17 +312,14 @@ const CouponManagement: React.FC = () => {
           <tbody>
             {loading ? (
               <tr className="loading-row">
-                <td colSpan={8}>Đang tải...</td>
+                <td colSpan={9}>Đang tải...</td>
               </tr>
             ) : coupons.length === 0 ? (
               <tr className="loading-row">
-                <td colSpan={8}>Chưa có coupon nào.</td>
+                <td colSpan={9}>Chưa có coupon nào.</td>
               </tr>
             ) : (
               coupons.map(coupon => (
-                (() => {
-                  const discountType = normalizeDiscountType(coupon.discountType);
-                  return (
                 <tr key={coupon.id}>
                   <td>
                     <div className="coupon-code-cell">
@@ -327,11 +331,13 @@ const CouponManagement: React.FC = () => {
                   </td>
                   <td>
                     <div className="discount-value">
-                      {discountType === 'percentage'
+                      {coupon.discountType === DiscountType.PERCENT
                         ? `${coupon.discountValue}%`
+                        : coupon.discountType === DiscountType.POINT_DISCOUNT
+                        ? `${coupon.discountValue} điểm`
                         : `${coupon.discountValue?.toLocaleString('vi-VN')}₫`}
                     </div>
-                    <div className="coupon-description">{discountType === 'percentage' ? 'Phần trăm (%)' : 'Cố định (₫)'}</div>
+                    <div className="coupon-description">{getDiscountTypeLabel(coupon.discountType)}</div>
                   </td>
                   <td>
                     <div>{coupon.minOrderValue?.toLocaleString('vi-VN')}₫</div>
@@ -349,6 +355,9 @@ const CouponManagement: React.FC = () => {
                         />
                       </div>
                     </div>
+                  </td>
+                  <td>
+                    <div>{formatDateTime(coupon.startAt)}</div>
                   </td>
                   <td>
                     <div>{formatDateTime(coupon.expiredAt)}</div>
@@ -383,8 +392,6 @@ const CouponManagement: React.FC = () => {
                     </div>
                   </td>
                 </tr>
-                  );
-                })()
               ))
             )}
           </tbody>
@@ -420,21 +427,22 @@ const CouponManagement: React.FC = () => {
                   <div className="form-group">
                     <label>Loại Giảm Giá *</label>
                     <select name="discountType" value={form.discountType} onChange={handleFormChange}>
-                      <option value="percentage">Phần trăm (%)</option>
-                      <option value="fixed">Cố định (₫)</option>
+                      <option value={DiscountType.PERCENT}>Phần trăm (%)</option>
+                      <option value={DiscountType.FIXED_AMOUNT}>Cố định (₫)</option>
+                      <option value={DiscountType.POINT_DISCOUNT}>Giảm điểm</option>
                     </select>
                   </div>
                   <div className="form-group">
-                    <label>Giá Trị Giảm * ({form.discountType === 'percentage' ? '%' : '₫'})</label>
+                    <label>Giá Trị Giảm * ({form.discountType === DiscountType.PERCENT ? '%' : form.discountType === DiscountType.POINT_DISCOUNT ? 'điểm' : '₫'})</label>
                     <input
                       type="number"
                       name="discountValue"
                       value={form.discountValue}
                       onChange={handleFormChange}
-                      placeholder={form.discountType === 'percentage' ? 'VD: 20' : 'VD: 50000'}
+                      placeholder={form.discountType === DiscountType.PERCENT ? 'VD: 20' : form.discountType === DiscountType.POINT_DISCOUNT ? 'VD: 100' : 'VD: 50000'}
                       min={0}
-                      max={form.discountType === 'percentage' ? 100 : undefined}
-                      step={form.discountType === 'percentage' ? '0.01' : '1'}
+                      max={form.discountType === DiscountType.PERCENT ? 100 : undefined}
+                      step={form.discountType === DiscountType.PERCENT ? '0.01' : '1'}
                     />
                   </div>
                 </div>
@@ -490,6 +498,15 @@ const CouponManagement: React.FC = () => {
                 </div>
 
                 <div className="form-row">
+                  <div className="form-group">
+                    <label>Ngày Bắt Đầu</label>
+                    <input
+                      type="datetime-local"
+                      name="startAt"
+                      value={form.startAt}
+                      onChange={handleFormChange}
+                    />
+                  </div>
                   <div className="form-group">
                     <label>Ngày Hết Hạn *</label>
                     <input

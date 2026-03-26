@@ -3,53 +3,46 @@ import {
   ArrowLeft,
   BadgeDollarSign,
   Boxes,
+  Package,
   Save,
   TimerReset,
 } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { createSupplierProduct } from "../../services/supplierService";
-import { useAuth } from "../../context/AuthContext";
 import "./ProductManagement.css";
 import "./CreateSupplierProduct.css";
 
 interface CreateProductFormState {
+  name: string;
+  unit: string;
+  description: string;
+  pricePerUnit: string;
   productId: string;
-  price: string;
-  deliveryDateTimes: string;
+  minOrderQuantity: string;
+  leadTimeDays: string;
 }
 
 const DEFAULT_FORM: CreateProductFormState = {
+  name: "",
+  unit: "",
+  description: "",
+  pricePerUnit: "",
   productId: "",
-  price: "",
-  deliveryDateTimes: "1",
+  minOrderQuantity: "1",
+  leadTimeDays: "1",
 };
 
 export default function CreateSupplierProduct() {
   const navigate = useNavigate();
   const location = useLocation();
   const { supplierId } = useParams<{ supplierId: string }>();
-  const { currentUser } = useAuth();
 
   const [form, setForm] = useState<CreateProductFormState>(DEFAULT_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
-  const actionUser = currentUser?.username ?? "admin_user";
-  const userName = currentUser?.username || "Supplier Portal";
-  const userRole = currentUser?.role || "Supplier";
   const isAdminPath = location.pathname.startsWith("/admin/");
-
-  const avatarText = useMemo(() => {
-    const text = String(userName || "SP")
-      .split(" ")
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((item) => item.charAt(0).toUpperCase())
-      .join("");
-
-    return text || "SP";
-  }, [userName]);
 
   const backPath = useMemo(() => {
     if (!supplierId) {
@@ -74,21 +67,37 @@ export default function CreateSupplierProduct() {
       return;
     }
 
-    const price = Number(form.price);
-    const deliveryDateTimes = Number(form.deliveryDateTimes);
+    const pricePerUnit = Number(form.pricePerUnit);
+    const minOrderQuantity = Number(form.minOrderQuantity);
+    const leadTimeDays = Number(form.leadTimeDays);
+
+    if (!form.name.trim()) {
+      setErrorMessage("Name is required.");
+      return;
+    }
+
+    if (!form.unit.trim()) {
+      setErrorMessage("Unit is required.");
+      return;
+    }
 
     if (!form.productId.trim()) {
       setErrorMessage("Product ID is required.");
       return;
     }
 
-    if (!Number.isFinite(price) || price < 0) {
-      setErrorMessage("Price must be a valid number and >= 0.");
+    if (!Number.isFinite(pricePerUnit) || pricePerUnit <= 0) {
+      setErrorMessage("Price per unit must be a valid number and > 0.");
       return;
     }
 
-    if (!Number.isFinite(deliveryDateTimes) || deliveryDateTimes < 1) {
-      setErrorMessage("Delivery Date Times must be >= 1.");
+    if (!Number.isFinite(minOrderQuantity) || minOrderQuantity < 1) {
+      setErrorMessage("Min order quantity must be >= 1.");
+      return;
+    }
+
+    if (!Number.isFinite(leadTimeDays) || leadTimeDays < 1) {
+      setErrorMessage("Lead time days must be >= 1.");
       return;
     }
 
@@ -100,11 +109,14 @@ export default function CreateSupplierProduct() {
       await createSupplierProduct(
         supplierId,
         {
+          name: form.name.trim(),
+          unit: form.unit.trim(),
+          description: form.description.trim(),
+          pricePerUnit,
           productId: form.productId.trim(),
-          price,
-          deliveryDateTimes,
-        },
-        actionUser
+          minOrderQuantity,
+          leadTimeDays,
+        }
       );
 
       setSuccessMessage("Product created successfully.");
@@ -144,6 +156,36 @@ export default function CreateSupplierProduct() {
 
               <form className="csp-form" onSubmit={handleSubmit}>
                 <label className="csp-field csp-field-full">
+                  <span>Name</span>
+                  <div className="csp-input-wrap">
+                    <Package size={16} className="csp-input-icon" />
+                    <input
+                      type="text"
+                      name="name"
+                      value={form.name}
+                      onChange={handleInputChange}
+                      placeholder="VD: Bột mì số 8"
+                      required
+                    />
+                  </div>
+                </label>
+
+                <label className="csp-field">
+                  <span>Unit</span>
+                  <div className="csp-input-wrap">
+                    <Boxes size={16} className="csp-input-icon" />
+                    <input
+                      type="text"
+                      name="unit"
+                      value={form.unit}
+                      onChange={handleInputChange}
+                      placeholder="VD: kg"
+                      required
+                    />
+                  </div>
+                </label>
+
+                <label className="csp-field csp-field-full">
                   <span>Product ID</span>
                   <div className="csp-input-wrap">
                     <Boxes size={16} className="csp-input-icon" />
@@ -159,34 +201,65 @@ export default function CreateSupplierProduct() {
                 </label>
 
                 <label className="csp-field">
-                  <span>Price</span>
+                  <span>Price Per Unit</span>
                   <div className="csp-input-wrap">
                     <BadgeDollarSign size={16} className="csp-input-icon" />
                     <input
                       type="number"
-                      name="price"
-                      min={0}
+                      name="pricePerUnit"
+                      min={0.01}
                       step="0.01"
-                      value={form.price}
+                      value={form.pricePerUnit}
                       onChange={handleInputChange}
-                      placeholder="0"
+                      placeholder="0.01"
                       required
                     />
                   </div>
                 </label>
 
                 <label className="csp-field">
-                  <span>Delivery Date Times</span>
+                  <span>Min Order Quantity</span>
                   <div className="csp-input-wrap">
                     <TimerReset size={16} className="csp-input-icon" />
                     <input
                       type="number"
-                      name="deliveryDateTimes"
+                      name="minOrderQuantity"
                       min={1}
                       step="1"
-                      value={form.deliveryDateTimes}
+                      value={form.minOrderQuantity}
                       onChange={handleInputChange}
                       placeholder="1"
+                      required
+                    />
+                  </div>
+                </label>
+
+                <label className="csp-field csp-field-full">
+                  <span>Description</span>
+                  <div className="csp-input-wrap">
+                    <textarea
+                      name="description"
+                      value={form.description}
+                      onChange={(event) =>
+                        setForm((prev) => ({ ...prev, description: event.target.value }))
+                      }
+                      placeholder="Mô tả sản phẩm"
+                    />
+                  </div>
+                </label>
+
+                <label className="csp-field csp-field-full">
+                  <span>Lead Time Days</span>
+                  <div className="csp-input-wrap">
+                    <TimerReset size={16} className="csp-input-icon" />
+                    <input
+                      type="number"
+                      name="leadTimeDays"
+                      min={1}
+                      step="1"
+                      value={form.leadTimeDays}
+                      onChange={handleInputChange}
+                      placeholder="365"
                       required
                     />
                   </div>

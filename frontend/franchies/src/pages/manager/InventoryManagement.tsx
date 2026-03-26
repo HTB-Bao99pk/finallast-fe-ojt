@@ -6,7 +6,7 @@ import type { MockInventoryItem, WarehouseDetail, WarehouseItem } from "@/types/
 import {
   createWarehouseRequest,
   getItemsByWarehouseId,
-  getMockInventoryByFranchiseId,
+  getInventoryByFranchiseId,
   getWarehouseById,
   getWarehousesByFranchiseId,
   resolveManagerFranchiseId,
@@ -62,10 +62,10 @@ export function InventoryManagement() {
     setIsInventoryLoading(true);
     setErrorMessage("");
     try {
-      const data = await getMockInventoryByFranchiseId(resolvedFranchiseId);
+      const data = await getInventoryByFranchiseId(resolvedFranchiseId);
       setInventory(data);
     } catch (error) {
-      console.error("[InventoryManagement] Failed to load mock inventory:", error);
+      console.error("[InventoryManagement] Failed to load inventory:", error);
       setErrorMessage(getErrorMessage(error));
     } finally {
       setIsInventoryLoading(false);
@@ -181,15 +181,20 @@ export function InventoryManagement() {
       setErrorMessage("Quantity phai lon hon 0.");
       return;
     }
+    if (selectedItem && quantity > (selectedItem.quantity ?? 0)) {
+      setErrorMessage("Quantity không được vượt quá Available Stock.");
+      return;
+    }
 
     setIsSubmitting(true);
     setErrorMessage("");
     try {
       await createWarehouseRequest({
+        warehouseId: selectedWarehouseId,
         requestType: "IMPORT",
         status: "PENDING",
         franchiseId,
-        supplierId: selectedWarehouseId,
+        supplierId: 0,
         quantity,
         itemName: selectedItem.name,
         totalPrice,
@@ -277,7 +282,7 @@ export function InventoryManagement() {
 
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
         <div className="border-b border-gray-100 px-4 py-3">
-          <h2 className="text-base font-semibold text-gray-900">Current Inventory (Mock)</h2>
+          <h2 className="text-base font-semibold text-gray-900">Current Inventory</h2>
         </div>
         {isInventoryLoading ? (
           <div className="p-6 text-sm text-gray-500">Loading inventory...</div>
@@ -406,9 +411,29 @@ export function InventoryManagement() {
                 type="number"
                 min={1}
                 value={quantity}
-                onChange={(e) => setQuantity(Number(e.target.value))}
+                onChange={(e) => {
+                  const val = Number(e.target.value) || 0;
+                  if (val < 1) {
+                    setQuantity(1);
+                    setErrorMessage("Quantity phải lớn hơn 0.");
+                    return;
+                  }
+
+                  const available = selectedItem?.quantity ?? 0;
+                  if (selectedItem && val > available) {
+                    setQuantity(available);
+                    setErrorMessage("Quantity không được vượt quá Available Stock.");
+                    return;
+                  }
+
+                  setErrorMessage("");
+                  setQuantity(val);
+                }}
                 className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
               />
+              {errorMessage ? (
+                <p className="mt-1 text-sm text-red-600">{errorMessage}</p>
+              ) : null}
             </div>
             <div className="rounded-lg bg-gray-50 p-3">
               <p className="text-xs text-gray-500">Available Stock</p>
