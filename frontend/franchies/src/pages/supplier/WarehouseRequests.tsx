@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getRequests, updateRequestStatus } from "@/services/warehouseService";
 import { useAuth } from "@/context/AuthContext";
 import "./WarehouseRequests.css";
@@ -14,7 +14,16 @@ type WarehouseRequest = {
   totalPrice?: number;
   rejectReason?: string;
   franchiseId?: string | number;
-  supplierId?: string | number;
+  supplierId?: string;
+};
+
+type RequestsResponseShape = {
+  data?: {
+    data?: {
+      content?: WarehouseRequest[];
+    };
+    content?: WarehouseRequest[];
+  };
 };
 
 const formatDateTime = (value?: string) => {
@@ -53,15 +62,17 @@ const isZeroLike = (value: unknown): boolean => {
 
 export default function WarehouseRequests() {
   const { currentUser } = useAuth();
-  const currentSupplierId = currentUser?.id ? String(currentUser.id) : "";
+  // Must use supplier profile id from /api/suppliers/account/{accountId} -> result.id
+  const currentSupplierId = currentUser?.supplierId ? String(currentUser.supplierId).trim().toLowerCase() : "";
 
   const [requests, setRequests] = useState<WarehouseRequest[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReasonInput, setRejectReasonInput] = useState("");
+  const initialLoadedRef = useRef(false);
 
-  const loadRequests = async () => {
+  const loadRequests = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -70,40 +81,46 @@ export default function WarehouseRequests() {
       const toDate = new Date();
       toDate.setHours(23, 59, 59, 0);
 
-      const res: any = await getRequests({
-        type: "Import",
+      const res = (await getRequests({
+        type: "IMPORT",
         status: "PENDING",
         fromDate: toDateTimeParam(fromDate),
         toDate: toDateTimeParam(toDate),
         page: 1,
         size: 1000,
-      });
-      const data = res?.data?.data?.content || res?.data?.content || res?.data?.data || res?.data || res || [];
+      })) as RequestsResponseShape | WarehouseRequest[];
+
+      const payload = Array.isArray(res)
+        ? res
+        : (res?.data?.data?.content || res?.data?.content || res?.data?.data || res?.data || []);
+      const data = Array.isArray(payload) ? payload : [];
       const list = Array.isArray(data) ? data : [];
 
-      const supplierChannelOnly = list.filter((item: any) => {
+      const supplierChannelOnly = list.filter((item) => {
         const hasSupplierId = !isZeroLike(item?.supplierId);
         return hasSupplierId;
       });
 
-      const filteredBySupplier = currentSupplierId
-        ? supplierChannelOnly.filter((item: any) => {
-            return String(item.supplierId) === currentSupplierId;
-          })
+      const normalizedCurrentSupplierId = currentSupplierId;
+      const filteredBySupplier = normalizedCurrentSupplierId
+        ? supplierChannelOnly.filter((item) => String(item?.supplierId ?? "").trim().toLowerCase() === normalizedCurrentSupplierId)
         : supplierChannelOnly;
 
       setRequests(filteredBySupplier as WarehouseRequest[]);
-    } catch (err: any) {
-      setError(err?.message || "Failed to load warehouse requests");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to load warehouse requests";
+      setError(message);
       setRequests([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentSupplierId]);
 
   useEffect(() => {
+    if (initialLoadedRef.current) return;
+    initialLoadedRef.current = true;
     void loadRequests();
-  }, []);
+  }, [currentSupplierId, loadRequests]);
 
   const handleApprove = async (requestId: string | number) => {
     const isConfirmed = window.confirm("Are you sure you want to approve this request?");
@@ -114,8 +131,9 @@ export default function WarehouseRequests() {
       await loadRequests();
       setRejectingId(null);
       setRejectReasonInput("");
-    } catch (err: any) {
-      window.alert(err?.message || "Failed to approve request");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to approve request";
+      window.alert(message);
     }
   };
 
@@ -144,8 +162,9 @@ export default function WarehouseRequests() {
       await loadRequests();
       setRejectingId(null);
       setRejectReasonInput("");
-    } catch (err: any) {
-      window.alert(err?.message || "Failed to reject request");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to reject request";
+      window.alert(message);
     }
   };
 
