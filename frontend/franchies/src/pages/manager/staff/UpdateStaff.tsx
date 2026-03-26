@@ -2,33 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, UserPlus, Phone, MapPin, Calendar, Users, Mail } from "lucide-react";
 import { toast } from "sonner";
-import { http } from "../../../utils/axiosClient";
-import { getLoggedInBranchId } from "../../../utils/branch";
-
-async function getStaffById(id) {
-    return http(`/staffs/${id}`);
-}
-
-async function updateStaff(id, payload) {
-    const branchId = getLoggedInBranchId();
-    return http(`/staffs/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify({ ...payload, ...(branchId ? { branchId } : {}) }),
-    });
-}
-
-async function updateStaffStatus(id, status) {
-    return http(`/staffs/${id}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status }),
-    });
-}
-
-const BRANCHES = [
-    { value: "BR-001", label: "Ho Chi Minh Branch (BR-001)" },
-    { value: "BR-002", label: "Da Nang Branch (BR-002)" },
-    { value: "BR-003", label: "Hanoi Branch (BR-003)" },
-];
+import { getStaffById, updateStaff as updateStaffAPI, updateStaffStatus as updateStaffStatusAPI } from "@/services/staffService";
+import { apiUtils } from "@/api/axios";
 
 const STATUS_CFG = {
     ACTIVE: {
@@ -58,6 +33,8 @@ export default function UpdateStaff() {
     const navigate = useNavigate();
 
     const [form,           setForm]           = useState({ name: "", email: "", phone: "", branchId: "", dateOfBirth: "", gender: "MALE" });
+    const [branches,       setBranches]       = useState([]);
+    const [loadingBranches, setLoadingBranches] = useState(true);
     const [status,         setStatus]         = useState("ACTIVE");
     const [loading,        setLoading]        = useState(false);
     const [initialLoading, setInitialLoading] = useState(true);
@@ -65,34 +42,75 @@ export default function UpdateStaff() {
     const [confirmStatus,  setConfirmStatus]  = useState(false);
     const [statusLoading,  setStatusLoading]  = useState(false);
 
+    // Fetch branches on mount
     useEffect(() => {
-        getStaffById(id)
-            .then(s => {
+        (async () => {
+            try {
+                setLoadingBranches(true);
+                const response = await apiUtils.get("/api/franchise-service/franchises/manager");
+                const responseData = (response as any)?.data || (response as any)?.result || response;
+                const branchList = responseData?.content || [];
+
+                if (Array.isArray(branchList)) {
+                    setBranches(
+                        branchList.map((b: any) => ({
+                            value: b.franchiseId,
+                            label: `${b.franchiseName || b.name || "Unknown"} (${b.franchiseCode || b.id})`
+                        }))
+                    );
+                }
+            } catch (err) {
+                console.error("Failed to fetch branches:", err);
+            } finally {
+                setLoadingBranches(false);
+            }
+        })();
+    }, []);
+
+    // Fetch staff data
+    useEffect(() => {
+        (async () => {
+            try {
+                setInitialLoading(true);
+                const staffData = await getStaffById(id);
+                const data = staffData as any;
                 setForm({
-                    name:        s.name        || "",
-                    email:       s.email       || "",
-                    phone:       s.phone       || "",
-                    branchId:    s.branchId    || "",
-                    dateOfBirth: s.dateOfBirth || "",
-                    gender:      s.gender      || "MALE",
+                    name:        data?.name        || "",
+                    email:       data?.email       || "",
+                    phone:       data?.phone       || "",
+                    branchId:    data?.branchId    || "",
+                    dateOfBirth: data?.dateOfBirth || "",
+                    gender:      data?.gender      || "MALE",
                 });
-                setStatus(s.status ?? "ACTIVE");
-            })
-            .catch(() => setError("Unable to load staff information."))
-            .finally(() => setInitialLoading(false));
+                setStatus(data?.status ?? "ACTIVE");
+            } catch (err) {
+                setError("Unable to load staff information.");
+                console.error(err);
+            } finally {
+                setInitialLoading(false);
+            }
+        })();
     }, [id]);
 
-    const handleChange = e => setForm({ ...form, [e.target.name]: e.target.value });
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+        setForm({ ...form, [e.target.name]: e.target.value });
 
-    const handleSubmit = async e => {
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setLoading(true);
         try {
-            await updateStaff(id, form);
+            // Ensure branchId is included in payload
+            const payload = {
+                ...form,
+                branchId: form.branchId || "", // Include branchId
+            };
+            console.log("Updating staff with payload:", payload);
+            await updateStaffAPI(id, payload);
             toast.success("Staff updated successfully!");
             navigate("/manager/staff");
-        } catch (err) {
-            toast.error(err.message || "Failed to update staff.");
+        } catch (err: any) {
+            console.error("Error updating staff:", err);
+            toast.error(err?.message || "Failed to update staff.");
         } finally {
             setLoading(false);
         }
@@ -102,10 +120,10 @@ export default function UpdateStaff() {
         const cfg = STATUS_CFG[status] ?? STATUS_CFG.ACTIVE;
         setStatusLoading(true);
         try {
-            await updateStaffStatus(id, cfg.next);
+            await updateStaffStatusAPI(id, cfg.next);
             setStatus(cfg.next);
         } catch (e) {
-            alert("Error: " + e.message);
+            alert("Error: " + (e as any)?.message);
         } finally {
             setStatusLoading(false);
             setConfirmStatus(false);
@@ -197,7 +215,19 @@ export default function UpdateStaff() {
                         <label className={labelCls}>Phone Number <span className="text-red-500">*</span></label>
                         <div className="relative">
                             <Phone className="absolute left-3 top-2.5 text-gray-400" size={17}/>
-                            <input name="phone" required value={form.phone} onChange={handleChange} className={inputCls} maxLength={10} onInput={e => e.target.value = e.target.value.replace(/\D/g, "")}/>
+                            <input
+                                name="phone"
+                                required
+                                value={form.phone}
+                                onChange={handleChange}
+                                className={inputCls}
+                                maxLength={10}
+                                onInput={(e) => {
+                                    const target = e.target as HTMLInputElement;
+                                    target.value = target.value.replace(/\D/g, "");
+                                    setForm({ ...form, phone: target.value });
+                                }}
+                            />
                         </div>
                     </div>
                 </div>
@@ -214,9 +244,23 @@ export default function UpdateStaff() {
                         <label className={labelCls}>Branch</label>
                         <div className="relative">
                             <MapPin className="absolute left-3 top-2.5 text-gray-400" size={17}/>
-                            <select name="branchId" value={form.branchId} onChange={handleChange} className={`${inputCls} bg-white appearance-none`}>
-                                {BRANCHES.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}
-                            </select>
+                            {loadingBranches ? (
+                                <select disabled className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg appearance-none bg-gray-100 text-gray-500 cursor-not-allowed font-medium text-sm">
+                                    <option>Loading branches...</option>
+                                </select>
+                            ) : (
+                                <select
+                                    name="branchId"
+                                    value={form.branchId}
+                                    onChange={handleChange}
+                                    className={`${inputCls} bg-white appearance-none`}
+                                >
+                                    <option value="">Select a branch</option>
+                                    {branches.map((b) => (
+                                        <option key={b.value} value={b.value}>{b.label}</option>
+                                    ))}
+                                </select>
+                            )}
                         </div>
                     </div>
                 </div>

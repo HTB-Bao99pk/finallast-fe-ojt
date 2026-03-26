@@ -12,6 +12,8 @@ async function getAllStaffs(page = 0, size = 10) {
     return http(`/shift-service/staffs?${q.toString()}`);
 }
 
+// ...existing code...
+
 function StatCard({ icon, label, value, bg }) {
     return (
         <div className="w-full p-3 sm:p-4 rounded-lg flex items-center gap-2 sm:gap-3" style={{ background: bg }}>
@@ -58,7 +60,7 @@ export default function StaffSchedules() {
                 const list = data?.content || (Array.isArray(data) ? data : []);
                 setStaffs(list);
             } catch (e) {
-                console.error(e);
+                console.error("Error fetching staffs:", e);
                 setStaffs([]);
             } finally {
                 setLoadingStaffs(false);
@@ -74,7 +76,7 @@ export default function StaffSchedules() {
                 const data = await getSchedulesByStaffId(selectedStaff.id);
                 setSchedules(Array.isArray(data) ? data : []);
             } catch (e) {
-                console.error(e);
+                console.error("Error fetching schedules:", e);
                 setSchedules([]);
             } finally {
                 setLoadingSchedules(false);
