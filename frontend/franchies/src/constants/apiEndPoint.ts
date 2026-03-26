@@ -41,10 +41,6 @@ export const NOTIFICATION_LOGS_URL =
   "/api/notification-service/logs";
 export const NOTIFICATION_LOGS_STATS_URL =
   "/api/notification-service/logs/statistics";
-export const NOTIFICATION_LOGS_BY_STATUS_URL =
-  "/api/notification-service/logs/by-status";
-export const NOTIFICATION_LOGS_BY_TYPE_URL =
-  "/api/notification-service/logs/by-type";
 export const NOTIFICATION_LOGS_BY_EMAIL_URL =
   "/api/notification-service/logs/by-email";
 
