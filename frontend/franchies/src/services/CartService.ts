@@ -54,7 +54,8 @@ const CartService = {
             const response = await api.get<CartResponse>(CART_URL, {
                 params: { customerId },
             });
-            console.log('✅ Server getCart success');
+            console.log('✅ Server getCart success:', response.data);
+            console.log('📦 Cart items count:', response.data.items?.length || 0);
             return response.data;
         } catch (serverError) {
             console.error('❌ Server getCart failed:', {
