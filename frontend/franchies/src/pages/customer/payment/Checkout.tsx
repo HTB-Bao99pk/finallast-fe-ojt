@@ -2,9 +2,50 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import invoiceService from "../../../services/InvoiceService";
-import PaymentService from "../../../services/PaymentService";
+import MomoService from "../../../services/MomoService";
+import { getProductById } from "../../../services/productService";
 import type { Invoice } from "../../../types/Invoice";
-import { extractUserId, getStoredToken, clearAuthStorage } from "../../../utils/authHelpers";
+import {
+  extractUserId,
+  getStoredToken,
+  clearAuthStorage,
+} from "../../../utils/authHelpers";
+
+const PRODUCT_CATALOG_STORAGE_KEY = "productCatalog_v1";
+
+type ProductCatalogEntry = { id: string; name: string };
+
+const readProductCatalogMap = (): Record<string, string> => {
+  try {
+    const raw = localStorage.getItem(PRODUCT_CATALOG_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return {};
+
+    const map: Record<string, string> = {};
+    for (const entry of parsed as any[]) {
+      const id = entry?.id;
+      const name = entry?.name;
+      if (id && name) {
+        map[String(id)] = String(name);
+      }
+    }
+    return map;
+  } catch {
+    return {};
+  }
+};
+
+const writeProductCatalogMap = (map: Record<string, string>) => {
+  try {
+    const entries: ProductCatalogEntry[] = Object.entries(map)
+      .filter(([id, name]) => id && name)
+      .map(([id, name]) => ({ id, name }));
+    localStorage.setItem(PRODUCT_CATALOG_STORAGE_KEY, JSON.stringify(entries));
+  } catch {
+    // ignore storage errors
+  }
+};
 
 const Checkout = () => {
   const navigate = useNavigate();
@@ -24,6 +65,13 @@ const Checkout = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const [productNameById, setProductNameById] = useState<Record<string, string>>({});
+  const productNameByIdRef = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    productNameByIdRef.current = productNameById;
+  }, [productNameById]);
 
   // Memoize userId to prevent unnecessary recalculations
   const userId = useMemo(() => extractUserId(user), [user]);
@@ -182,6 +230,77 @@ const Checkout = () => {
   }, [userId, hasValidToken, location.state, navigate]);
 
   useEffect(() => {
+    if (!invoice?.items?.length) return;
+
+    const cachedMap = readProductCatalogMap();
+
+    const mergeNamesIntoInvoice = (nameMap: Record<string, string>) => {
+      setInvoice((prev) => {
+        if (!prev?.items?.length) return prev;
+        let changed = false;
+        const nextItems = prev.items.map((it: any) => {
+          if (it?.productName) return it;
+          const resolved = nameMap[String(it?.productId ?? "")];
+          if (!resolved) return it;
+          changed = true;
+          return { ...it, productName: resolved };
+        });
+        return changed ? { ...prev, items: nextItems } : prev;
+      });
+    };
+
+    // Apply cached names immediately
+    if (Object.keys(cachedMap).length) {
+      setProductNameById((prev) => ({ ...cachedMap, ...prev }));
+      mergeNamesIntoInvoice({ ...cachedMap, ...productNameByIdRef.current });
+    }
+
+    const currentMap = { ...cachedMap, ...productNameByIdRef.current };
+    const missingIds = Array.from(
+      new Set(
+        (invoice.items as any[])
+          .filter((it) => !it?.productName)
+          .map((it) => String(it?.productId ?? ""))
+          .filter(Boolean)
+          .filter((id) => !currentMap[id]),
+      ),
+    );
+
+    if (missingIds.length === 0) return;
+
+    let cancelled = false;
+
+    (async () => {
+      const results = await Promise.allSettled(
+        missingIds.map((id) => getProductById(String(id))),
+      );
+
+      const fetched: Record<string, string> = {};
+      results.forEach((res, idx) => {
+        if (res.status === "fulfilled") {
+          fetched[missingIds[idx]] = String(res.value?.name ?? "");
+        }
+      });
+
+      // Remove empty names
+      Object.keys(fetched).forEach((id) => {
+        if (!fetched[id]) delete fetched[id];
+      });
+
+      if (cancelled) return;
+      if (Object.keys(fetched).length === 0) return;
+
+      setProductNameById((prev) => ({ ...prev, ...fetched }));
+      mergeNamesIntoInvoice({ ...currentMap, ...fetched });
+      writeProductCatalogMap({ ...currentMap, ...fetched });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [invoice?.items]);
+
+  useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (
         dropdownRef.current &&
@@ -199,39 +318,30 @@ const Checkout = () => {
 
     setIsOrdering(true);
     try {
-      const result = await invoiceService.checkout({ invoiceId });
+      // Ensure invoice is checked out (backend creates transaction against invoiceId)
+      await invoiceService.checkout({ invoiceId });
 
-      // Try to get payment URL
-      try {
-        const payUrl = await PaymentService.postPayment({ invoiceId });
-        if (payUrl) {
-          window.location.href = payUrl as unknown as string;
-        } else {
-          // Navigate to invoice page with the checkout result
-          navigate("/invoice", {
-            state: {
-              invoiceData: {
-                invoiceId: result.id,
-                items: result.items,
-                // Map more fields as needed
-              },
-            },
-          });
-        }
-      } catch (paymentError) {
-        console.error("Payment service error:", paymentError);
-        // Still navigate to success if checkout completed
-        navigate("/invoice", {
-          state: {
-            invoiceData: {
-              invoiceId: result.id,
-              items: result.items,
-            },
-          },
-        });
+      const amount = Number(invoice?.totalAmount ?? 0);
+      if (!amount || Number.isNaN(amount) || amount <= 0) {
+        throw new Error(`Invalid amount for MoMo payment: ${amount}`);
       }
+
+      const momo = await MomoService.createMomoPayment({
+        orderId: String(invoiceId),
+        amount,
+      });
+
+      const payUrl = momo?.payUrl;
+      if (payUrl) {
+        window.location.href = payUrl;
+        return;
+      }
+
+      // If backend returns QR only, at least show a clear message instead of navigating to a missing route.
+      throw new Error("MoMo did not return payUrl");
     } catch (error) {
-      console.error("Lỗi thanh toán:", error);
+      console.error("Lỗi thanh toán chuyển khoản (MoMo):", error);
+      alert("Không thể tạo thanh toán MoMo. Vui lòng thử lại.");
       setIsOrdering(false);
     }
   };
@@ -243,8 +353,8 @@ const Checkout = () => {
     try {
       const result = await invoiceService.checkout({ invoiceId });
 
-      // Navigate to invoice page
-      navigate("/invoice", {
+      // Navigate to customer portal orders page (route exists)
+      navigate("/customer/portal/my-orders", {
         state: {
           invoiceData: {
             invoiceId: result.id,
@@ -417,7 +527,7 @@ const Checkout = () => {
                               </div>
                               <div>
                                 <p className="font-bold text-slate-900 dark:text-slate-100">
-                                  Sản phẩm #{item.productId}
+                                  Sản phẩm: {item.productName || productNameById[String(item.productId)] || "Chưa có tên sản phẩm"}
                                 </p>
                                 <p className="text-sm text-slate-500">
                                   ID: {item.productId}

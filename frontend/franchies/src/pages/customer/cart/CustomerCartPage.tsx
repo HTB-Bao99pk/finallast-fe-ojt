@@ -95,7 +95,7 @@ export default function CustomerCartPage() {
     if (!cartData || cartData.items.length === 0) return;
 
     // Navigate to checkout with cart data
-    navigate("/checkout", {
+    navigate("/customer/checkout", {
       state: {
         cartData,
         fromApi: true,

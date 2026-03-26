@@ -158,10 +158,10 @@ const PaymentSuccess = () => {
           {/* Action buttons */}
           <div className="flex flex-col sm:flex-row gap-4 w-full">
             <button
-              onClick={() => navigate('/invoice')}
+              onClick={() => navigate('/customer/portal/my-orders')}
               className="flex-1 flex items-center justify-center rounded-lg h-12 px-6 bg-slate-100 dark:bg-slate-800 text-white font-bold hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors border-0"
             >
-              Xem Chi Tiết Đơn Hàng
+              Xem Đơn Hàng
             </button>
             <button
               onClick={() => navigate('/')}

@@ -720,6 +720,14 @@ export default function GuestPage() {
                         );
 
                         setProducts(productsWithVariants);
+                        try {
+                            const catalog = (productsWithVariants || [])
+                                .filter((p) => p?.id && p?.name)
+                                .map((p) => ({ id: String(p.id), name: String(p.name) }));
+                            localStorage.setItem('productCatalog_v1', JSON.stringify(catalog));
+                        } catch {
+                            // ignore storage errors
+                        }
                         console.log('✅ Successfully loaded products with variants:', productsWithVariants.length);
 
                         // Reset error state on success
@@ -753,6 +761,14 @@ export default function GuestPage() {
                         // After retries, use fallback
                         console.log('⚠️ No products from API after retries, using fallback data');
                         setProducts(fallbackProducts);
+                        try {
+                            const catalog = (fallbackProducts || [])
+                                .filter((p: any) => p?.id && p?.name)
+                                .map((p: any) => ({ id: String(p.id), name: String(p.name) }));
+                            localStorage.setItem('productCatalog_v1', JSON.stringify(catalog));
+                        } catch {
+                            // ignore storage errors
+                        }
                         setHasProductError(true);
                         toast.warning("⚠️ Database trống hoặc tạm thời không khả dụng, đang sử dụng dữ liệu mẫu", {
                             position: "top-right",
@@ -784,6 +800,14 @@ export default function GuestPage() {
 
                     // After all retries failed, use fallback
                     setProducts(fallbackProducts);
+                    try {
+                        const catalog = (fallbackProducts || [])
+                            .filter((p: any) => p?.id && p?.name)
+                            .map((p: any) => ({ id: String(p.id), name: String(p.name) }));
+                        localStorage.setItem('productCatalog_v1', JSON.stringify(catalog));
+                    } catch {
+                        // ignore storage errors
+                    }
                     setHasProductError(true);
 
                     const errorType = isServerError ? 'lỗi server' :

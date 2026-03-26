@@ -8,20 +8,23 @@ export const PRODUCT_URL = "/products/";
 export const POINTS_URL = "/points";
 
 //Payment URLs
-export const CART_URL = "/api/products/cart";
-export const CART_ADD_URL = "/api/products/cart/add";
-export const CART_ITEM_URL = "/api/products/cart/item";
-export const CART_ITEM_DELETE_URL = "/api/products/cart/item";
+// Cart Service - Using localhost:8180
+export const CART_BASE_URL = "http://localhost:8180";
+export const CART_URL = `${CART_BASE_URL}/api/products/cart`;
+export const CART_ADD_URL = `${CART_BASE_URL}/api/products/cart/add`;
+export const CART_ITEM_URL = `${CART_BASE_URL}/api/products/cart/item`;
+export const CART_ITEM_DELETE_URL = `${CART_BASE_URL}/api/products/cart/item`;
 
-export const INVOICE_URL = "/api/invoices";
-export const INVOICE_CREATE_URL = "/api/invoices/create";
-export const INVOICE_CHECKOUT_URL = "/api/invoices";
+export const INVOICE_BASE_URL = "http://localhost:8180";
+export const INVOICE_URL = `${INVOICE_BASE_URL}/api/products/invoices`;
+export const INVOICE_CREATE_URL = `${INVOICE_BASE_URL}/api/products/invoices/create`;
+export const INVOICE_CHECKOUT_URL = `${INVOICE_BASE_URL}/api/products/invoices`;
 
 export const PAYMENT_URL = "/api/payment";
 
-export const MOMO_URL = "/api/momo";
-export const MOMO_CREATE_URL = "/api/momo/create";
-export const MOMO_RETURN_URL = "/api/momo/return";
+export const MOMO_URL = "/api/products/momo";
+export const MOMO_CREATE_URL = "/api/products/momo/create";
+export const MOMO_RETURN_URL = "/api/products/momo/return";
 
 export const NOTIFICATION_URL = "/api/notifications";
 
