@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -15,6 +15,7 @@ import {
   X,
   Apple,
 } from 'lucide-react';
+import { getPublicFranchises } from '../../services/franchiseService';
 import { registerCustomer } from '../../services/authService';
 import { getErrorMessage } from '../../utils/errorMessage';
 
@@ -27,7 +28,12 @@ type RegisterForm = {
   franchiseId: string;
 };
 
-const FRANCHISE_OPTIONS = [
+type FranchiseOption = {
+  id: string;
+  label: string;
+};
+
+const FRANCHISE_OPTIONS: FranchiseOption[] = [
   { id: '3fa85f64-5717-4562-b3fc-2c963f66afa6', label: 'Capital Coffee Saigon' },
   { id: 'd061c003-4593-4a3b-b9f5-eec2b6323cf9', label: 'Capital Coffee Hanoi' },
 ];
@@ -46,6 +52,75 @@ export function Register() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [franchiseOptions, setFranchiseOptions] =
+    useState<FranchiseOption[]>(FRANCHISE_OPTIONS);
+  const [franchisesLoading, setFranchisesLoading] = useState(false);
+  const [franchisesError, setFranchisesError] = useState('');
+
+  useEffect(() => {
+    let mounted = true;
+    const loadFranchises = async () => {
+      setFranchisesLoading(true);
+      setFranchisesError('');
+      try {
+        const response = await getPublicFranchises();
+        const payload = response?.data ?? response;
+        const normalized = (
+          Array.isArray(payload)
+            ? payload
+            : Array.isArray(payload?.data)
+            ? payload.data
+            : Array.isArray(payload?.content)
+            ? payload.content
+            : Array.isArray(payload?.franchises)
+            ? payload.franchises
+            : []
+        )
+          .map((item: Record<string, any>) => {
+            const id =
+              item?.franchiseId ??
+              item?.id ??
+              item?.franchiseCode ??
+              item?.code ??
+              '';
+            const label =
+              item?.franchiseName ??
+              item?.name ??
+              item?.franchiseCode ??
+              item?.code ??
+              'Cửa hàng';
+            return id ? { id, label } : null;
+          })
+          .filter((option): option is FranchiseOption => Boolean(option));
+
+        if (normalized.length && mounted) {
+          setFranchiseOptions(normalized);
+          setForm((prev) => ({
+            ...prev,
+            franchiseId: normalized.some((option) => option.id === prev.franchiseId)
+              ? prev.franchiseId
+              : normalized[0].id,
+          }));
+        }
+      } catch (loadError) {
+        console.error('[Register] loadFranchises', loadError);
+        if (mounted) {
+          setFranchisesError(
+            'Không thể tải danh sách cửa hàng. Đang sử dụng lựa chọn mặc định.'
+          );
+        }
+      } finally {
+        if (mounted) {
+          setFranchisesLoading(false);
+        }
+      }
+    };
+
+    void loadFranchises();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const handleChange =
     (field: keyof RegisterForm) => (event: ChangeEvent<HTMLInputElement>) => {
@@ -251,12 +326,24 @@ export function Register() {
                   onChange={(event) => setForm((prev) => ({ ...prev, franchiseId: event.target.value }))}
                   className="w-full px-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
                 >
-                  {FRANCHISE_OPTIONS.map((franchise) => (
-                    <option key={franchise.id} value={franchise.id}>
-                      {franchise.label}
-                    </option>
-                  ))}
+                  {franchisesLoading && franchiseOptions.length === 0 ? (
+                    <option value="">Đang tải danh sách cửa hàng...</option>
+                  ) : (
+                    franchiseOptions.map((franchise) => (
+                      <option key={franchise.id} value={franchise.id}>
+                        {franchise.label}
+                      </option>
+                    ))
+                  )}
                 </select>
+                {franchisesLoading && franchiseOptions.length > 0 && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    Đang cập nhật danh sách cửa hàng mới nhất...
+                  </p>
+                )}
+                {franchisesError && (
+                  <p className="text-xs text-rose-600 mt-1">{franchisesError}</p>
+                )}
               </div>
 
               {/* Terms Checkbox */}
@@ -386,4 +473,3 @@ export function Register() {
     </main>
   );
 }
-
