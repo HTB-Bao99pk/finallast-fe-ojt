@@ -8,6 +8,10 @@ export type ManagerBranchContext = {
   isActive: boolean;
 };
 
+export type ManagerBranchDisplayMap = Record<string, string>;
+
+const SHORT_ID_LENGTH = 8;
+
 const toRecord = (value: unknown): AnyRecord =>
   value && typeof value === "object" ? (value as AnyRecord) : {};
 
@@ -20,6 +24,14 @@ const pickString = (...values: unknown[]): string => {
 };
 
 const toStatus = (value: unknown): string => pickString(value).toUpperCase();
+
+const shortenId = (value: string): string => {
+  const normalized = value.trim();
+  if (!normalized) return "";
+  return normalized.length > SHORT_ID_LENGTH
+    ? `${normalized.substring(0, SHORT_ID_LENGTH)}...`
+    : normalized;
+};
 
 const pickBoolean = (...values: unknown[]): boolean | null => {
   for (const value of values) {
@@ -59,7 +71,7 @@ const buildBranchDisplay = (value: unknown, fallbackId = ""): string => {
   if (code && name) return `[${code}] ${name}`;
   if (code) return `[${code}]`;
   if (name) return name;
-  if (fallbackId) return `${fallbackId.substring(0, 8)}...`;
+  if (fallbackId) return shortenId(fallbackId);
   return "";
 };
 
@@ -105,7 +117,9 @@ const resolveActiveFlag = (value: unknown): boolean => {
     obj.contractStatus,
     obj.lifecycleStatus,
     obj.accountStatus,
-  ].map(toStatus).filter(Boolean);
+  ]
+    .map(toStatus)
+    .filter(Boolean);
 
   const positiveStatuses = new Set(["ACTIVE", "APPROVED", "ENABLED"]);
   const negativeStatuses = new Set([
@@ -122,34 +136,121 @@ const resolveActiveFlag = (value: unknown): boolean => {
   if (statusCandidates.some((s) => positiveStatuses.has(s))) return true;
   if (statusCandidates.some((s) => negativeStatuses.has(s))) return false;
 
-  // If backend does not provide a clear activation flag, do not block manager by default.
   return true;
 };
+
+const isLikelyIdentifier = (value: string): boolean => {
+  const normalized = value.trim();
+  if (!normalized) return false;
+
+  if (
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      normalized
+    )
+  ) {
+    return true;
+  }
+
+  return normalized.length > 24 && !normalized.includes(" ");
+};
+
+const normalizeDisplayCandidate = (value: string): string => {
+  const normalized = value.trim();
+  if (!normalized) return "";
+  if (isLikelyIdentifier(normalized)) return shortenId(normalized);
+  return normalized;
+};
+
+const buildDisplayMapFromFranchises = (
+  franchises: AnyRecord[]
+): ManagerBranchDisplayMap => {
+  const displayMap: ManagerBranchDisplayMap = {};
+  franchises.forEach((item) => {
+    const id = getBranchIdFromFranchise(item);
+    if (!id) return;
+    displayMap[id] = buildBranchDisplay(item, id) || shortenId(id);
+  });
+  return displayMap;
+};
+
+export function formatManagerBranchDisplay(
+  branchId: unknown,
+  displayMap: ManagerBranchDisplayMap = {},
+  fallbackValue?: unknown
+): string {
+  const id = pickString(branchId);
+  if (id && displayMap[id]) return displayMap[id];
+
+  const fallback = pickString(fallbackValue);
+  if (fallback && fallback !== id) return normalizeDisplayCandidate(fallback);
+
+  if (id) return normalizeDisplayCandidate(id);
+  if (fallback) return normalizeDisplayCandidate(fallback);
+
+  return "N/A";
+}
+
+export async function resolveManagerBranchDisplayMap(
+  authFranchiseId?: string
+): Promise<ManagerBranchDisplayMap> {
+  const fallbackId = pickString(authFranchiseId);
+  let displayMap: ManagerBranchDisplayMap = {};
+
+  try {
+    const managerResponse = await http("/api/franchise-service/franchises/manager");
+    const franchises = extractManagerFranchiseList(managerResponse);
+    displayMap = buildDisplayMapFromFranchises(franchises);
+  } catch {
+    // Ignore and continue with fallback detail API.
+  }
+
+  if (fallbackId && !displayMap[fallbackId]) {
+    try {
+      const detailResponse = await http(`/api/franchise-service/franchises/${fallbackId}`);
+      const detail = extractFranchiseDetail(detailResponse);
+      const detailId = getBranchIdFromFranchise(detail) || fallbackId;
+      displayMap[detailId] = buildBranchDisplay(detail, detailId) || shortenId(detailId);
+    } catch {
+      displayMap[fallbackId] = shortenId(fallbackId);
+    }
+  }
+
+  return displayMap;
+}
 
 export async function resolveManagerBranchContext(
   authFranchiseId?: string
 ): Promise<ManagerBranchContext | null> {
+  const fallbackId = pickString(authFranchiseId);
+
   try {
     const managerResponse = await http("/api/franchise-service/franchises/manager");
     const franchises = extractManagerFranchiseList(managerResponse);
-    const selected =
-      franchises.find((item) => toStatus(item.status) === "ACTIVE") || franchises[0];
+
+    const selectedByAuth = fallbackId
+      ? franchises.find((item) => getBranchIdFromFranchise(item) === fallbackId)
+      : null;
+
+    const selectedActive = franchises.find(
+      (item) => toStatus(item.status) === "ACTIVE" || resolveActiveFlag(item)
+    );
+
+    const selected = selectedByAuth || selectedActive || franchises[0];
 
     if (selected) {
       const branchId = getBranchIdFromFranchise(selected);
       if (branchId) {
         return {
           branchId,
-          displayName: buildBranchDisplay(selected, branchId),
+          displayName: buildBranchDisplay(selected, branchId) || shortenId(branchId),
           isActive: resolveActiveFlag(selected),
         };
       }
     }
   } catch {
-    // Fallback to auth franchise id below
+    // Fallback to auth franchise id below.
   }
 
-  const fallbackId = pickString(authFranchiseId);
   if (!fallbackId) return null;
 
   try {
@@ -159,13 +260,13 @@ export async function resolveManagerBranchContext(
 
     return {
       branchId,
-      displayName: buildBranchDisplay(detail, branchId),
+      displayName: buildBranchDisplay(detail, branchId) || shortenId(branchId),
       isActive: resolveActiveFlag(detail),
     };
   } catch {
     return {
       branchId: fallbackId,
-      displayName: "Chi nhánh chưa được thiết lập",
+      displayName: shortenId(fallbackId),
       isActive: false,
     };
   }
