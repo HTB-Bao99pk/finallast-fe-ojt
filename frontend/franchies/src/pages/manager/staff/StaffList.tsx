@@ -82,13 +82,36 @@ export default function StaffList() {
     const fetchStaffs = async () => {
         setLoading(true);
         try {
-            console.log("Fetching staffs from API...");
+            console.log("🔍 Fetching staffs from API...");
             const data = await getAllStaffs();
-            console.log("Staffs fetched successfully:", data);
+            console.log("✅ Raw API response:", data);
+
+            // Log the structure
+            if (data) {
+                console.log("📦 Response structure:", {
+                    hasContent: !!data.content,
+                    isArray: Array.isArray(data),
+                    keys: Object.keys(data),
+                });
+            }
+
             const list = data?.content || (Array.isArray(data) ? data : []);
+            console.log(`📋 Extracted list: ${list.length} items`);
+
+            if (list.length > 0) {
+                console.log("🔹 First staff (full):", JSON.stringify(list[0], null, 2));
+                console.log("🔹 First staff branchId value:", list[0]?.branchId);
+                console.log("🔹 First staff all keys:", Object.keys(list[0]));
+
+                // Check if branchId is present in all items
+                const withBranchId = list.filter(s => s.branchId).length;
+                const withoutBranchId = list.filter(s => !s.branchId).length;
+                console.log(`📊 Stats: ${withBranchId} with branchId, ${withoutBranchId} without`);
+            }
+
             setStaffs(list);
         } catch (e) {
-            console.error("Error fetching staffs:", e);
+            console.error("❌ Error fetching staffs:", e);
             setStaffs([]);
         } finally {
             setLoading(false);
@@ -207,7 +230,9 @@ export default function StaffList() {
                                     </div>
                                 </td>
                             </tr>
-                        ) : filtered.map(staff => (
+                        ) : filtered.map(staff => {
+                            console.log(`👤 Staff: ${staff.name} | branchId: "${staff.branchId}" | type: ${typeof staff.branchId} | keys: ${Object.keys(staff).join(', ')}`);
+                            return (
                             <tr key={staff.id} className="hover:bg-amber-50/30 transition-colors">
                                 <td className="px-6 py-4">
                                     <span className="text-sm font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200">
@@ -230,7 +255,10 @@ export default function StaffList() {
                                 </td>
                                 <td className="px-6 py-4 text-sm text-gray-600">
                                     <div className="flex items-center gap-1.5">
-                                        <MapPin className="h-3.5 w-3.5 text-gray-300"/> {staff.branchId || "�"}
+                                        <MapPin className="h-3.5 w-3.5 text-gray-300"/>
+                                        <span className={staff.branchId ? "text-gray-900 font-medium" : "text-gray-400 italic"}>
+                                            {staff.branchId ? String(staff.branchId) : "No branch assigned"}
+                                        </span>
                                     </div>
                                 </td>
                                 <td className="px-6 py-4">
@@ -252,7 +280,8 @@ export default function StaffList() {
                                     </button>
                                 </td>
                             </tr>
-                        ))}
+                            );
+                        })}
                     </tbody>
                 </table>
             </div>
