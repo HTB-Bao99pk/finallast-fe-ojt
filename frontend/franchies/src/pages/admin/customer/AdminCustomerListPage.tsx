@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import {
   Search,
-  Plus,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -22,17 +21,18 @@ import {
   getAllCustomerProfiles,
   lockCustomerAccount,
   unlockCustomerAccount
-} from "../../../services/CustomerService";
+} from "../../../services/customerService";
 import {
   changeUserRole,
   deactivateUser,
   deleteUser,
 } from "../../../services/UserManagementService";
 import api from "../../../api/axios";
-import { CreateCustomerModal } from "./CreateCustomerModal";
+import { CreateCustomerForm } from "./CreateCustomerForm";
 import { ChangeRoleModal } from "./ChangeRoleModal";
+import AdminCustomerDetailPage from "./AdminCustomerDetailPage";
 import ActionDropdown from "../../../components/ActionDropdown";
-import type { Customer } from "../../../types/customer.types";
+import type { Customer } from "../../../types/customer";
 
 // ============================================================
 // TEMPORARY FEATURE FLAG: Hide INACTIVE status from UI
@@ -72,9 +72,9 @@ const filterCustomersBySearch = (customers: Customer[], searchTerm: string): Cus
   if (!searchTerm) return customers;
   const lowerSearch = searchTerm.toLowerCase();
   return customers.filter(c =>
-    c.name.toLowerCase().includes(lowerSearch) ||
-    c.email.toLowerCase().includes(lowerSearch) ||
-    c.phone.toLowerCase().includes(lowerSearch)
+    (c.name || "").toLowerCase().includes(lowerSearch) ||
+    (c.email || "").toLowerCase().includes(lowerSearch) ||
+    (c.phone || "").toLowerCase().includes(lowerSearch)
   );
 };
 
@@ -98,7 +98,6 @@ export default function AdminCustomerListPage() {
   const [totalItems, setTotalItems] = useState(0);
   const itemsPerPage = 10;
   const [error, setError] = useState<string | null>(null);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isChangeRoleModalOpen, setIsChangeRoleModalOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [isActionLoading, setIsActionLoading] = useState(false);
@@ -285,6 +284,15 @@ export default function AdminCustomerListPage() {
   };
 
   const handleDeleteClick = async (customerId: string) => {
+    // Find customer to check status
+    const customer = paginatedCustomers.find(c => c.id === customerId);
+    
+    // Check if customer must be deactivated first
+    if (customer && customer.status === "ACTIVE") {
+      alert("This customer account is currently active. You must deactivate the account before deleting.\n\nPlease click 'Lock Account' or 'Deactivate' first.");
+      return;
+    }
+    
     if (!confirm("Are you sure you want to delete this customer? This action cannot be undone."))
       return;
     try {
@@ -483,15 +491,7 @@ export default function AdminCustomerListPage() {
             Manage customer information and status
           </p>
         </div>
-        <Button
-          onClick={() => setIsCreateModalOpen(true)}
-          className="flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white"
-        >
-          <Plus className="w-4 h-4" />
-          Create Account
-        </Button>
-      </div>
-
+        </div>
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white rounded-lg border border-gray-200 p-4">
@@ -520,6 +520,15 @@ export default function AdminCustomerListPage() {
           </p>
         </div>
       </div>
+
+      {/* Create Customer Modal Trigger */}
+      <CreateCustomerForm
+        franchiseId={user?.franchiseId || ""}
+        onSuccess={() => {
+          setCurrentPage(1);
+          setRefreshTrigger((prev) => prev + 1);
+        }}
+      />
 
       {/* Filters & Search */}
       <div className="bg-white rounded-lg border border-gray-200 p-4 space-y-4">
@@ -659,7 +668,7 @@ export default function AdminCustomerListPage() {
                               label: "View",
                               onClick: () =>
                                 navigate(
-                                  `/admin/customers/${customer.id}/view`,
+                                  `/admin/users/${customer.id}/view`,
                                   { state: { customer } }
                                 ),
                               type: "detail",
@@ -669,7 +678,7 @@ export default function AdminCustomerListPage() {
                               label: "Edit",
                               onClick: () =>
                                 navigate(
-                                  `/admin/customers/${customer.id}/edit`,
+                                  `/admin/users/${customer.id}/edit`,
                                   { state: { customer } }
                                 ),
                               type: "detail",
@@ -716,7 +725,7 @@ export default function AdminCustomerListPage() {
                               label: "Delete",
                               onClick: () => handleDeleteClick(customer.id),
                               type: "danger",
-                              disabled: isActionLoading,
+                              disabled: isActionLoading || customer.status === "ACTIVE",
                             },
                           ]}
                         />
@@ -793,17 +802,6 @@ export default function AdminCustomerListPage() {
         )}
       </div>
 
-      {/* Create Customer Modal */}
-      <CreateCustomerModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        franchiseId={user?.franchiseId || ""}
-        onSuccess={() => {
-          setCurrentPage(1);
-          setRefreshTrigger((prev) => prev + 1);
-        }}
-      />
-
       {/* Change Role Modal */}
       <ChangeRoleModal
         isOpen={isChangeRoleModalOpen}
@@ -813,11 +811,12 @@ export default function AdminCustomerListPage() {
         }}
         customerId={selectedCustomer?.id || ""}
         customerName={selectedCustomer?.name || ""}
-        currentRole={selectedCustomer?.roleName || "CUSTOMER"}
+        currentRole={selectedCustomer?.role || "CUSTOMER"}
         onSuccess={() => {
           // Reload customers list after role change
           if (user) {
             setCurrentPage(1);
+            setRefreshTrigger((prev) => prev + 1);
           }
         }}
       />

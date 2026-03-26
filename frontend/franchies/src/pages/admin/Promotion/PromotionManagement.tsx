@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import promotionService from '../../../services/PromotionService';
 import type { Promotion, CreatePromotionRequest } from '../../../types/Promotion';
+import { DiscountType } from '../../../types/coupon';
 import './PromotionManagement.css';
 
 interface PromotionFormData {
   franchiseId: string;
   name: string;
   description: string;
-  discountType: string;
+  discountType: string; // Use string for form handling, convert to enum when submitting
   startDate: string;
   endDate: string;
 }
@@ -20,6 +21,33 @@ const FRANCHISE_OPTIONS = [
 const getFranchiseLabel = (franchiseId: string) => {
   const match = FRANCHISE_OPTIONS.find((item) => item.id === franchiseId);
   return match?.label || `Franchise #${franchiseId}`;
+};
+
+const getDiscountTypeLabel = (type?: DiscountType): string => {
+  if (!type) return 'N/A';
+  switch (type) {
+    case DiscountType.PERCENT:
+      return 'Phần trăm (%)';
+    case DiscountType.FIXED_AMOUNT:
+      return 'Cố định (₫)';
+    case DiscountType.POINT_DISCOUNT:
+      return 'Giảm điểm';
+    default:
+      return type;
+  }
+};
+
+const convertStringToDiscountType = (value: string): DiscountType => {
+  switch (value) {
+    case DiscountType.PERCENT:
+      return DiscountType.PERCENT;
+    case DiscountType.FIXED_AMOUNT:
+      return DiscountType.FIXED_AMOUNT;
+    case DiscountType.POINT_DISCOUNT:
+      return DiscountType.POINT_DISCOUNT;
+    default:
+      return DiscountType.PERCENT; // default fallback
+  }
 };
 
 function unwrapList<T>(payload: unknown): T[] {
@@ -171,8 +199,11 @@ const PromotionManagement: React.FC = () => {
     }
     
     // 4. Validate Discount Type
-    if (!formData.discountType || formData.discountType.trim().length === 0) {
-      errors.push('Loại giảm giá không được để trống');
+    const validDiscountTypes = Object.values(DiscountType);
+    if (!formData.discountType) {
+      errors.push('Vui lòng chọn loại giảm giá');
+    } else if (!validDiscountTypes.includes(formData.discountType as DiscountType)) {
+      errors.push('Loại giảm giá không hợp lệ');
     }
     
     // 5. Validate Dates
@@ -236,7 +267,7 @@ const PromotionManagement: React.FC = () => {
         franchiseId: formData.franchiseId,
         name: formData.name.trim(),
         description: formData.description.trim(),
-        discountType: formData.discountType.trim(),
+        discountType: convertStringToDiscountType(formData.discountType.trim()),
         startDate: start.toISOString(),
         endDate: end.toISOString(),
       };
@@ -305,7 +336,7 @@ const PromotionManagement: React.FC = () => {
     }
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     
     const newFormData = {
@@ -625,7 +656,7 @@ const PromotionManagement: React.FC = () => {
                     <div className="promotion-description">{promotion.description}</div>
                   </td>
                   <td>
-                    <span className="discount-badge discount-type">{promotion.discountType || 'N/A'}</span>
+                    <span className="discount-badge discount-type">{getDiscountTypeLabel(promotion.discountType)}</span>
                   </td>
                   <td>
                     <select
@@ -765,14 +796,17 @@ const PromotionManagement: React.FC = () => {
 
                   <div className="form-group">
                     <label>Loại Giảm Giá *</label>
-                    <input
-                      type="text"
+                    <select
                       name="discountType"
                       value={formData.discountType}
                       onChange={handleInputChange}
                       required
-                      placeholder="VD: percentage, fixed"
-                    />
+                    >
+                      <option value="">-- Chọn loại giảm giá --</option>
+                      <option value={DiscountType.PERCENT}>Phần trăm (%)</option>
+                      <option value={DiscountType.FIXED_AMOUNT}>Cố định (₫)</option>
+                      <option value={DiscountType.POINT_DISCOUNT}>Giảm điểm</option>
+                    </select>
                     <small className="form-hint">Loại khuyến mãi áp dụng</small>
                   </div>
 
@@ -901,7 +935,7 @@ const PromotionManagement: React.FC = () => {
                 <div className="detail-block">
                   <label>Loại Promotion</label>
                   <p>
-                    <span className="discount-badge">{selectedPromotion.discountType || 'N/A'}</span>
+                    <span className="discount-badge">{getDiscountTypeLabel(selectedPromotion.discountType)}</span>
                   </p>
                 </div>
                 <div className="detail-block">
@@ -1014,7 +1048,7 @@ const PromotionManagement: React.FC = () => {
                     {promotionCoupons.map((coupon: any) => (
                       <tr key={coupon.id}>
                         <td><span className="code-badge">{coupon.code}</span></td>
-                        <td>{coupon.discountType}</td>
+                        <td>{getDiscountTypeLabel(coupon.discountType)}</td>
                         <td>{coupon.discountValue}</td>
                         <td>{coupon.usedCount || 0}/{coupon.usageLimit}</td>
                         <td>

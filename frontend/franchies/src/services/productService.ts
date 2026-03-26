@@ -251,7 +251,7 @@ export async function checkBackendHealth() {
 
   try {
     // Test basic connectivity
-    const response = await http('/products?page=0&size=1', { skipAuth: true });
+    await http('/products?page=0&size=1', { skipAuth: true });
     console.log('✅ Backend service is responsive');
     return { status: 'healthy', message: 'Backend service is running' };
   } catch (error: any) {
@@ -261,19 +261,19 @@ export async function checkBackendHealth() {
       return {
         status: 'error',
         message: 'Backend service is running but database connection failed',
-        details: 'Check PostgreSQL database connection'
+        details: 'Check PostgreSQL database connection',
       };
     } else if (error?.status === 0 || !error?.status) {
       return {
         status: 'error',
         message: 'Cannot connect to backend service',
-        details: 'Check if product-service is running on port 8181'
+        details: 'Check if product-service is running on port 8181',
       };
     } else {
       return {
         status: 'error',
         message: `Backend responded with error: ${error?.status}`,
-        details: error?.message || 'Unknown error'
+        details: error?.message || 'Unknown error',
       };
     }
   }
@@ -285,7 +285,7 @@ export async function testProductEndpoints() {
 
   const tests = [
     { name: 'Products List', endpoint: '/products?page=0&size=5' },
-    { name: 'Product Categories', endpoint: '/products/menu' }
+    { name: 'Product Categories', endpoint: '/products/menu' },
   ];
 
   const results = [];
@@ -302,10 +302,30 @@ export async function testProductEndpoints() {
         name: test.name,
         status: 'FAIL',
         error: error?.message,
-        statusCode: error?.status
+        statusCode: error?.status,
       });
     }
   }
 
   return results;
 }
+
+export async function updateProductImage(
+  id: string,
+  imageUrl: string,
+): Promise<any> {
+  try {
+    return await http(`${API_BASE}/${id}/image`, {
+      method: 'PUT',
+      body: JSON.stringify({ imageUrl }),
+    });
+  } catch (error: any) {
+    const errMsg =
+      error?.response?.data?.message ||
+      error?.response?.data?.error ||
+      error?.message ||
+      'Update product image failed';
+    throw new Error(errMsg);
+  }
+}
+

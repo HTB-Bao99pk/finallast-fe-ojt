@@ -11,6 +11,7 @@ import MyOrder from "../pages/customer/MyOrderPage";
 import NearbyStores from "../pages/customer/NerbyStores";
 import RewardOffer from "../pages/customer/RewardOffer";
 import CouponPage from "../pages/customer/coupon/CouponPage";
+import AppliedCouponsPage from "../pages/customer/coupon/AppliedCouponsPage";
 import RedeemHistory from "../pages/customer/redeem/RedeemHistory";
 import TrackDelivery from "../pages/customer/TrackDelivery";
 import StaffScanPage from "../pages/staff/ScanQR/StaffScanQR";
@@ -22,6 +23,7 @@ import PromotionManagement from "../pages/admin/Promotion/PromotionManagement";
 import LoyaltyPage from "../pages/admin/LoyaltyPage";
 import RewardPage from "../pages/admin/Reward/RewardPage";
 import AdminCustomerListPage from "../pages/admin/customer/AdminCustomerListPage";
+import AdminCustomerDetailPage from "../pages/admin/customer/AdminCustomerDetailPage";
 import Forbidden from "../pages/Forbidden";
 import AdminLayout from "../layouts/admin/AdminLayout";
 import CustomerLayout from "../layouts/customer/CustomerLayout";
@@ -31,6 +33,8 @@ import UserRoute from "./UserRoute";
 import { Login } from "../pages/auth/Login";
 import { ForgotPassword } from "../pages/auth/ForgotPassword";
 import { Register } from "../pages/auth/Register";
+import { VerifyOTP } from "../pages/auth/VerifyOPT";
+import { ResetPassword } from "../pages/auth/ResetPassword";
 import ContractList from "../pages/admin/contract/ContractList";
 import { ContractDetail } from "../pages/admin/contract/ContractDetail";
 import { FranchiseList } from "../pages/admin/franchise/FranchiseList";
@@ -79,6 +83,7 @@ import StaffScheduleView from "../pages/staff/StaffScheduleView";
 import StaffAttendanceView from "../pages/staff/StaffAttendanceView";
 import StaffReportView from "../pages/staff/StaffReportView";
 import OrderCODPage from "../pages/staff/OrderCODPage";
+import { OrderManagement } from "../pages/admin/OrderManagement";
 import ProductPage from "../pages/admin/Product/ProductPage";
 import ProductDetail from "../pages/admin/Product/ProductDetail";
 import CreateProduct from "../pages/admin/Product/CreateProduct";
@@ -105,6 +110,8 @@ const MainRoute: React.FC = () => {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/verify-otp" element={<VerifyOTP />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
       </Route>
 
       <Route path="/403" element={<Forbidden />} />
@@ -137,6 +144,7 @@ const MainRoute: React.FC = () => {
           <Route path="nearby-stores" element={<NearbyStores />} />
           <Route path="reward-offers" element={<RewardOffer />} />
           <Route path="coupons" element={<CouponPage />} />
+          <Route path="applied-coupons" element={<AppliedCouponsPage />} />
           <Route path="membership" element={<MemberShip />} />
           <Route path="redeem-history" element={<RedeemHistory />} />
           <Route path="notifications" element={<NotificationPage />} />
@@ -178,12 +186,15 @@ const MainRoute: React.FC = () => {
           <Route path="products/:id" element={<ProductDetail />} />
           <Route path="products/update/:id" element={<UpdateProduct />} />
           <Route path="products/create" element={<CreateProduct />} />
+          <Route path="orders" element={<OrderManagement />} />
           <Route path="coupons" element={<CouponManagement />} />
           <Route path="promotions" element={<PromotionManagement />} />
           <Route path="loyalty" element={<LoyaltyPage />} />
           <Route path="rewards" element={<RewardPage />} />
           <Route path="redeem" element={<RedemptionHistory />} />
           <Route path="users" element={<AdminCustomerListPage />} />
+          <Route path="users/:customerId/edit" element={<AdminCustomerDetailPage />} />
+          <Route path="users/:customerId/view" element={<AdminCustomerDetailPage />} />
           <Route path="reports" element={<ReportManagerment />} />
           <Route path="notification" element={<Notification />} />
         </Route>
@@ -215,6 +226,7 @@ const MainRoute: React.FC = () => {
           <Route path="shifts/create" element={<CreateShift />} />
           <Route path="shifts/update/:id" element={<UpdateShift />} />
           <Route path="shifts/:id/assign" element={<AssignStaff />} />
+          <Route path="assign-staff" element={<AssignStaff />} />
           <Route path="attendance" element={<Attendance />} />
           <Route path="attendance/report" element={<AttendanceReport />} />
           <Route path="attendance/history" element={<StaffAttendanceHistory />} />

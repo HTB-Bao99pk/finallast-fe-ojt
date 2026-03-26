@@ -9,6 +9,7 @@ import {
   createItem,
   deleteItem,
 } from "@/services/warehouseService";
+import { UNIT_OPTIONS, normalizeWarehouseUnit } from "@/utils/unit";
 import "@/assets/css/warehouseItemPage.css";
 
 const Item = () => {
@@ -58,6 +59,7 @@ const Item = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [items, setItems] = useState<any[]>([]);
+  const [units, setUnits] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -72,6 +74,7 @@ const Item = () => {
     name: "",
     categoryId: "",
     quantity: 0,
+    unit: "GRAM",
     price: 0,
     supplierName: "",
     status: "ACTIVE",
@@ -139,6 +142,7 @@ const Item = () => {
         name: item.name,
         categoryId: cat?.id || "",
         quantity: item.quantity,
+        unit: normalizeWarehouseUnit(item.unit, "GRAM"),
         price: item.price,
         supplierName: item.supplierName || "",
         status: item.status,
@@ -152,6 +156,7 @@ const Item = () => {
         name: "",
         categoryId: "",
         quantity: 0,
+        unit: "GRAM",
         price: 0,
         supplierName: "",
         status: "ACTIVE",
@@ -181,7 +186,11 @@ const Item = () => {
 
   const handleSubmit = async () => {
     try {
-      const payload = { ...formData, categoryId: Number(formData.categoryId) };
+      const payload = {
+        ...formData,
+        categoryId: Number(formData.categoryId),
+        unit: normalizeWarehouseUnit(formData.unit, "GRAM"),
+      };
       let itemId = editingItem?.id;
       if (editingItem) {
         await updateItem(itemId, payload);
@@ -311,6 +320,7 @@ const Item = () => {
                     <span className={item.quantity === 0 ? "text-danger" : ""}>
                       {item.quantity}
                     </span>
+                    <span>{" " + item.unit.toLowerCase()}</span>
                   </p>
                   <div className="card-footer-btns">
                     <button
@@ -412,13 +422,35 @@ const Item = () => {
                 </div>
               </div>
               <label>Supplier</label>
-              <input
-                type="text"
-                value={formData.supplierName}
-                onChange={(e) =>
-                  setFormData({ ...formData, supplierName: e.target.value })
-                }
-              />
+              <div className="form-row-2">
+                <div>
+                  <input
+                    type="text"
+                    value={formData.supplierName}
+                    onChange={(e) =>
+                      setFormData({ ...formData, supplierName: e.target.value })
+                    }
+                  />
+                </div>
+                <div>
+                  <label>Unit</label>
+                  <select
+                    value={formData.unit}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        unit: normalizeWarehouseUnit(e.target.value, "GRAM"),
+                      })
+                    }
+                  >
+                    {UNIT_OPTIONS.map((unit) => (
+                      <option key={unit} value={unit}>
+                        {unit}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
               <div className="image-edit-container">
                 <label>Images</label>
@@ -478,4 +510,3 @@ const Item = () => {
 };
 
 export default Item;
-

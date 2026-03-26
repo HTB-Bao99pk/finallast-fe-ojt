@@ -1,7 +1,12 @@
 import { http } from '../utils/axiosClient';
 
-export async function getShiftsByDate(date: string) {
-  return http(`/shifts?date=${date}`);
+// Đã thêm branchId vào tham số và URL
+export async function getShiftsByDate(date: string, branchId?: string) {
+  let url = `/shifts?date=${encodeURIComponent(date)}`;
+  if (branchId !== undefined && branchId !== null && branchId.trim() !== "") {
+    url += `&branchId=${encodeURIComponent(branchId)}`;
+  }
+  return http(url);
 }
 
 export async function getShiftById(id: string) {

@@ -2,7 +2,12 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Building2, Eye, Edit2, FileText, Settings, Globe, ChevronUp, ChevronDown, X, AlertTriangle, Power, Ban, CheckCircle, Users, } from 'lucide-react';
 import franchiseService from '@/services/franchiseService';
-import { FranchiseStatusBadge, OnboardingStatusBadge } from '@/components/franchise/FranchiseBadges';
+import {
+  FranchiseStatusBadge,
+  OnboardingStatusBadge,
+  normalizeFranchiseStatus,
+  normalizeOnboardingStatus,
+} from '@/components/franchise/FranchiseBadges';
 // ── Mock Data ─────────────────────────────────────────────────────────────────
 // Removed specific mock entries per request; keep an empty MOCK placeholder
 const MOCK: any[] = [];
@@ -262,7 +267,7 @@ export function FranchiseList() {
         setError('');
         try {
             const resp = await franchiseService.getAll();
-            const list = resp?.data ?? resp;
+            const list = resp?.data?.content ?? resp?.content ?? resp?.data ?? resp;
             if (mounted && Array.isArray(list)) setFranchises(list);
           } catch (err) {
           setError(err.message || 'Failed to load franchises');
@@ -273,32 +278,42 @@ export function FranchiseList() {
       load();
       return () => { mounted = false; };
     }, []);
-    const filtered = useMemo(() => {
+
+    const normalizedFranchises = useMemo(() => {
       const source = franchises.length ? franchises : MOCK;
-      let list = [...source];
-      if (search)
-        list = list.filter(f => f.franchiseName.toLowerCase().includes(search.toLowerCase()) || f.franchiseCode.toLowerCase().includes(search.toLowerCase()));
+      return source.map((fr) => ({
+        ...fr,
+        normalizedStatus: normalizeFranchiseStatus(fr?.status),
+        normalizedOnboardingStatus: normalizeOnboardingStatus(fr?.onboardingStatus),
+      }));
+    }, [franchises]);
+
+    const filtered = useMemo(() => {
+      let list = [...normalizedFranchises];
+      if (search) {
+        const keyword = search.toLowerCase();
+        list = list.filter(f => String(f?.franchiseName ?? '').toLowerCase().includes(keyword) || String(f?.franchiseCode ?? '').toLowerCase().includes(keyword));
+      }
       if (statusFilter !== 'ALL')
-        list = list.filter(f => f.status === statusFilter);
+        list = list.filter(f => f.normalizedStatus === statusFilter);
       list.sort((a, b) => {
-        const av = a[sortKey] ?? '';
-        const bv = b[sortKey] ?? '';
+        const av = sortKey === 'status' ? a.normalizedStatus : a[sortKey] ?? '';
+        const bv = sortKey === 'status' ? b.normalizedStatus : b[sortKey] ?? '';
         return sortDir === 'asc' ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
       });
       return list;
-    }, [search, statusFilter, sortKey, sortDir, franchises]);
+    }, [search, statusFilter, sortKey, sortDir, normalizedFranchises]);
     const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
     const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     const statusCounts = useMemo(() => {
-      const source = franchises.length ? franchises : MOCK;
       return {
-        ALL: source.length,
-        ACTIVE: source.filter(f => f.status === 'ACTIVE').length,
-        PENDING: source.filter(f => f.status === 'PENDING').length,
-        SUSPENDED: source.filter(f => f.status === 'SUSPENDED').length,
-        INACTIVE: source.filter(f => f.status === 'INACTIVE').length,
+        ALL: normalizedFranchises.length,
+        ACTIVE: normalizedFranchises.filter(f => f.normalizedStatus === 'ACTIVE').length,
+        PENDING: normalizedFranchises.filter(f => f.normalizedStatus === 'PENDING').length,
+        SUSPENDED: normalizedFranchises.filter(f => f.normalizedStatus === 'SUSPENDED').length,
+        INACTIVE: normalizedFranchises.filter(f => f.normalizedStatus === 'INACTIVE').length,
       };
-    }, [franchises]);
+    }, [normalizedFranchises]);
     return (<div className="space-y-6">
       {loading && (<div className="p-3 text-sm text-gray-600">Loading franchises…</div>)}
       {error && (<div className="p-3 text-sm text-red-600">{error}</div>)}
@@ -364,11 +379,11 @@ export function FranchiseList() {
                       <span className="flex items-center gap-1"><Globe className="w-3.5 h-3.5"/>{fr.region}</span>
                     </td>
                     <td className="py-3 px-4">
-                      <FranchiseStatusBadge status={fr.status} />
+                      <FranchiseStatusBadge status={fr.normalizedStatus} />
                     </td>
                     <td className="py-3 px-4 text-gray-500 text-xs">{fr.updatedAt}</td>
                     <td className="py-3 px-4">
-                      <OnboardingStatusBadge status={fr.onboardingStatus} />
+                      <OnboardingStatusBadge status={fr.normalizedOnboardingStatus} />
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center justify-center gap-1">
@@ -378,10 +393,10 @@ export function FranchiseList() {
                         <button title="Edit" className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors">
                           <Edit2 className="w-4 h-4 text-gray-500"/>
                         </button>
-                        {fr.status !== 'ACTIVE' && (<button onClick={() => setActivateTarget(fr)} title="Activate" className="p-1.5 hover:bg-green-50 rounded-lg transition-colors">
+                        {fr.normalizedStatus !== 'ACTIVE' && (<button onClick={() => setActivateTarget(fr)} title="Activate" className="p-1.5 hover:bg-green-50 rounded-lg transition-colors">
                             <Power className="w-4 h-4 text-green-600"/>
                           </button>)}
-                        {fr.status === 'ACTIVE' && (<button onClick={() => setSuspendTarget(fr)} title="Suspend" className="p-1.5 hover:bg-red-50 rounded-lg transition-colors">
+                        {fr.normalizedStatus === 'ACTIVE' && (<button onClick={() => setSuspendTarget(fr)} title="Suspend" className="p-1.5 hover:bg-red-50 rounded-lg transition-colors">
                             <Ban className="w-4 h-4 text-red-500"/>
                           </button>)}
                         <button onClick={() => navigate(`/admin/franchise-detail?id=${fr.franchiseId}&tab=contracts`)} title="View Contracts" className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors">
@@ -421,4 +436,3 @@ export function FranchiseList() {
       {suspendTarget && <SuspendDialog franchise={suspendTarget} onClose={() => setSuspendTarget(null)}/>}
     </div>);
 }
-

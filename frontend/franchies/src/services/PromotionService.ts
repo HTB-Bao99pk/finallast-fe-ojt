@@ -1,4 +1,5 @@
 import { apiUtils } from "../api/axios";
+import type { Promotion, CreatePromotionRequest } from "../types/Promotion";
 import {
   PROMOTION_BASE_URL,
   PROMOTION_GET_ALL,
@@ -15,34 +16,6 @@ import {
   PROMOTION_DASHBOARD_URL
 } from "../constants/apiEndPoints";
 import type { ApiResponse } from "../types/ApiResponse";
-
-/**
- * Promotion entity từ backend
- */
-export interface Promotion {
-  id: number;
-  franchiseId: string;
-  name: string;
-  description: string;
-  status: "DRAFT" | "ACTIVE" | "INACTIVE" | "EXPIRED";
-  startDate: string;
-  endDate: string;
-  discountType?: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-/**
- * Request để tạo promotion mới
- */
-export interface CreatePromotionRequest {
-  franchiseId: string;
-  name: string;
-  description?: string;
-  discountType?: string;
-  startDate: string;
-  endDate: string;
-}
 
 /**
  * Promotion Service - Xử lý các request liên quan đến promotions

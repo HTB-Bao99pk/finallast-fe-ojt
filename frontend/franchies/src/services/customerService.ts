@@ -9,7 +9,6 @@ import {
   ADMIN_CUSTOMER_LOCK_URL,
   ADMIN_CUSTOMER_UNLOCK_URL,
   ADMIN_CUSTOMER_STATUS_URL,
-  CUSTOMER_UPDATE_DETAILS_URL,
 } from "../constants/apiEndPoints";
 import type {
   Customer,
@@ -48,12 +47,14 @@ export const searchCustomers = async (
     const payload: Record<string, any> = {
       name: searchParams.name || "",
       email: searchParams.email || "",
-      phone: searchParams.phone || "",
-      page: (searchParams.page || 1) - 1, // Backend 0-indexed, frontend 1-indexed
+      page: (searchParams.page || 1) - 1,
       size: searchParams.size || 10,
       sortBy: searchParams.sortBy || "createdAt",
       sortDir: searchParams.sortDir || "DESC",
     };
+    if (searchParams.phone && searchParams.phone.trim()) {
+      payload.phone = searchParams.phone;
+    }
     
     // Only include status if it has a value
     if (searchParams.status && searchParams.status !== "") {
@@ -183,7 +184,7 @@ export const updateCustomerProfile = async (
 ): Promise<ApiResponse<Customer>> => {
   try {
     const response = await api.put(
-      CUSTOMER_UPDATE_DETAILS_URL(customerId),
+      ADMIN_CUSTOMER_PROFILE_URL(customerId),
       {
         name: data.name,
         phone: data.phone,
@@ -359,9 +360,7 @@ export const updateCustomerInfo = async (customerId: string, data: any) => {
       name: data.name || "",
       phone: data.phone || "",
       address: data.address || "",
-      email: data.email,
-      marketingOptin: data.marketingOptin,
-      franchiseId: data.franchiseId,
+      status: data.status || "ACTIVE",
     });
   } catch (error) {
     console.error("Error updating customer information from API, fallback to mock:", error);
@@ -431,9 +430,8 @@ export const getCurrentCustomerProfile = async (userId: string) => {
   }
 
   const mock = await getMockCustomerById(userId);
-  const mockCustomer = (mock as any)?.data?.customer ?? (mock as any)?.data;
-  if (mockCustomer) {
-    return { data: mockCustomer };
+  if (mock?.data) {
+    return { data: mock.data };
   }
 
   return {
@@ -612,4 +610,3 @@ export const getCustomerPreferences = async (customerId: any) => {
 export const updateCustomerPreferences = async (_customerId: any, _preferences: any) => {
   return { data: { success: true, message: "Preferences updated" } };
 };
-// temp change

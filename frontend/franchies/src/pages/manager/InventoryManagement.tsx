@@ -19,6 +19,7 @@ const badgeClassByStatus: Record<string, string> = {
 };
 
 const selectableItemStatuses = new Set(["ACTIVE", "AVAILABLE"]);
+const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
 
 export function InventoryManagement() {
   const { user, accessToken } = useAuth();
@@ -181,6 +182,10 @@ export function InventoryManagement() {
       setErrorMessage("Quantity phai lon hon 0.");
       return;
     }
+    if (selectedItem && quantity > (selectedItem.quantity ?? 0)) {
+      setErrorMessage("Quantity không được vượt quá Available Stock.");
+      return;
+    }
 
     setIsSubmitting(true);
     setErrorMessage("");
@@ -190,9 +195,10 @@ export function InventoryManagement() {
         requestType: "IMPORT",
         status: "PENDING",
         franchiseId,
-        supplierId: 0,
+        supplierId: ZERO_UUID,
         quantity,
         itemName: selectedItem.name,
+        unit: selectedItem.unit,
         totalPrice,
       });
 
@@ -386,7 +392,7 @@ export function InventoryManagement() {
                 <option value="">Select item</option>
                 {warehouseItems.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.name} - stock {item.quantity} - price {item.price}
+                    {item.name} ({item.unit}) - stock {item.quantity} - price {item.price}
                   </option>
                 ))}
               </select>
@@ -407,9 +413,29 @@ export function InventoryManagement() {
                 type="number"
                 min={1}
                 value={quantity}
-                onChange={(e) => setQuantity(Number(e.target.value))}
+                onChange={(e) => {
+                  const val = Number(e.target.value) || 0;
+                  if (val < 1) {
+                    setQuantity(1);
+                    setErrorMessage("Quantity phải lớn hơn 0.");
+                    return;
+                  }
+
+                  const available = selectedItem?.quantity ?? 0;
+                  if (selectedItem && val > available) {
+                    setQuantity(available);
+                    setErrorMessage("Quantity không được vượt quá Available Stock.");
+                    return;
+                  }
+
+                  setErrorMessage("");
+                  setQuantity(val);
+                }}
                 className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
               />
+              {errorMessage ? (
+                <p className="mt-1 text-sm text-red-600">{errorMessage}</p>
+              ) : null}
             </div>
             <div className="rounded-lg bg-gray-50 p-3">
               <p className="text-xs text-gray-500">Available Stock</p>
@@ -444,8 +470,8 @@ export function InventoryManagement() {
               <AlertTriangle className="h-3.5 w-3.5" />
               Backend contract note
             </div>
-            Field <span className="font-mono">supplierId</span> dang duoc dung tam de gui{" "}
-            <span className="font-mono">selectedWarehouseId</span> theo API hien tai.
+            Field <span className="font-mono">supplierId</span> dang gui placeholder{" "}
+            <span className="font-mono">{ZERO_UUID}</span> cho luong franchise - warehouse.
           </div>
         </div>
       ) : null}

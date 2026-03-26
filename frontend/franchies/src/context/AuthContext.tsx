@@ -2,14 +2,25 @@
 import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { http } from '../api/axios';
 import { CUSTOMER_ENGAGEMENT_REGISTER_URL } from '../constants/apiEndPoints';
-import { getRoleFromToken, parseLoginResponse, clearAuthStorage } from '../utils/authHelpers';
+import { decodeJwtPayload, getRoleFromToken, parseLoginResponse, clearAuthStorage } from '../utils/authHelpers';
+import { logout as logoutAPI } from '../services/authService';
 
 type AuthUser = {
   id?: string | number | null;
+  supplierId?: string | number | null;
+  supplierStatus?: string | null;
   staffId?: string | number | null;
   username?: string;
   role?: string;
+  franchiseId?: string | null; // <-- ĐÃ THÊM FRANCHISE ID
   raw?: Record<string, unknown>;
+};
+
+type SupplierAccountLookup = {
+  id?: string;
+  accountId?: string;
+  name?: string;
+  status?: string;
 };
 
 type AuthContextType = {
@@ -50,6 +61,107 @@ const pickBoolean = (...values: unknown[]): boolean | null => {
     }
   }
   return null;
+};
+
+const normalizeRoleName = (role: unknown): string =>
+  String(role || '')
+    .toUpperCase()
+    .replace(/^ROLE_/, '');
+
+const BLOCKED_SUPPLIER_STATUSES = new Set([
+  'REJECTED',
+  'SUSPENDED',
+  'DELETED',
+  'INACTIVE',
+]);
+
+const loadSupplierAccountProfile = async (accessToken: string | null): Promise<SupplierAccountLookup> => {
+  const claims = decodeJwtPayload(accessToken);
+  const userId = pickString(claims?.userId);
+
+  if (!userId) {
+    throw new Error('Không thể xác định tài khoản supplier từ token đăng nhập.');
+  }
+
+  const response = await http.get(`/api/suppliers/account/${encodeURIComponent(userId)}`, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'X-Skip-Auth': 'true',
+      'X-Skip-401-Redirect': 'true',
+    },
+  });
+
+  const payload =
+    (response && typeof response === 'object' && 'data' in response
+      ? (response as { data?: unknown }).data
+      : response) ?? {};
+
+  const payloadRecord = toRecord(payload);
+  const supplier = (
+    payloadRecord.result ??
+    payloadRecord.data ??
+    payload
+  ) as SupplierAccountLookup;
+
+  const accountId = pickString(supplier?.accountId);
+  const status = normalizeRoleName(supplier?.status);
+
+  if (!accountId || accountId !== userId) {
+    throw new Error('Tài khoản supplier không hợp lệ. Vui lòng liên hệ quản trị viên.');
+  }
+
+  if (status !== 'APPROVED') {
+    throw new Error('Tài khoản supplier chưa được phê duyệt. Bạn chưa thể đăng nhập.');
+  }
+
+  return supplier;
+};
+
+const resolveSupplierProfileForSession = async (
+  accessToken: string | null
+): Promise<SupplierAccountLookup> => {
+  const claims = decodeJwtPayload(accessToken);
+  const userId = pickString(claims?.userId);
+
+  if (!userId) {
+    throw new Error('KhÃ´ng thá»ƒ xÃ¡c Ä‘á»‹nh tÃ i khoáº£n supplier tá»« token Ä‘Äƒng nháº­p.');
+  }
+
+  const response = await http.get(`/api/suppliers/account/${encodeURIComponent(userId)}`, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'X-Skip-Auth': 'true',
+      'X-Skip-401-Redirect': 'true',
+    },
+  });
+
+  const payload =
+    (response && typeof response === 'object' && 'data' in response
+      ? (response as { data?: unknown }).data
+      : response) ?? {};
+
+  const payloadRecord = toRecord(payload);
+  const supplier = (
+    payloadRecord.result ??
+    payloadRecord.data ??
+    payload
+  ) as SupplierAccountLookup;
+
+  const accountId = pickString(supplier?.accountId);
+  const status = normalizeRoleName(supplier?.status);
+
+  if (!accountId || accountId !== userId) {
+    throw new Error('TÃ i khoáº£n supplier khÃ´ng há»£p lá»‡. Vui lÃ²ng liÃªn há»‡ quáº£n trá»‹ viÃªn.');
+  }
+
+  if (BLOCKED_SUPPLIER_STATUSES.has(status)) {
+    throw new Error('TÃ i khoáº£n supplier hiá»‡n khÃ´ng thá»ƒ truy cáº­p. Vui lÃ²ng liÃªn há»‡ quáº£n trá»‹ viÃªn.');
+  }
+
+  return {
+    ...supplier,
+    status,
+  };
 };
 
 // Re-export types for backward compatibility
@@ -187,25 +299,44 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
 
       const decodedRole = getRoleFromToken(access);
       const username = (apiUser?.name || apiUser?.username || apiUser?.email || '') as string;
-      const userObj: AuthUser = {
-        id: apiUser?.id as string | number | null,
-        staffId: (apiUser?.staffId ?? apiUser?.id) as string | number | null,
-        username,
-        role: decodedRole,
-        raw: (resp && typeof resp === 'object' && 'data' in resp ? (resp as Record<string, unknown>)?.data : null) as Record<string, unknown> | null ?? {},
-      };
-
+      
       const userId = pickString(
         userPayload.id,
         userPayload.userId,
         nestedUser.id,
         nestedUser.userId,
       );
+      
       const franchiseId = pickString(
         userPayload.franchiseId,
         nestedUser.franchiseId,
         rawPayload.franchiseId,
       );
+
+      const userObj: AuthUser = {
+        id: apiUser?.id as string | number | null,
+        supplierId: null,
+        supplierStatus: null,
+        staffId: (apiUser?.staffId ?? apiUser?.id) as string | number | null,
+        username,
+        role: decodedRole,
+        franchiseId: franchiseId || null,
+        raw: (resp && typeof resp === 'object' && 'data' in resp ? (resp as Record<string, unknown>)?.data : null) as Record<string, unknown> | null ?? {},
+      };
+
+      if (normalizeRoleName(decodedRole) === 'SUPPLIER') {
+        const supplierProfile = await resolveSupplierProfileForSession(access);
+        const supplierId = pickString(supplierProfile.id);
+        const supplierStatus = pickString(supplierProfile.status);
+        if (supplierId) {
+          userObj.supplierId = supplierId;
+          userObj.staffId = supplierId;
+        }
+        if (supplierStatus) {
+          userObj.supplierStatus = supplierStatus;
+        }
+      }
+
       const isFirstLogin = pickBoolean(
         userPayload.isFirstLogin,
         nestedUser.isFirstLogin,
@@ -234,7 +365,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
           }
         } catch (syncError) {
           console.error('[AuthContext.login] Customer engagement sync failed:', syncError);
-          // throw new Error('Lỗi hệ thống. Vui lòng thử lại sau');
+          throw new Error('Lỗi hệ thống. Vui lòng thử lại sau');
         }
       }
 
@@ -244,7 +375,18 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     [attemptLogin, storeAuthData]
   );
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    // Call logout API first if we have an access token
+    if (accessToken) {
+      try {
+        await logoutAPI(accessToken);
+        console.log('[AuthContext.logout] Successfully called logout API');
+      } catch (error) {
+        console.error('[AuthContext.logout] Error calling logout API:', error);
+        // Continue with local cleanup even if API call fails
+      }
+    }
+
     setAccessToken(null);
     setRefreshToken(null);
     setUser(null);
@@ -263,7 +405,14 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     } catch (e) {
       console.error('Failed to clear Authorization header:', e);
     }
-  }, []);
+
+    try {
+      document.cookie = 'auth_token=; Max-Age=0; path=/';
+      document.cookie = 'refresh_token=; Max-Age=0; path=/';
+    } catch {
+      // ignore
+    }
+  }, [accessToken]);
 
   const authValue = useMemo(
     () => ({

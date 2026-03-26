@@ -28,7 +28,7 @@ import {
   lockCustomerAccount,
   unlockCustomerAccount,
   changeCustomerStatus,
-} from "../../../services/CustomerService";
+} from "../../../services/customerService";
 import type { Customer, AuditLogEntry, Order } from "../../../types/customer";
 
 export default function AdminCustomerDetailPage() {
@@ -267,7 +267,7 @@ export default function AdminCustomerDetailPage() {
       <div className="flex items-center justify-center p-12">
         <div className="text-center">
           <p className="text-gray-500 mb-4">Customer not found</p>
-          <Button onClick={() => navigate("/admin/customers")}>
+          <Button onClick={() => navigate("/admin/users")}>
             Back to List
           </Button>
         </div>
@@ -308,7 +308,7 @@ export default function AdminCustomerDetailPage() {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => navigate("/admin/customers")}
+          onClick={() => navigate("/admin/users")}
           className="flex items-center gap-2"
         >
           <ArrowLeft className="w-4 h-4" />

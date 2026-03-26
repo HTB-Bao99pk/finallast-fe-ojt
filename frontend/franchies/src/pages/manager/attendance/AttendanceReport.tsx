@@ -1,17 +1,15 @@
 ﻿import React, { useEffect, useState } from "react";
-import { BarChart3, Clock, RefreshCw, Award, TrendingDown, CalendarDays } from "lucide-react";
-import { http } from "../../../utils/axiosClient";
-
-async function getAttendanceReport(month, year) {
-    const q = new URLSearchParams();
-    if (month) q.append('month', parseInt(month, 10));
-    if (year) q.append('year', parseInt(year, 10));
-    return http(`/attendance-reports?${q.toString()}`);
-}
+import { BarChart3, Clock, RefreshCw, Award, TrendingDown, CalendarDays, AlertCircle } from "lucide-react";
+import { useAuth } from "../../../context/AuthContext";
+import { getAttendanceReport as getAttendanceReportApi } from "../../../services/attendanceService";
 
 export default function AttendanceReport() {
+    const { user } = useAuth();
+    const currentBranchId = user?.franchiseId || user?.raw?.franchiseId || "";
+
     const [reportData, setReportData] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     const getCurrentMonthStr = () => {
         const d = new Date();
@@ -21,19 +19,46 @@ export default function AttendanceReport() {
     const [selectedMonthStr, setSelectedMonthStr] = useState(getCurrentMonthStr());
 
     const loadReport = async () => {
+        if (!currentBranchId || !currentBranchId.trim()) {
+            console.warn("currentBranchId is empty or invalid:", { user, currentBranchId });
+            setError("Waiting for user authentication...");
+            setLoading(false);
+            return;
+        }
+
         setLoading(true);
+        setError(null);
         try {
             const [year, month] = selectedMonthStr.split('-');
-            const data = await getAttendanceReport(parseInt(month, 10), parseInt(year, 10));
-            setReportData(data || []);
-        } catch (error) {
+            console.log("Loading attendance report with params:", { month, year, branchId: currentBranchId });
+            const data = await getAttendanceReportApi({
+                month: parseInt(month, 10),
+                year: parseInt(year, 10),
+                branchId: currentBranchId
+            });
+            
+            // Handle both direct array and wrapped response
+            const report = data?.content || data?.result || (Array.isArray(data) ? data : []);
+            console.log("Attendance report loaded:", report);
+            setReportData(Array.isArray(report) ? report : []);
+        } catch (error: any) {
             console.error("Error loading report:", error);
+            setError(error?.response?.data?.message || error.message || "Failed to load attendance report");
+            setReportData([]);
         } finally {
             setLoading(false);
         }
     };
 
-    useEffect(() => { if (selectedMonthStr) loadReport(); }, [selectedMonthStr]);
+    useEffect(() => { 
+        if (selectedMonthStr && currentBranchId && currentBranchId.trim()) {
+            // Add small delay to ensure auth is fully loaded
+            const timer = setTimeout(() => {
+                loadReport();
+            }, 100);
+            return () => clearTimeout(timer);
+        }
+    }, [selectedMonthStr, currentBranchId]);
 
     const getCoverageColor = (pct) => {
         if (pct >= 95) return "bg-emerald-500";
@@ -51,6 +76,7 @@ export default function AttendanceReport() {
 
     return (
         <div className="space-y-6 pb-10">
+            <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
             <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
@@ -66,15 +92,28 @@ export default function AttendanceReport() {
                         <input type="month" value={selectedMonthStr} onChange={(e) => setSelectedMonthStr(e.target.value)} className="pl-9 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none font-medium text-sm text-gray-700 bg-white shadow-sm cursor-pointer" />
                     </div>
                     <button onClick={loadReport} className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-bold text-gray-600 hover:bg-gray-50 transition-colors shadow-sm">
-                        <RefreshCw size={16} className={loading ? "animate-spin text-amber-500" : ""} /> Refresh
+                        <RefreshCw size={16} style={{ animation: loading ? "spin 1s linear infinite" : "none" }} /> Refresh
                     </button>
                 </div>
             </div>
 
             {loading ? (
                 <div className="flex flex-col items-center justify-center h-[50vh] space-y-4">
-                    <RefreshCw size={40} className="animate-spin text-amber-500" />
+                    <RefreshCw size={40} style={{ animation: "spin 1s linear infinite" }} />
                     <p className="text-gray-500 font-medium">Aggregating data for month {selectedMonthStr.split('-')[1]}...</p>
+                </div>
+            ) : error ? (
+                <div className="bg-red-50 border border-red-200 rounded-xl p-6 flex items-start gap-4">
+                    <AlertCircle className="text-red-500 shrink-0 mt-1" size={24} />
+                    <div>
+                        <h3 className="font-bold text-red-900 mb-1">Failed to Load Report</h3>
+                        <p className="text-red-700 text-sm">{error}</p>
+                    </div>
+                </div>
+            ) : reportData.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-12 text-center">
+                    <CalendarDays size={48} className="mx-auto text-gray-300 mb-4" />
+                    <p className="text-gray-500 font-medium">No attendance data available for {selectedMonthStr}</p>
                 </div>
             ) : (
                 <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">

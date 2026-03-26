@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { getFranchiseDetail, getFranchiseConfiguration, activateFranchise, deactivateFranchise } from '../../../services/franchiseService';
 import { ArrowLeft, Building2, Edit2, Power, Ban, FileText, Settings, CheckCircle, X, AlertTriangle, Clock, Globe, MapPin, Shield, RefreshCw, Plus, } from 'lucide-react';
-import { FranchiseStatusBadge } from '../../../components/franchise/FranchiseBadges';
+import { FranchiseStatusBadge, normalizeFranchiseStatus } from '../../../components/franchise/FranchiseBadges';
 const DEFAULT_FRANCHISE = { franchiseId: '', franchiseCode: '', franchiseName: '', address: '', region: '', timezone: '', status: '', onboardingStatus: '', featureFlags: {} };
 const OWNERSHIP_HISTORY: any[] = [];
 const CONTRACTS: any[] = [];
@@ -116,6 +116,7 @@ export function FranchiseDetail() {
   const [configData, setConfigData] = useState(null);
   const [configLoading, setConfigLoading] = useState(false);
   const [configError, setConfigError] = useState('');
+  const normalizedFranchiseStatus = normalizeFranchiseStatus(franchise.status);
     const TABS = [
         { key: 'overview', label: 'Overview' },
         { key: 'ownership', label: 'Ownership' },
@@ -187,7 +188,7 @@ export function FranchiseDetail() {
             <button onClick={() => setShowEdit(true)} className="flex items-center gap-1.5 px-3 py-2 border border-gray-200 text-gray-700 rounded-lg text-sm hover:bg-gray-50">
               <Edit2 className="w-4 h-4"/> Edit
             </button>
-            {franchise.status !== 'ACTIVE' && (<button onClick={async () => {
+            {normalizedFranchiseStatus !== 'ACTIVE' && (<button onClick={async () => {
                   if (actionLoading) return;
                   setActionLoading(true);
                   setActionMsg('');
@@ -209,7 +210,7 @@ export function FranchiseDetail() {
                 }} className={`flex items-center gap-1.5 px-3 py-2 ${actionLoading ? 'bg-green-400' : 'bg-green-600 hover:bg-green-700'} text-white rounded-lg text-sm`}>
                 <Power className="w-4 h-4"/> {actionLoading ? 'Processing…' : 'Activate'}
               </button>)}
-            {franchise.status === 'ACTIVE' && (<button onClick={async () => {
+            {normalizedFranchiseStatus === 'ACTIVE' && (<button onClick={async () => {
                   if (actionLoading) return;
                   setActionLoading(true);
                   setActionMsg('');
@@ -466,5 +467,4 @@ export function FranchiseDetail() {
       {showAssignOwner && <AssignOwnerModal action={showAssignOwner} onClose={() => setShowAssignOwner(null)}/>}
     </div>);
 }
-
 

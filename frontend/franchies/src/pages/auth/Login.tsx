@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Apple } from 'lucide-react';
 
 export function Login() {
     const [email, setEmail] = useState('');
@@ -140,7 +140,7 @@ export function Login() {
                 Chào mừng trở lại
               </h1>
               <p className="text-on-surface-variant font-medium">
-                Experience the art of heritage coffee.
+                Trải nghiệm nghệ thuật cà phê di sản.
               </p>
             </div>
 
@@ -168,7 +168,7 @@ export function Login() {
               {/* Password Field */}
               <div className="space-y-1.5">
                 <label className="block font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant ml-1">
-                  Password
+                  Mật khẩu
                 </label>
                 <div className="relative">
                   <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline">
@@ -203,7 +203,7 @@ export function Login() {
                     className="w-4 h-4 text-primary bg-white focus:ring-primary border-outline-variant rounded"
                   />
                   <label htmlFor="remember" className="text-xs text-on-surface-variant font-medium">
-                    Remember me
+                    Ghi nhớ tôi
                   </label>
                 </div>
                 <button
@@ -217,7 +217,7 @@ export function Login() {
                     backgroundClip: 'text'
                   }}
                 >
-                  Forgot Password?
+                  Quên mật khẩu?
                 </button>
               </div>
 
@@ -238,7 +238,7 @@ export function Login() {
               </div>
               <div className="relative flex justify-center text-xs uppercase tracking-widest font-bold">
                 <span className="bg-surface-container-lowest px-4 text-outline">
-                  Or join with
+                  HOẶC ĐĂNG KÝ BẰNG
                 </span>
               </div>
             </div>
@@ -251,7 +251,7 @@ export function Login() {
                 className="flex items-center justify-center space-x-2 py-3 px-4 bg-surface border border-surface-container-high rounded-full hover:bg-surface-container-low transition-colors duration-200"
               >
                 <img
-                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuDkzfXctMrmq1VC4UwmoWolXRDBDvPPjN7fC80E-WbQu6SCj3V-qzDvI5ZSKVGln6DfoK4GDojkn6rY0H8ZID2sBofcsWNhRKtsjWmYeaIYK-aTXiXfQXpfza-VeH__LlJARWmRilge4tHfy7dlY2txEE9vCGRsL22PEkcEXyLJ7UWOF7iuCIhCNIsGNF1qwtAN2z5uIfSL1W4Y2PccLIsGOsXiXOoW9Im-5oV-1ULV4yfeHy8eg1k6r9bp29H9hIfD6qTj1Q1mQwp6"
+                  src="https://www.google.com/favicon.ico"
                   alt="Google"
                   className="w-5 h-5"
                 />
@@ -262,9 +262,7 @@ export function Login() {
                 onClick={() => alert('Apple login coming soon')}
                 className="flex items-center justify-center space-x-2 py-3 px-4 bg-surface border border-surface-container-high rounded-full hover:bg-surface-container-low transition-colors duration-200"
               >
-                <span className="material-symbols-outlined text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>
-                  ios
-                </span>
+                <Apple className="w-5 h-5 text-gray-900" />
                 <span className="text-sm font-bold font-label">Apple</span>
               </button>
             </div>
@@ -278,7 +276,7 @@ export function Login() {
                   onClick={() => navigate('/register')}
                   className="text-primary font-bold ml-1 hover:underline decoration-2 underline-offset-4"
                 >
-                  Create one
+                  Tạo tài khoản
                 </button>
               </p>
             </div>

@@ -11,9 +11,60 @@ const ONBOARDING_STATUS_CFG = {
   NOT_STARTED: { label: 'Not Started', cls: 'bg-gray-100 text-gray-500' },
 };
 
+const FRANCHISE_STATUS_ALIASES = {
+  ACTIVE: ['ACTIVE', 'LIVE', 'ENABLED', 'OPEN'],
+  SUSPENDED: ['SUSPENDED', 'SUSPENSED', 'SUSPENSE', 'PAUSED', 'ON_HOLD', 'HOLD'],
+  PENDING: ['PENDING', 'ONBOARDING', 'PENDING_APPROVAL', 'PENDING_ACTIVATION'],
+  INACTIVE: ['INACTIVE', 'DEACTIVATED', 'DISABLED', 'CLOSED', 'ARCHIVED'],
+};
+
+const ONBOARDING_STATUS_ALIASES = {
+  COMPLETE: ['COMPLETE', 'COMPLETED', 'DONE'],
+  IN_PROGRESS: ['IN_PROGRESS', 'INPROGRESS', 'PROCESSING', 'ONGOING', 'ON_GOING'],
+  NOT_STARTED: ['NOT_STARTED', 'NOTSTARTED', 'PENDING', 'TODO'],
+};
+
+function normalizeKey(value) {
+  return String(value ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '_');
+}
+
+function resolveCanonicalStatus(status, aliasMap, fallbackStatus) {
+  const key = normalizeKey(status);
+  if (!key) return fallbackStatus;
+  for (const [canonical, aliases] of Object.entries(aliasMap)) {
+    if (aliases.includes(key)) return canonical;
+  }
+  return key;
+}
+
+function toLabel(value, fallbackLabel) {
+  const key = normalizeKey(value);
+  if (!key) return fallbackLabel;
+  return key
+    .split('_')
+    .filter(Boolean)
+    .map((part) => part[0] + part.slice(1).toLowerCase())
+    .join(' ');
+}
+
+export function normalizeFranchiseStatus(status) {
+  return resolveCanonicalStatus(status, FRANCHISE_STATUS_ALIASES, 'PENDING');
+}
+
+export function normalizeOnboardingStatus(status) {
+  return resolveCanonicalStatus(status, ONBOARDING_STATUS_ALIASES, 'NOT_STARTED');
+}
+
 export function getFranchiseStatusMeta(status, options = {}) {
   const { bordered = false } = options;
-  const base = FRANCHISE_STATUS_CFG[status] || FRANCHISE_STATUS_CFG.ACTIVE;
+  const normalizedStatus = normalizeFranchiseStatus(status);
+  const base = FRANCHISE_STATUS_CFG[normalizedStatus] ?? {
+    label: toLabel(status, 'Unknown'),
+    cls: 'bg-gray-100 text-gray-600',
+  };
   if (!bordered) return base;
 
   const borderMap = {
@@ -25,12 +76,16 @@ export function getFranchiseStatusMeta(status, options = {}) {
 
   return {
     ...base,
-    cls: `${base.cls} ${borderMap[status] || borderMap.ACTIVE}`,
+    cls: `${base.cls} ${borderMap[normalizedStatus] || borderMap.INACTIVE}`,
   };
 }
 
 export function getOnboardingStatusMeta(status) {
-  return ONBOARDING_STATUS_CFG[status] || ONBOARDING_STATUS_CFG.NOT_STARTED;
+  const normalizedStatus = normalizeOnboardingStatus(status);
+  return ONBOARDING_STATUS_CFG[normalizedStatus] ?? {
+    label: toLabel(status, 'Not Started'),
+    cls: ONBOARDING_STATUS_CFG.NOT_STARTED.cls,
+  };
 }
 
 export function FranchiseStatusBadge({ status, className = '', bordered = false }) {

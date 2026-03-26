@@ -3,14 +3,16 @@ import { http } from '../utils/axiosClient';
 export interface Category {
   id: string;
   name: string;
-  isTopping?: boolean;
+  slug?: string;
+  parentId?: string;
+  status?: string;
+  topping?: boolean;
 }
 
 export interface CategoryCreateRequest {
   name: string;
-  slug?: string;
+  parentId?: string;
   isTopping?: boolean;
-  status?: 'ACTIVE' | 'INACTIVE';
 }
 
 export async function getCategories(isTopping?: boolean): Promise<Category[]> {

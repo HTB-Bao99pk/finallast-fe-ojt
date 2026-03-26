@@ -1,4 +1,5 @@
 import { apiUtils } from "@/api/axios";
+import { normalizeWarehouseUnit } from "@/utils/unit";
 import type {
   CreateWarehouseRequestPayload,
   FranchiseWarehouseMappingItem,
@@ -17,6 +18,10 @@ type MaybeUser = {
   raw?: Record<string, unknown> | null;
 };
 
+const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const toRecord = (value: unknown): AnyRecord =>
   value && typeof value === "object" ? (value as AnyRecord) : {};
 
@@ -30,6 +35,13 @@ const pickString = (...values: unknown[]): string => {
     }
   }
   return "";
+};
+
+const normalizeUuid = (value: unknown, fallback: string = ZERO_UUID): string => {
+  const raw = String(value ?? "").trim();
+  if (!raw) return fallback;
+  if (!UUID_REGEX.test(raw)) return fallback;
+  return raw.toLowerCase();
 };
 
 const parseJsonSafely = (raw: string | null): AnyRecord | null => {
@@ -136,6 +148,7 @@ const mapWarehouseItem = (raw: unknown): WarehouseItem => {
   return {
     id: Number(obj.id ?? 0),
     name: pickString(obj.name) || "Unknown item",
+    unit: normalizeWarehouseUnit(obj.unit, "GRAM"),
     description: pickString(obj.description),
     quantity: Number(obj.quantity ?? 0),
     reorderLevel: Number(obj.reorderLevel ?? 0),
@@ -338,13 +351,11 @@ export const createWarehouseRequest = async (
     handledBy: Number(payload.handledBy ?? 0),
     createdDate: String(payload.createdDate || now),
     updatedDate: String(payload.updatedDate || now),
-    franchiseId: payload.franchiseId ?? null,
-    supplierId:
-      payload.supplierId === undefined || payload.supplierId === null
-        ? 0
-        : Number(payload.supplierId),
+    franchiseId: normalizeUuid(payload.franchiseId, ZERO_UUID),
+    supplierId: normalizeUuid(payload.supplierId, ZERO_UUID),
     quantity: Number(payload.quantity ?? 0),
     itemName: String(payload.itemName || ""),
+    unit: normalizeWarehouseUnit(payload.unit, "GRAM"),
     totalPrice: Number(payload.totalPrice ?? 0),
   };
 

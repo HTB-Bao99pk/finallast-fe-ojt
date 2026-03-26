@@ -12,7 +12,7 @@ import type {
   CreateAccountRequest,
   CreateAccountResponse,
   CurrentUserProfile,
-} from "../types/customer";
+} from "../types/user";
 
 export const createAccount = async (
   payload: CreateAccountRequest

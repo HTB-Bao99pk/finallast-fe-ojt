@@ -13,7 +13,7 @@ import {
   getCustomerAddresses,
   getCustomerAuditLogs,
   updateCustomerPreferences,
-} from "../../services/CustomerService";
+} from "../../services/customerService";
 
 interface Customer {
   id: string;

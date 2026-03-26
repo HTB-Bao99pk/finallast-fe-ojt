@@ -1,6 +1,11 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { http } from "../../../utils/axiosClient";
+import { useAuth } from "../../../context/AuthContext";
+import {
+    formatManagerBranchDisplay,
+    resolveManagerBranchDisplayMap,
+} from "../../../services/managerBranchService";
 
 async function getShiftById(id) {
     return http(`/shifts/${id}`);
@@ -20,13 +25,13 @@ async function bulkMarkAttendance(shiftId, attendances) {
         body: JSON.stringify({ attendances }),
     });
 }
-import { CalendarDays, Clock, MapPin, CheckCircle2 } from "lucide-react";
+import { CalendarDays, Clock, MapPin, CheckCircle2, AlertTriangle } from "lucide-react";
 
 const STATUS_CFG = {
-    PRESENT: { label: "Present (On Time)", bg: "#dcfce7", text: "#15803d", border: "#86efac", dot: "#22c55e", icon: "?" },
-    LATE: { label: "Late", bg: "#fef9c3", text: "#a16207", border: "#fde047", dot: "#eab308", icon: "?" },
-    ABSENT: { label: "Absent", bg: "#fee2e2", text: "#b91c1c", border: "#fca5a5", dot: "#ef4444", icon: "?" },
-    EARLY_LEAVE: { label: "Early Leave", bg: "#dbeafe", text: "#1d4ed8", border: "#93c5fd", dot: "#3b82f6", icon: "?" },
+    PRESENT: { label: "Present (On Time)", bg: "#dcfce7", text: "#15803d", border: "#86efac", dot: "#22c55e", icon: "" },
+    LATE: { label: "Late", bg: "#fef9c3", text: "#a16207", border: "#fde047", dot: "#eab308", icon: "" },
+    ABSENT: { label: "Absent", bg: "#fee2e2", text: "#b91c1c", border: "#fca5a5", dot: "#ef4444", icon: "" },
+    EARLY_LEAVE: { label: "Early Leave", bg: "#dbeafe", text: "#1d4ed8", border: "#93c5fd", dot: "#3b82f6", icon: "" },
 };
 
 const SHIFT_STATUS_CFG = {
@@ -40,14 +45,14 @@ const ACLRS = ["#f97316","#3b82f6","#22c55e","#8b5cf6","#ef4444","#eab308","#06b
 const avatarBg = (n) => ACLRS[(n?.charCodeAt(0) ?? 0) % ACLRS.length];
 
 const formatTime = (time) => {
-    if (!time) return "�";
+    if (!time) return "-";
     if (typeof time === "string") return time.substring(0, 5);
     if (Array.isArray(time)) return `${String(time[0]).padStart(2, '0')}:${String(time[1] || 0).padStart(2, '0')}`;
-    return "�";
+    return "-";
 };
 
 const formatDateUI = (d) => {
-    if (!d) return "�";
+    if (!d) return "-";
     let year, month, day;
     if (Array.isArray(d)) { year = d[0]; month = String(d[1]).padStart(2, '0'); day = String(d[2]).padStart(2, '0'); }
     else if (typeof d === "string") {
@@ -56,7 +61,7 @@ const formatDateUI = (d) => {
     return `${day}/${month}/${year}`;
 };
 
-const formatShiftId = (id) => id ? `SH-${id.substring(0, 5).toUpperCase()}` : "�";
+const formatShiftId = (id) => id ? `SH-${id.substring(0, 5).toUpperCase()}` : "-";
 
 function Avatar({ name = "?", size = 38, inactive = false }) {
     return <div style={{ width: size, height: size, borderRadius: Math.round(size * .32), background: inactive ? "#e5e7eb" : avatarBg(name), flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: inactive ? "#9ca3af" : "#fff", fontWeight: 800, fontSize: size * .38, boxShadow: inactive ? "none" : `0 2px 8px ${avatarBg(name)}50` }}>{name.charAt(0)}</div>;
@@ -72,15 +77,31 @@ export default function ShiftAttendance() {
     const params = useParams();
     const shiftId = params.shiftId || params.id;
     const navigate = useNavigate();
+    const { user } = useAuth();
+    const authFranchiseId = user?.franchiseId || user?.raw?.franchiseId || "";
 
     const [shift, setShift] = useState(null);
     const [staff, setStaff] = useState([]);
-    const [att, setAtt] = useState({});
+    const [att, setAtt] = useState<Record<string, { action: string | null }>>({});
     const [records, setRecords] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [saveState, setSaveState] = useState("idle");
     const [filter, setFilter] = useState("ALL");
+    const [branchDisplayMap, setBranchDisplayMap] = useState<Record<string, string>>({});
+
+    useEffect(() => {
+        let mounted = true;
+
+        resolveManagerBranchDisplayMap(authFranchiseId as string).then((displayMap) => {
+            if (!mounted) return;
+            setBranchDisplayMap(displayMap || {});
+        });
+
+        return () => {
+            mounted = false;
+        };
+    }, [authFranchiseId]);
 
     const loadData = useCallback(async () => {
         if (!shiftId) return setError("Shift ID not found in URL!");
@@ -176,7 +197,12 @@ export default function ShiftAttendance() {
         return rec.status !== v.action;
     }).length;
 
-    const SAVE_CFG = { idle: { label: `Save Attendance${pendingCount > 0 ? ` (${pendingCount})` : ""}`, bg: "#f97316" }, saving: { label: "Saving�", bg: "#fb923c" }, saved: { label: "? Saved!", bg: "#22c55e" }, error: { label: "? Retry", bg: "#ef4444" } };
+    const SAVE_CFG = {
+        idle: { label: `Save Attendance${pendingCount > 0 ? ` (${pendingCount})` : ""}`, bg: "#f97316" },
+        saving: { label: "Saving...", bg: "#fb923c" },
+        saved: { label: "Saved", bg: "#22c55e" },
+        error: { label: "Retry", bg: "#ef4444" },
+    };
 
     if (error) return <div className="p-10 text-center text-red-600 bg-red-50 rounded-xl border border-red-200"><h2 className="text-xl font-bold mb-2">An error occurred</h2><p>{error}</p><button onClick={() => navigate("/manager/attendance")} className="mt-4 px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg">Go back</button></div>;
 
@@ -208,7 +234,8 @@ export default function ShiftAttendance() {
                                 <Clock size={16} />{formatTime(shift.startTime)} - {formatTime(shift.endTime)}
                             </div>
                             <div className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 text-slate-700 rounded-lg text-sm font-bold border border-slate-200">
-                                <MapPin size={16} />{shift.branchId}
+                                <MapPin size={16} />
+                                {formatManagerBranchDisplay(shift.branchId, branchDisplayMap)}
                             </div>
                         </div>
                     )}
@@ -231,7 +258,7 @@ export default function ShiftAttendance() {
 
             {inactiveStaff.length > 0 && (
                 <div className="mb-4 p-4 rounded-xl border border-red-200 bg-red-50 flex items-start gap-3">
-                    <span className="text-lg mt-0.5">??</span>
+                    <AlertTriangle size={18} className="text-red-500 mt-0.5" />
                     <div>
                         <div className="text-sm font-bold text-red-700">
                             {inactiveStaff.length} staff members have left - cannot mark attendance
@@ -305,11 +332,11 @@ export default function ShiftAttendance() {
 
                                         {rec && !inactive && (
                                             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
-                                                {rec.lateMinutes === 0 && (rec.status === "PRESENT" || rec.status === "EARLY_LEAVE") && <span style={{ fontSize: 11, color: "#15803d", fontWeight: 700, background: "#dcfce7", padding: "2px 8px", borderRadius: 12 }}>? Check-in On Time</span>}
-                                                {rec.lateMinutes > 0 && <span style={{ fontSize: 11, color: "#b91c1c", fontWeight: 700, background: "#fee2e2", padding: "2px 8px", borderRadius: 12 }}>? Late {rec.lateMinutes} min</span>}
-                                                {rec.earlyLeaveMinutes === 0 && (rec.status === "PRESENT" || rec.status === "LATE") && rec.updatedAt && !rec.isAuto && <span style={{ fontSize: 11, color: "#15803d", fontWeight: 700, background: "#dcfce7", padding: "2px 8px", borderRadius: 12 }}>?? Check-out On Time</span>}
-                                                {rec.earlyLeaveMinutes > 0 && <span style={{ fontSize: 11, color: "#1d4ed8", fontWeight: 700, background: "#dbeafe", padding: "2px 8px", borderRadius: 12 }}>? Left Early {rec.earlyLeaveMinutes} min</span>}
-                                                {rec.status === "ABSENT" && <span style={{ fontSize: 11, color: "#b91c1c", fontWeight: 700, background: "#fee2e2", padding: "2px 8px", borderRadius: 12 }}>{rec.isAuto ? "? Absent (Auto-closed by system)" : "? Absent"}</span>}
+                                                {rec.lateMinutes === 0 && (rec.status === "PRESENT" || rec.status === "EARLY_LEAVE") && <span style={{ fontSize: 11, color: "#15803d", fontWeight: 700, background: "#dcfce7", padding: "2px 8px", borderRadius: 12 }}>Check-in On Time</span>}
+                                                {rec.lateMinutes > 0 && <span style={{ fontSize: 11, color: "#b91c1c", fontWeight: 700, background: "#fee2e2", padding: "2px 8px", borderRadius: 12 }}>Late {rec.lateMinutes} min</span>}
+                                                {rec.earlyLeaveMinutes === 0 && (rec.status === "PRESENT" || rec.status === "LATE") && rec.updatedAt && !rec.isAuto && <span style={{ fontSize: 11, color: "#15803d", fontWeight: 700, background: "#dcfce7", padding: "2px 8px", borderRadius: 12 }}>Check-out On Time</span>}
+                                                {rec.earlyLeaveMinutes > 0 && <span style={{ fontSize: 11, color: "#1d4ed8", fontWeight: 700, background: "#dbeafe", padding: "2px 8px", borderRadius: 12 }}>Left Early {rec.earlyLeaveMinutes} min</span>}
+                                                {rec.status === "ABSENT" && <span style={{ fontSize: 11, color: "#b91c1c", fontWeight: 700, background: "#fee2e2", padding: "2px 8px", borderRadius: 12 }}>{rec.isAuto ? "Absent (Auto-closed by system)" : "Absent"}</span>}
                                             </div>
                                         )}
                                     </div>
@@ -318,13 +345,13 @@ export default function ShiftAttendance() {
                                 <div style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
                                     {inactive ? (
                                         <span style={{ fontSize: 12, color: "#fca5a5", fontStyle: "italic", fontWeight: 600 }}>
-                                            ?? Cannot mark attendance
+                                            Cannot mark attendance
                                         </span>
                                     ) : isOpen ? (
                                         <div style={{ display: "flex", gap: 6 }}>
-                                            <button className="status-btn" onClick={() => handleMarkAction(s.id, "PRESENT")} style={{ padding: "8px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, border: "2px solid", background: (curAction === "PRESENT" || curAction === "LATE") ? "#dcfce7" : "#f9fafb", color: (curAction === "PRESENT" || curAction === "LATE") ? "#15803d" : "#6b7280", borderColor: (curAction === "PRESENT" || curAction === "LATE") ? "#86efac" : "#e5e7eb" }}>? Check In</button>
-                                            <button className="status-btn" onClick={() => handleMarkAction(s.id, "EARLY_LEAVE")} style={{ padding: "8px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, border: "2px solid", background: curAction === "EARLY_LEAVE" ? "#dbeafe" : "#f9fafb", color: curAction === "EARLY_LEAVE" ? "#1d4ed8" : "#6b7280", borderColor: curAction === "EARLY_LEAVE" ? "#93c5fd" : "#e5e7eb" }}>?? Check Out</button>
-                                            <button className="status-btn" onClick={() => handleMarkAction(s.id, "ABSENT")} style={{ padding: "8px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, border: "2px solid", background: curAction === "ABSENT" ? "#fee2e2" : "#f9fafb", color: curAction === "ABSENT" ? "#b91c1c" : "#6b7280", borderColor: curAction === "ABSENT" ? "#fca5a5" : "#e5e7eb" }}>? Absent</button>
+                                            <button className="status-btn" onClick={() => handleMarkAction(s.id, "PRESENT")} style={{ padding: "8px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, border: "2px solid", background: (curAction === "PRESENT" || curAction === "LATE") ? "#dcfce7" : "#f9fafb", color: (curAction === "PRESENT" || curAction === "LATE") ? "#15803d" : "#6b7280", borderColor: (curAction === "PRESENT" || curAction === "LATE") ? "#86efac" : "#e5e7eb" }}>Check In</button>
+                                            <button className="status-btn" onClick={() => handleMarkAction(s.id, "EARLY_LEAVE")} style={{ padding: "8px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, border: "2px solid", background: curAction === "EARLY_LEAVE" ? "#dbeafe" : "#f9fafb", color: curAction === "EARLY_LEAVE" ? "#1d4ed8" : "#6b7280", borderColor: curAction === "EARLY_LEAVE" ? "#93c5fd" : "#e5e7eb" }}>Check Out</button>
+                                            <button className="status-btn" onClick={() => handleMarkAction(s.id, "ABSENT")} style={{ padding: "8px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, border: "2px solid", background: curAction === "ABSENT" ? "#fee2e2" : "#f9fafb", color: curAction === "ABSENT" ? "#b91c1c" : "#6b7280", borderColor: curAction === "ABSENT" ? "#fca5a5" : "#e5e7eb" }}>Absent</button>
                                         </div>
                                     ) : (
                                         rec?.status ? <StatusBadge status={rec.status}/> : <span style={{ fontSize: 13, color: "#d1d5db", fontStyle: "italic", fontWeight: 600 }}>Cannot edit</span>

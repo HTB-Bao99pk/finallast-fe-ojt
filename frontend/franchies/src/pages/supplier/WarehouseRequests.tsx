@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { getRequests, updateRequestStatus } from "@/services/warehouseService";
 import { useAuth } from "@/context/AuthContext";
 import "./WarehouseRequests.css";
@@ -13,7 +13,27 @@ type WarehouseRequest = {
   itemName: string;
   totalPrice?: number;
   rejectReason?: string;
-  supplierId?: string | number;
+  franchiseId?: string | number;
+  supplierId?: string;
+};
+
+const extractList = <T,>(payload: unknown): T[] => {
+  if (Array.isArray(payload)) return payload as T[];
+  if (!payload || typeof payload !== "object") return [];
+
+  const level1 = payload as Record<string, unknown>;
+  const candidates: unknown[] = [level1.result, level1.data, level1];
+
+  for (const candidate of candidates) {
+    if (Array.isArray(candidate)) return candidate as T[];
+    if (candidate && typeof candidate === "object") {
+      const obj = candidate as Record<string, unknown>;
+      if (Array.isArray(obj.content)) return obj.content as T[];
+      if (Array.isArray(obj.data)) return obj.data as T[];
+    }
+  }
+
+  return [];
 };
 
 const formatDateTime = (value?: string) => {
@@ -29,9 +49,21 @@ const formatMoney = (value?: number) =>
     currency: "VND",
   }).format(value || 0);
 
+const isZeroLike = (value: unknown): boolean => {
+  if (value === null || value === undefined) return true;
+  if (typeof value === "number") return value === 0;
+  const normalized = String(value).trim();
+  return (
+    normalized === "" ||
+    normalized === "0" ||
+    normalized.toLowerCase() === "00000000-0000-0000-0000-000000000000"
+  );
+};
+
 export default function WarehouseRequests() {
   const { currentUser } = useAuth();
-  const currentSupplierId = currentUser?.id ? String(currentUser.id) : "";
+  // Must use supplier profile id from /api/suppliers/account/{accountId} -> result.id
+  const currentSupplierId = currentUser?.supplierId ? String(currentUser.supplierId).trim().toLowerCase() : "";
 
   const [requests, setRequests] = useState<WarehouseRequest[]>([]);
   const [loading, setLoading] = useState(false);
@@ -39,35 +71,51 @@ export default function WarehouseRequests() {
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReasonInput, setRejectReasonInput] = useState("");
 
-  const loadRequests = async () => {
+  const loadRequests = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const res: any = await getRequests({ page: 1, size: 1000 });
-      const data = res?.data?.data?.content || res?.data?.content || res?.data?.data || res?.data || res || [];
-      const list = Array.isArray(data) ? data : [];
+      const res = (await getRequests({
+        type: "IMPORT",
+        status: "PENDING",
+        page: 0,
+        size: 1000,
+      })) as unknown;
 
-      const filteredBySupplier = currentSupplierId
-        ? list.filter((item: any) => {
-            if (item?.supplierId === undefined || item?.supplierId === null || item?.supplierId === "") {
-              return true;
-            }
-            return String(item.supplierId) === currentSupplierId;
-          })
-        : list;
+      const list = extractList<WarehouseRequest>(res);
 
-      setRequests(filteredBySupplier as WarehouseRequest[]);
-    } catch (err: any) {
-      setError(err?.message || "Failed to load warehouse requests");
+      const supplierChannelOnly = list.filter((item) => {
+        const hasSupplierId = !isZeroLike(item?.supplierId);
+        return hasSupplierId;
+      });
+
+      const normalizedCurrentSupplierId = currentSupplierId;
+      const filteredBySupplier = normalizedCurrentSupplierId
+        ? supplierChannelOnly.filter((item) => String(item?.supplierId ?? "").trim().toLowerCase() === normalizedCurrentSupplierId)
+        : supplierChannelOnly;
+
+      // Fallback:
+      // In some environments currentUser.supplierId and request.supplierId
+      // are sourced from different id systems (numeric/account vs UUID).
+      // Show supplier channel list instead of rendering empty table.
+      const fallbackList =
+        normalizedCurrentSupplierId && filteredBySupplier.length === 0
+          ? supplierChannelOnly
+          : filteredBySupplier;
+
+      setRequests(fallbackList as WarehouseRequest[]);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to load warehouse requests";
+      setError(message);
       setRequests([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentSupplierId]);
 
   useEffect(() => {
     void loadRequests();
-  }, []);
+  }, [loadRequests]);
 
   const handleApprove = async (requestId: string | number) => {
     const isConfirmed = window.confirm("Are you sure you want to approve this request?");
@@ -78,8 +126,9 @@ export default function WarehouseRequests() {
       await loadRequests();
       setRejectingId(null);
       setRejectReasonInput("");
-    } catch (err: any) {
-      window.alert(err?.message || "Failed to approve request");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to approve request";
+      window.alert(message);
     }
   };
 
@@ -108,8 +157,9 @@ export default function WarehouseRequests() {
       await loadRequests();
       setRejectingId(null);
       setRejectReasonInput("");
-    } catch (err: any) {
-      window.alert(err?.message || "Failed to reject request");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to reject request";
+      window.alert(message);
     }
   };
 
@@ -225,4 +275,3 @@ export default function WarehouseRequests() {
     </section>
   );
 }
-
