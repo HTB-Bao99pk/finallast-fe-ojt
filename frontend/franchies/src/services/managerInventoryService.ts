@@ -1,4 +1,5 @@
 import { apiUtils } from "@/api/axios";
+import { normalizeWarehouseUnit } from "@/utils/unit";
 import type {
   CreateWarehouseRequestPayload,
   FranchiseWarehouseMappingItem,
@@ -147,6 +148,7 @@ const mapWarehouseItem = (raw: unknown): WarehouseItem => {
   return {
     id: Number(obj.id ?? 0),
     name: pickString(obj.name) || "Unknown item",
+    unit: normalizeWarehouseUnit(obj.unit, "GRAM"),
     description: pickString(obj.description),
     quantity: Number(obj.quantity ?? 0),
     reorderLevel: Number(obj.reorderLevel ?? 0),
@@ -353,6 +355,7 @@ export const createWarehouseRequest = async (
     supplierId: normalizeUuid(payload.supplierId, ZERO_UUID),
     quantity: Number(payload.quantity ?? 0),
     itemName: String(payload.itemName || ""),
+    unit: normalizeWarehouseUnit(payload.unit, "GRAM"),
     totalPrice: Number(payload.totalPrice ?? 0),
   };
 

@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { getRequests, updateRequestStatus } from "@/services/warehouseService";
 import { useAuth } from "@/context/AuthContext";
 import "./WarehouseRequests.css";
@@ -17,13 +17,23 @@ type WarehouseRequest = {
   supplierId?: string;
 };
 
-type RequestsResponseShape = {
-  data?: {
-    data?: {
-      content?: WarehouseRequest[];
-    };
-    content?: WarehouseRequest[];
-  };
+const extractList = <T,>(payload: unknown): T[] => {
+  if (Array.isArray(payload)) return payload as T[];
+  if (!payload || typeof payload !== "object") return [];
+
+  const level1 = payload as Record<string, unknown>;
+  const candidates: unknown[] = [level1.result, level1.data, level1];
+
+  for (const candidate of candidates) {
+    if (Array.isArray(candidate)) return candidate as T[];
+    if (candidate && typeof candidate === "object") {
+      const obj = candidate as Record<string, unknown>;
+      if (Array.isArray(obj.content)) return obj.content as T[];
+      if (Array.isArray(obj.data)) return obj.data as T[];
+    }
+  }
+
+  return [];
 };
 
 const formatDateTime = (value?: string) => {
@@ -38,16 +48,6 @@ const formatMoney = (value?: number) =>
     style: "currency",
     currency: "VND",
   }).format(value || 0);
-
-const toDateTimeParam = (value: Date): string => {
-  const yyyy = value.getFullYear();
-  const mm = String(value.getMonth() + 1).padStart(2, "0");
-  const dd = String(value.getDate()).padStart(2, "0");
-  const hh = String(value.getHours()).padStart(2, "0");
-  const min = String(value.getMinutes()).padStart(2, "0");
-  const ss = String(value.getSeconds()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}T${hh}:${min}:${ss}`;
-};
 
 const isZeroLike = (value: unknown): boolean => {
   if (value === null || value === undefined) return true;
@@ -70,31 +70,19 @@ export default function WarehouseRequests() {
   const [error, setError] = useState("");
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReasonInput, setRejectReasonInput] = useState("");
-  const initialLoadedRef = useRef(false);
 
   const loadRequests = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const fromDate = new Date();
-      fromDate.setHours(0, 0, 0, 0);
-      const toDate = new Date();
-      toDate.setHours(23, 59, 59, 0);
-
       const res = (await getRequests({
         type: "IMPORT",
         status: "PENDING",
-        fromDate: toDateTimeParam(fromDate),
-        toDate: toDateTimeParam(toDate),
-        page: 1,
+        page: 0,
         size: 1000,
-      })) as RequestsResponseShape | WarehouseRequest[];
+      })) as unknown;
 
-      const payload = Array.isArray(res)
-        ? res
-        : (res?.data?.data?.content || res?.data?.content || res?.data?.data || res?.data || []);
-      const data = Array.isArray(payload) ? payload : [];
-      const list = Array.isArray(data) ? data : [];
+      const list = extractList<WarehouseRequest>(res);
 
       const supplierChannelOnly = list.filter((item) => {
         const hasSupplierId = !isZeroLike(item?.supplierId);
@@ -106,7 +94,16 @@ export default function WarehouseRequests() {
         ? supplierChannelOnly.filter((item) => String(item?.supplierId ?? "").trim().toLowerCase() === normalizedCurrentSupplierId)
         : supplierChannelOnly;
 
-      setRequests(filteredBySupplier as WarehouseRequest[]);
+      // Fallback:
+      // In some environments currentUser.supplierId and request.supplierId
+      // are sourced from different id systems (numeric/account vs UUID).
+      // Show supplier channel list instead of rendering empty table.
+      const fallbackList =
+        normalizedCurrentSupplierId && filteredBySupplier.length === 0
+          ? supplierChannelOnly
+          : filteredBySupplier;
+
+      setRequests(fallbackList as WarehouseRequest[]);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to load warehouse requests";
       setError(message);
@@ -117,10 +114,8 @@ export default function WarehouseRequests() {
   }, [currentSupplierId]);
 
   useEffect(() => {
-    if (initialLoadedRef.current) return;
-    initialLoadedRef.current = true;
     void loadRequests();
-  }, [currentSupplierId, loadRequests]);
+  }, [loadRequests]);
 
   const handleApprove = async (requestId: string | number) => {
     const isConfirmed = window.confirm("Are you sure you want to approve this request?");
