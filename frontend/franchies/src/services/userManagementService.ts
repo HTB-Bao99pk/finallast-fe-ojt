@@ -17,21 +17,16 @@ import type {
 export const createAccount = async (
   payload: CreateAccountRequest
 ): Promise<ApiResponse<CreateAccountResponse>> => {
-  const body: Record<string, unknown> = {
-    email: payload.email,
-    name: payload.name,
-    address: payload.address,
-    phone: payload.phone,
-    roleName: payload.roleName,
-  };
-
-  if (payload.franchiseId && payload.franchiseId.trim().length > 0) {
-    body.franchiseId = payload.franchiseId;
-  }
-
   const response = await api.post<ApiResponse<CreateAccountResponse>>(
     CREATE_ACCOUNT_URL,
-    body
+    {
+      email: payload.email,
+      name: payload.name,
+      address: payload.address,
+      phone: payload.phone,
+      franchiseId: payload.franchiseId,
+      roleName: payload.roleName,
+    }
   );
   return response.data;
 };
