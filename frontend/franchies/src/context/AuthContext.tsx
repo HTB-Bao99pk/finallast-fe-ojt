@@ -11,6 +11,7 @@ type AuthUser = {
   staffId?: string | number | null;
   username?: string;
   role?: string;
+  franchiseId?: string | null; // <-- ĐÃ THÊM FRANCHISE ID
   raw?: Record<string, unknown>;
 };
 
@@ -243,12 +244,27 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
 
       const decodedRole = getRoleFromToken(access);
       const username = (apiUser?.name || apiUser?.username || apiUser?.email || '') as string;
+      
+      const userId = pickString(
+        userPayload.id,
+        userPayload.userId,
+        nestedUser.id,
+        nestedUser.userId,
+      );
+      
+      const franchiseId = pickString(
+        userPayload.franchiseId,
+        nestedUser.franchiseId,
+        rawPayload.franchiseId,
+      );
+
       const userObj: AuthUser = {
         id: apiUser?.id as string | number | null,
         supplierId: null,
         staffId: (apiUser?.staffId ?? apiUser?.id) as string | number | null,
         username,
         role: decodedRole,
+        franchiseId: franchiseId || null,
         raw: (resp && typeof resp === 'object' && 'data' in resp ? (resp as Record<string, unknown>)?.data : null) as Record<string, unknown> | null ?? {},
       };
 
@@ -261,17 +277,6 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         }
       }
 
-      const userId = pickString(
-        userPayload.id,
-        userPayload.userId,
-        nestedUser.id,
-        nestedUser.userId,
-      );
-      const franchiseId = pickString(
-        userPayload.franchiseId,
-        nestedUser.franchiseId,
-        rawPayload.franchiseId,
-      );
       const isFirstLogin = pickBoolean(
         userPayload.isFirstLogin,
         nestedUser.isFirstLogin,

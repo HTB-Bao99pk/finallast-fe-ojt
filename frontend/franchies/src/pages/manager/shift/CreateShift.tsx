@@ -1,70 +1,111 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, CalendarPlus, Clock, MapPin, Layers, PlusCircle, Trash2, CalendarDays } from "lucide-react";
 import { http } from "../../../utils/axiosClient";
-import { getLoggedInBranchId } from "../../../utils/branch";
+import { useAuth } from "../../../context/AuthContext";
 
-async function createShift(dataBody, user = 'admin_01') {
-    const branchId = getLoggedInBranchId();
-    const payload = { ...dataBody, ...(branchId ? { branchId } : {}) };
+async function createShiftApi(payload: any) {
     return http('/shifts', {
         method: 'POST',
         body: JSON.stringify(payload),
     });
 }
 
-const CURRENT_BRANCH_ID = getLoggedInBranchId() || "";
-const CURRENT_BRANCH_LABEL = CURRENT_BRANCH_ID ? `${CURRENT_BRANCH_ID} (Current Manager Branch)` : "Current manager branch";
-
 export default function CreateShift() {
     const navigate = useNavigate();
+    const { user } = useAuth();
+    
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
+    const [error, setError] = useState<string | null>(null);
     const [mode, setMode] = useState("single");
+    
+    const [branchInfo, setBranchInfo] = useState<{ id: string; displayName: string } | null>(null);
 
     const [singleData, setSingleData] = useState({
         date: "",
         startTime: "",
         endTime: "",
-        branchId: CURRENT_BRANCH_ID
+        branchId: "" 
     });
 
     const [bulkData, setBulkData] = useState({
         startDate: "",
         endDate: "",
-        branchId: CURRENT_BRANCH_ID,
+        branchId: "",
         shifts: [{ startTime: "07:00", endTime: "12:00" }]
     });
 
-    const handleSingleChange = (e) => {
+    // Fetch thông tin Franchise
+    useEffect(() => {
+        const fetchBranchInfo = async () => {
+            if (!user?.franchiseId) return;
+
+            try {
+                const response = await http(`/api/franchise-service/franchises/${user.franchiseId}`); 
+                const branchData: any = response?.result || response?.data || response;
+                
+                if (branchData) {
+                    const code = branchData.code || branchData.franchiseCode || "";
+                    const name = branchData.name || branchData.franchiseName || "";
+                    let display = "";
+                    
+                    if (code && name) display = `[${code}] ${name}`;
+                    else if (code) display = `[${code}]`;
+                    else if (name) display = name;
+                    else display = branchData.id;
+
+                    setBranchInfo({ id: branchData.id, displayName: display });
+                    setSingleData(prev => ({ ...prev, branchId: branchData.id }));
+                    setBulkData(prev => ({ ...prev, branchId: branchData.id }));
+                }
+            } catch (err) {
+                console.error("Lỗi khi tải thông tin chi nhánh:", err);
+                // Fallback
+                if (user?.franchiseId) {
+                    setBranchInfo({ 
+                        id: user.franchiseId, 
+                        displayName: `[Không tải được tên] ID: ${user.franchiseId.substring(0, 8)}...` 
+                    });
+                    setSingleData(prev => ({ ...prev, branchId: user.franchiseId as string }));
+                    setBulkData(prev => ({ ...prev, branchId: user.franchiseId as string }));
+                }
+            }
+        };
+
+        fetchBranchInfo();
+    }, [user?.franchiseId]);
+
+    const handleSingleChange = (e: any) => {
         setSingleData({ ...singleData, [e.target.name]: e.target.value });
     };
 
-    const handleSingleSubmit = async (e) => {
+    const handleSingleSubmit = async (e: any) => {
         e.preventDefault();
+        const bId = singleData.branchId || user?.franchiseId;
+        if (!bId) return setError("Vui lòng chọn chi nhánh!");
         setLoading(true); setError(null);
         try {
-            await createShift({
+            await createShiftApi({
                 date: singleData.date,
                 startTime: singleData.startTime + ":00",
                 endTime: singleData.endTime + ":00",
-                branchId: CURRENT_BRANCH_ID
+                branchId: bId
             });
             alert("Shift created successfully!");
             navigate("/manager/shifts");
-        } catch (err) {
-            setError(err.response?.data?.message || err.message);
+        } catch (err: any) {
+            setError(err?.response?.data?.message || err.message);
         } finally {
             setLoading(false);
         }
     };
 
-    const handleBulkChange = (e) => {
+    const handleBulkChange = (e: any) => {
         setBulkData({ ...bulkData, [e.target.name]: e.target.value });
     };
 
-    const handleShiftTimeChange = (index, field, value) => {
-        const newShifts = [...bulkData.shifts];
+    const handleShiftTimeChange = (index: number, field: string, value: string) => {
+        const newShifts = [...bulkData.shifts] as any;
         newShifts[index][field] = value;
         setBulkData({ ...bulkData, shifts: newShifts });
     };
@@ -73,12 +114,12 @@ export default function CreateShift() {
         setBulkData({ ...bulkData, shifts: [...bulkData.shifts, { startTime: "", endTime: "" }] });
     };
 
-    const removeShiftTime = (index) => {
+    const removeShiftTime = (index: number) => {
         const newShifts = bulkData.shifts.filter((_, i) => i !== index);
         setBulkData({ ...bulkData, shifts: newShifts });
     };
 
-    const getDatesBetween = (start, end) => {
+    const getDatesBetween = (start: string, end: string) => {
         const dates = [];
         let curr = new Date(start);
         const endDate = new Date(end);
@@ -89,10 +130,13 @@ export default function CreateShift() {
         return dates;
     };
 
-    const handleBulkSubmit = async (e) => {
+    const handleBulkSubmit = async (e: any) => {
         e.preventDefault();
+        const bId = bulkData.branchId || user?.franchiseId;
+        if (!bId) return setError("Vui lòng chọn chi nhánh!");
         if (bulkData.shifts.length === 0) return setError("Please add at least 1 time slot for the shift!");
         if (new Date(bulkData.startDate) > new Date(bulkData.endDate)) return setError("Start date cannot be greater than end date!");
+        
         setLoading(true); setError(null);
         try {
             const dates = getDatesBetween(bulkData.startDate, bulkData.endDate);
@@ -100,19 +144,46 @@ export default function CreateShift() {
             for (const date of dates) {
                 for (const shift of bulkData.shifts) {
                     if (shift.startTime && shift.endTime) {
-                        promises.push(createShift({ date, startTime: shift.startTime + ":00", endTime: shift.endTime + ":00", branchId: CURRENT_BRANCH_ID }));
+                        promises.push(createShiftApi({ 
+                            date, 
+                            startTime: shift.startTime + ":00", 
+                            endTime: shift.endTime + ":00", 
+                            branchId: bId 
+                        }));
                     }
                 }
             }
             await Promise.all(promises);
             alert(`Successfully created ${promises.length} shifts!`);
             navigate("/manager/shifts");
-        } catch (err) {
-            setError("Error occurred during bulk creation: " + (err.response?.data?.message || err.message));
+        } catch (err: any) {
+            setError("Error occurred during bulk creation: " + (err?.response?.data?.message || err.message));
         } finally {
             setLoading(false);
         }
     };
+
+    // UI Select Branch
+    const BranchSelect = ({ name, value, onChange }: any) => (
+        <div className="relative">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <MapPin className="h-5 w-5 text-gray-400" />
+            </div>
+            <select
+                name={name}
+                value={value}
+                onChange={onChange}
+                required
+                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none appearance-none bg-white cursor-pointer font-bold text-gray-800"
+            >
+                {branchInfo ? (
+                    <option value={branchInfo.id}>{branchInfo.displayName}</option>
+                ) : (
+                    <option value={user?.franchiseId || ""}>Đang tải dữ liệu chi nhánh...</option>
+                )}
+            </select>
+        </div>
+    );
 
     return (
         <div className="max-w-3xl mx-auto space-y-6 pb-10">
@@ -123,6 +194,14 @@ export default function CreateShift() {
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900">Create New Shift</h1>
                     <p className="text-sm text-gray-500">Create new work shifts for employees.</p>
+                </div>
+            </div>
+
+            <div className="bg-gradient-to-r from-amber-50 to-yellow-50 p-4 rounded-xl border border-amber-200 mb-4 flex items-center gap-3">
+                <MapPin className="text-amber-600 shrink-0" size={20} />
+                <div>
+                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Working Branch</p>
+                    <p className="text-sm font-bold text-gray-900">{branchInfo?.displayName || "Loading..."}</p>
                 </div>
             </div>
 
@@ -165,10 +244,7 @@ export default function CreateShift() {
                         </div>
                         <div>
                             <label className="block text-sm font-bold text-gray-700 mb-2">Branch <span className="text-red-500">*</span></label>
-                            <div className="relative">
-                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><MapPin className="h-5 w-5 text-gray-400" /></div>
-                                <input type="text" value={CURRENT_BRANCH_LABEL} disabled className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-500 cursor-not-allowed outline-none font-medium" />
-                            </div>
+                            <BranchSelect name="branchId" value={singleData.branchId} onChange={handleSingleChange} />
                         </div>
                         <div className="pt-4 border-t border-gray-100 flex justify-end">
                             <button type="submit" disabled={loading} className="px-6 py-2.5 text-sm font-bold text-white bg-amber-600 rounded-lg hover:bg-amber-700 disabled:opacity-50 transition-colors w-full md:w-auto">
@@ -198,10 +274,7 @@ export default function CreateShift() {
                         </div>
                         <div>
                             <label className="block text-sm font-bold text-gray-700 mb-2">Branch <span className="text-red-500">*</span></label>
-                            <div className="relative">
-                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><MapPin className="h-5 w-5 text-gray-400" /></div>
-                                <input type="text" value={CURRENT_BRANCH_LABEL} disabled className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-500 cursor-not-allowed outline-none font-medium" />
-                            </div>
+                            <BranchSelect name="branchId" value={bulkData.branchId} onChange={handleBulkChange} />
                         </div>
                         <div className="space-y-4">
                             <label className="block text-sm font-bold text-gray-700">Time Slots per Day</label>
@@ -237,4 +310,3 @@ export default function CreateShift() {
         </div>
     );
 }
-

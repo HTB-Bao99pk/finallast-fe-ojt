@@ -218,6 +218,7 @@ const MainRoute: React.FC = () => {
           <Route path="shifts/create" element={<CreateShift />} />
           <Route path="shifts/update/:id" element={<UpdateShift />} />
           <Route path="shifts/:id/assign" element={<AssignStaff />} />
+          <Route path="assign-staff" element={<AssignStaff />} />
           <Route path="attendance" element={<Attendance />} />
           <Route path="attendance/report" element={<AttendanceReport />} />
           <Route path="attendance/history" element={<StaffAttendanceHistory />} />
