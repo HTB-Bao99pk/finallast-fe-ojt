@@ -8,6 +8,7 @@ import { logout as logoutAPI } from '../services/authService';
 type AuthUser = {
   id?: string | number | null;
   supplierId?: string | number | null;
+  supplierStatus?: string | null;
   staffId?: string | number | null;
   username?: string;
   role?: string;
@@ -67,7 +68,14 @@ const normalizeRoleName = (role: unknown): string =>
     .toUpperCase()
     .replace(/^ROLE_/, '');
 
-const ensureSupplierCanLogin = async (accessToken: string | null): Promise<SupplierAccountLookup> => {
+const BLOCKED_SUPPLIER_STATUSES = new Set([
+  'REJECTED',
+  'SUSPENDED',
+  'DELETED',
+  'INACTIVE',
+]);
+
+const loadSupplierAccountProfile = async (accessToken: string | null): Promise<SupplierAccountLookup> => {
   const claims = decodeJwtPayload(accessToken);
   const userId = pickString(claims?.userId);
 
@@ -107,6 +115,53 @@ const ensureSupplierCanLogin = async (accessToken: string | null): Promise<Suppl
   }
 
   return supplier;
+};
+
+const resolveSupplierProfileForSession = async (
+  accessToken: string | null
+): Promise<SupplierAccountLookup> => {
+  const claims = decodeJwtPayload(accessToken);
+  const userId = pickString(claims?.userId);
+
+  if (!userId) {
+    throw new Error('KhÃ´ng thá»ƒ xÃ¡c Ä‘á»‹nh tÃ i khoáº£n supplier tá»« token Ä‘Äƒng nháº­p.');
+  }
+
+  const response = await http.get(`/api/suppliers/account/${encodeURIComponent(userId)}`, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'X-Skip-Auth': 'true',
+      'X-Skip-401-Redirect': 'true',
+    },
+  });
+
+  const payload =
+    (response && typeof response === 'object' && 'data' in response
+      ? (response as { data?: unknown }).data
+      : response) ?? {};
+
+  const payloadRecord = toRecord(payload);
+  const supplier = (
+    payloadRecord.result ??
+    payloadRecord.data ??
+    payload
+  ) as SupplierAccountLookup;
+
+  const accountId = pickString(supplier?.accountId);
+  const status = normalizeRoleName(supplier?.status);
+
+  if (!accountId || accountId !== userId) {
+    throw new Error('TÃ i khoáº£n supplier khÃ´ng há»£p lá»‡. Vui lÃ²ng liÃªn há»‡ quáº£n trá»‹ viÃªn.');
+  }
+
+  if (BLOCKED_SUPPLIER_STATUSES.has(status)) {
+    throw new Error('TÃ i khoáº£n supplier hiá»‡n khÃ´ng thá»ƒ truy cáº­p. Vui lÃ²ng liÃªn há»‡ quáº£n trá»‹ viÃªn.');
+  }
+
+  return {
+    ...supplier,
+    status,
+  };
 };
 
 // Re-export types for backward compatibility
@@ -261,6 +316,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       const userObj: AuthUser = {
         id: apiUser?.id as string | number | null,
         supplierId: null,
+        supplierStatus: null,
         staffId: (apiUser?.staffId ?? apiUser?.id) as string | number | null,
         username,
         role: decodedRole,
@@ -269,11 +325,15 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       };
 
       if (normalizeRoleName(decodedRole) === 'SUPPLIER') {
-        const supplierProfile = await ensureSupplierCanLogin(access);
+        const supplierProfile = await resolveSupplierProfileForSession(access);
         const supplierId = pickString(supplierProfile.id);
+        const supplierStatus = pickString(supplierProfile.status);
         if (supplierId) {
           userObj.supplierId = supplierId;
           userObj.staffId = supplierId;
+        }
+        if (supplierStatus) {
+          userObj.supplierStatus = supplierStatus;
         }
       }
 
