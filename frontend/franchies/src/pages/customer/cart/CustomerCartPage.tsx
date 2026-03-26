@@ -19,7 +19,11 @@ export default function CustomerCartPage() {
     console.log('📦 loadCart called - isAuthenticated:', isAuthenticated, 'userId:', userId, 'forceRefresh:', forceRefresh);
 
     if (!isAuthenticated || !userId) {
+<<<<<<< HEAD
       console.warn('⚠️ Not authenticated or no userId', { isAuthenticated, userId });
+=======
+      console.log("⚠️ Not authenticated or no userId");
+>>>>>>> 3fbc574fc35814d7b605497ba4885b2bf9282771
       setCartData(null);
       return;
     }
@@ -27,12 +31,20 @@ export default function CustomerCartPage() {
     try {
       setIsLoading(true);
       setError(null);
+<<<<<<< HEAD
       console.log('🔄 Calling CartService.getCart with userId:', userId);
       const cart = await CartService.getCart(userId, forceRefresh);
       console.log('✅ Cart loaded successfully:', cart);
+=======
+      console.log("🔄 Loading cart for userId:", userId);
+      const cart = await CartService.getCart(userId);
+      console.log("✅ Cart loaded successfully:", cart);
+      console.log("📦 Cart items:", cart.items);
+      console.log("💰 Subtotal:", cart.subtotal);
+>>>>>>> 3fbc574fc35814d7b605497ba4885b2bf9282771
       setCartData(cart);
     } catch (err) {
-      console.error("Error loading cart:", err);
+      console.error("❌ Error loading cart:", err);
       setError("Không thể tải giỏ hàng. Vui lòng thử lại.");
       setCartData(null);
     } finally {
