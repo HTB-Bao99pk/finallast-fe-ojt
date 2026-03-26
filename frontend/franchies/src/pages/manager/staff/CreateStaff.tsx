@@ -25,13 +25,18 @@ const getManagerUserId = (): string | null => {
     return null;
 };
 
+// Type definitions
+interface FieldErrors {
+    [key: string]: string;
+}
+
 export default function CreateStaff() {
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const [branches, setBranches] = useState([]);
     const [loadingBranches, setLoadingBranches] = useState(true);
-    const [error, setError] = useState(null);
-    const [fieldErrors, setFieldErrors] = useState({});
+    const [error, setError] = useState<string | null>(null);
+    const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
     const [form, setForm] = useState({
         name: "",
         email: "",
@@ -75,9 +80,10 @@ export default function CreateStaff() {
         })();
     }, []);
 
-    const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+        setForm({ ...form, [e.target.name]: e.target.value });
 
-    const handleSubmit = async (e) => {
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
         // Validate form
@@ -204,7 +210,20 @@ export default function CreateStaff() {
                         <label className={labelCls}>Phone Number <span className="text-red-500">*</span></label>
                         <div className="relative">
                             <Phone className="absolute left-3 top-2.5 text-gray-400" size={17} />
-                            <input name="phone" required value={form.phone} onChange={handleChange} className={inputCls} placeholder="09xxxxxxxx" maxLength={10} onInput={(e) => (e.target.value = e.target.value.replace(/\D/g, ""))} />
+                            <input
+                                name="phone"
+                                required
+                                value={form.phone}
+                                onChange={handleChange}
+                                className={inputCls}
+                                placeholder="09xxxxxxxx"
+                                maxLength={10}
+                                onInput={(e) => {
+                                    const target = e.target as HTMLInputElement;
+                                    target.value = target.value.replace(/\D/g, "");
+                                    setForm({ ...form, phone: target.value });
+                                }}
+                            />
                         </div>
                         <p className="text-xs text-gray-400 mt-1">Format: 03/05/07/08/09xxxxxxxx</p>
                         {fieldErrors.phone && <p className="mt-1 text-xs text-red-500 font-medium">{fieldErrors.phone}</p>}

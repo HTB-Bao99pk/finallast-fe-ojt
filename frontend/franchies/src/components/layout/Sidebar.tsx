@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Building2,
@@ -19,6 +19,7 @@ import {
   Settings,
   LogOut,
   TicketCheck,
+  Loader,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 
@@ -36,11 +37,12 @@ interface MenuItem {
 }
 
 const menuByRole: Record<UserRole, MenuItem[]> = {
-  admin: [
-    { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={20} />, path: "/admin/dashboard" },
-    { id: "franchises", label: "Franchises", icon: <Building2 size={20} />, path: "/admin/franchises" },
-    { id: "contracts", label: "Contracts", icon: <FileText size={20} />, path: "/admin/contracts" },
-    { id: "products", label: "Products", icon: <Package size={20} />, path: "/admin/products" },
+    admin: [
+      { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={20} />, path: "/admin/dashboard" },
+      { id: "franchises", label: "Franchises", icon: <Building2 size={20} />, path: "/admin/franchises" },
+      { id: "contracts", label: "Contracts", icon: <FileText size={20} />, path: "/admin/contracts" },
+      { id: "orders", label: "Orders", icon: <ClipboardList size={20} />, path: "/admin/orders" },
+      { id: "products", label: "Products", icon: <Package size={20} />, path: "/admin/products" },
     { id: "warehouseMapping", label: "Warehouse Mapping", icon: <Warehouse size={20} />, path: "/admin/warehouse-mapping" },
     { id: "warehouse", label: "Warehouse", icon: <Warehouse size={20} />, path: "/admin/warehouse" },
     { id: "suppliers", label: "Suppliers", icon: <Truck size={20} />, path: "/admin/suppliers" },
@@ -58,8 +60,11 @@ const menuByRole: Record<UserRole, MenuItem[]> = {
     { id: "franchises", label: "Franchises", icon: <Building2 size={20} />, path: "/manager/franchises" },
     { id: "franchiseConfig", label: "Franchise Config", icon: <Settings size={20} />, path: "/manager/franchise-config" },
     { id: "staff", label: "Staff", icon: <Users size={20} />, path: "/manager/staff/list" },
+    { id: "staffSchedules", label: "Staff Schedules", icon: <Calendar size={20} />, path: "/manager/staff/schedules" },
     { id: "shifts", label: "Shifts", icon: <Clock3 size={20} />, path: "/manager/shifts" },
+    { id: "assignStaff", label: "Assign Staff", icon: <UserCheck size={20} />, path: "/manager/assign-staff" },
     { id: "attendance", label: "Attendance", icon: <UserCheck size={20} />, path: "/manager/attendance" },
+    { id: "attendanceReport", label: "Attendance Report", icon: <FileText size={20} />, path: "/manager/attendance/report" },
     { id: "supplierRequest", label: "Supplier Request", icon: <Truck size={20} />, path: "/manager/supplier-request" },
     { id: "inventory", label: "Inventory", icon: <Warehouse size={20} />, path: "/manager/inventory" },
     { id: "checkout", label: "Checkout", icon: <Package size={20} />, path: "/manager/checkout" },
@@ -102,6 +107,7 @@ const SideBar = ({ userRole }: SideBarProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { logout } = useAuth();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const menuItems = useMemo(() => menuByRole[userRole] ?? [], [userRole]);
 
@@ -114,9 +120,21 @@ const SideBar = ({ userRole }: SideBarProps) => {
     return location.pathname === path || location.pathname.startsWith(`${path}/`);
   };
 
-  const handleLogout = () => {
-    logout();
-    navigate("/home");
+  const handleLogout = async () => {
+    if (isLoggingOut) return; // Prevent double-click
+    
+    setIsLoggingOut(true);
+    try {
+      await logout(); // Wait for logout to complete
+      console.log('[Sidebar] Logout successful, redirecting to home');
+      navigate("/home");
+    } catch (error) {
+      console.error('[Sidebar] Logout error:', error);
+      // Still redirect even if logout fails
+      navigate("/home");
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   return (
@@ -165,10 +183,19 @@ const SideBar = ({ userRole }: SideBarProps) => {
         <button
           type="button"
           onClick={handleLogout}
-          className="flex w-full items-center gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-600 transition-all hover:bg-red-100 hover:shadow-md"
+          disabled={isLoggingOut}
+          className={`flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-all ${
+            isLoggingOut
+              ? "bg-red-200 text-red-600 cursor-not-allowed opacity-60"
+              : "bg-red-50 text-red-600 hover:bg-red-100 hover:shadow-md"
+          }`}
         >
-          <LogOut size={20} />
-          <span>Logout</span>
+          {isLoggingOut ? (
+            <Loader size={20} className="animate-spin" />
+          ) : (
+            <LogOut size={20} />
+          )}
+          <span>{isLoggingOut ? "Đang đăng xuất..." : "Logout"}</span>
         </button>
       </div>
 

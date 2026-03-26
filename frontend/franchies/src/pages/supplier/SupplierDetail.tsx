@@ -20,16 +20,38 @@ interface Supplier {
   id: string | number;
   name: string;
   status: string;
-  [key: string]: unknown; // Dành cho các field khác chưa cần dùng trực tiếp
+  contactEmail?: string;
+  phone?: string;
+  materialType?: string;
+  taxCode?: string;
+  address?: string;
+  region?: string;
+  rating?: number;
+  approvedBy?: string;
+  approvedAt?: string;
+  createAt?: string;
+  updateAt?: string;
+  [key: string]: unknown;
 }
 
 // Định nghĩa Interface cho Product của Supplier
 interface SupplierProduct {
-  id: string | number;
-  productId: string | number;
-  price: number | string;
-  deliveryDateTimes: number | string;
-  isActive: boolean;
+  id: string;
+  supplierId: string;
+  supplierName: string;
+  productId: string | null;
+  productNameSnapshot: string | null;
+  productUnitSnapshot: string | null;
+  name: string;
+  unit: string;
+  description: string;
+  pricePerUnit: number;
+  minOrderQuantity: number;
+  leadTimeDays: number;
+  isDeleted: boolean;
+  createBy: string;
+  createAt: string;
+  updateAt: string;
 }
 
 // Định nghĩa interface cho filter params
@@ -53,12 +75,42 @@ export default function SupplierDetail() {
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
   const [editingProduct, setEditingProduct] = useState<SupplierProduct | null>(null);
 
+  const normalizeProduct = (row: unknown): SupplierProduct => {
+    const item = (row && typeof row === "object" ? row : {}) as Record<string, unknown>;
+
+    return {
+      id: String(item.id ?? ""),
+      supplierId: String(item.supplierId ?? ""),
+      supplierName: String(item.supplierName ?? ""),
+      productId: item.productId ? String(item.productId) : null,
+      productNameSnapshot: item.productNameSnapshot ? String(item.productNameSnapshot) : null,
+      productUnitSnapshot: item.productUnitSnapshot ? String(item.productUnitSnapshot) : null,
+      name: String(item.name ?? ""),
+      unit: String(item.unit ?? ""),
+      description: String(item.description ?? ""),
+      pricePerUnit: Number(item.pricePerUnit ?? 0),
+      minOrderQuantity: Number(item.minOrderQuantity ?? 0),
+      leadTimeDays: Number(item.leadTimeDays ?? 0),
+      isDeleted: Boolean(item.isDeleted),
+      createBy: String(item.createBy ?? ""),
+      createAt: String(item.createAt ?? ""),
+      updateAt: String(item.updateAt ?? ""),
+    };
+  };
+
   const fetchProducts = useCallback(async (params: FetchProductParams) => {
     if (!id) return;
     setProductLoading(true);
     try {
       const data = await getProductsBySupplierId(id, params);
-      setProducts(data.content || []);
+      const payload = (data && typeof data === "object" ? data : {}) as Record<string, unknown>;
+      const rawContent =
+        Array.isArray(payload.content)
+          ? payload.content
+          : Array.isArray((payload.result as Record<string, unknown> | undefined)?.content)
+            ? ((payload.result as Record<string, unknown>).content as unknown[])
+            : [];
+      setProducts(rawContent.map(normalizeProduct));
     } catch (error) {
       console.error("Fetch products failed:", error);
     } finally {
@@ -99,13 +151,22 @@ export default function SupplierDetail() {
     if (!id || !editingProduct) return;
 
     try {
+      if (!editingProduct.id) {
+        alert("Supplier product mapping ID is missing, cannot update this product.");
+        return;
+      }
+
       const updateData = {
-        price: Number(editingProduct.price),
-        deliveryDateTimes: Number(editingProduct.deliveryDateTimes),
-        isActive: editingProduct.isActive,
+        name: editingProduct.name,
+        unit: editingProduct.unit,
+        description: editingProduct.description,
+        pricePerUnit: Number(editingProduct.pricePerUnit),
+        minOrderQuantity: Number(editingProduct.minOrderQuantity),
+        leadTimeDays: Number(editingProduct.leadTimeDays),
+        isDeleted: editingProduct.isDeleted,
       };
 
-      await updateSupplierProduct(id, editingProduct.productId, updateData);
+      await updateSupplierProduct(id, editingProduct.id, updateData);
 
       void fetchProducts({ 
         page: 0, 
@@ -131,6 +192,26 @@ export default function SupplierDetail() {
     if (status === "REJECTED") return "status-rejected";
     return "status-default";
   };
+
+  const formatValue = (value: unknown) => {
+    if (value === null || value === undefined) return "-";
+    const text = String(value).trim();
+    return text.length > 0 ? text : "-";
+  };
+
+  const formatDateTime = (value?: string) => {
+    if (!value) return "-";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "-";
+    return date.toLocaleString("vi-VN");
+  };
+
+  const supplierInitials = String(supplier.name || "SP")
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join("") || "SP";
 
   return (
     <div className="supplier-detail-page">
@@ -171,6 +252,78 @@ export default function SupplierDetail() {
           </button>
         </div>
       </div>
+
+      <div className="supplier-info-card">
+        <div className="supplier-profile-layout">
+          <aside className="supplier-profile-sidebar">
+            <div className="supplier-profile-avatar">{supplierInitials}</div>
+            <h3 className="supplier-profile-name">{formatValue(supplier.name)}</h3>
+            <p className="supplier-profile-role">Supplier Profile</p>
+            <p className="supplier-profile-id">ID: {formatValue(supplier.id)}</p>
+            <span className={`supplier-status-badge ${renderStatusClass(supplier.status)}`}>
+              {formatValue(supplier.status)}
+            </span>
+          </aside>
+
+          <div className="supplier-profile-main">
+            <section className="supplier-profile-section">
+              <h4>Contact Information</h4>
+              <div className="supplier-profile-row">
+                <span>Contact Email</span>
+                <strong>{formatValue(supplier.contactEmail)}</strong>
+              </div>
+              <div className="supplier-profile-row">
+                <span>Phone</span>
+                <strong>{formatValue(supplier.phone)}</strong>
+              </div>
+              <div className="supplier-profile-row">
+                <span>Address</span>
+                <strong>{formatValue(supplier.address)}</strong>
+              </div>
+              <div className="supplier-profile-row">
+                <span>Region</span>
+                <strong>{formatValue(supplier.region)}</strong>
+              </div>
+            </section>
+
+            <section className="supplier-profile-section">
+              <h4>Business Information</h4>
+              <div className="supplier-profile-row">
+                <span>Material Type</span>
+                <strong>{formatValue(supplier.materialType)}</strong>
+              </div>
+              <div className="supplier-profile-row">
+                <span>Tax Code</span>
+                <strong>{formatValue(supplier.taxCode)}</strong>
+              </div>
+              <div className="supplier-profile-row">
+                <span>Rating</span>
+                <strong>{formatValue(supplier.rating)}</strong>
+              </div>
+            </section>
+
+            <section className="supplier-profile-section">
+              <h4>Approval & Audit</h4>
+              <div className="supplier-profile-row">
+                <span>Approved By</span>
+                <strong>{formatValue(supplier.approvedBy)}</strong>
+              </div>
+              <div className="supplier-profile-row">
+                <span>Approved At</span>
+                <strong>{formatDateTime(supplier.approvedAt)}</strong>
+              </div>
+              <div className="supplier-profile-row">
+                <span>Created At</span>
+                <strong>{formatDateTime(supplier.createAt)}</strong>
+              </div>
+              <div className="supplier-profile-row">
+                <span>Updated At</span>
+                <strong>{formatDateTime(supplier.updateAt)}</strong>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
       
       {/* Bảng sản phẩm */}
       <div className="supplier-products-card">
@@ -200,9 +353,16 @@ export default function SupplierDetail() {
             <table className="supplier-products-table">
               <thead>
                 <tr>
+                  <th>Mapping ID</th>
+                  <th>Supplier</th>
                   <th>Product ID</th>
-                  <th>Price (VND)</th>
-                  <th>Delivery</th>
+                  <th>Name</th>
+                  <th>Unit</th>
+                  <th>Description</th>
+                  <th>Price/Unit</th>
+                  <th>Min Qty</th>
+                  <th>Lead Time</th>
+                  <th>Created/Updated</th>
                   <th>Status</th>
                   <th className="text-center">Actions</th>
                 </tr>
@@ -210,40 +370,57 @@ export default function SupplierDetail() {
               <tbody>
                 {products.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="supplier-products-empty">
+                    <td colSpan={11} className="supplier-products-empty">
                       No products found.
                     </td>
                   </tr>
                 ) : (
                   products.map((item) => (
                     <tr key={item.id}>
+                      <td className="supplier-cell-code">{item.id}</td>
+                      <td>{item.supplierName || supplier.name}</td>
                       <td>
-                        <Link
-                          to={`/admin/suppliers/compare/${item.productId}`}
-                          className="supplier-compare-link"
-                        >
-                          {item.productId}
-                          <span className="supplier-compare-badge">
-                            Compare
-                          </span>
-                        </Link>
+                        {item.productId ? (
+                          <Link
+                            to={`/admin/suppliers/compare/${item.productId}`}
+                            className="supplier-compare-link"
+                          >
+                            {item.productId}
+                            <span className="supplier-compare-badge">
+                              Compare
+                            </span>
+                          </Link>
+                        ) : (
+                          <span className="supplier-no-ref">-</span>
+                        )}
                       </td>
+                      <td>{formatValue(item.name || item.productNameSnapshot)}</td>
+                      <td>{formatValue(item.unit || item.productUnitSnapshot)}</td>
+                      <td className="supplier-cell-description">{formatValue(item.description)}</td>
                       <td>
                         {new Intl.NumberFormat("vi-VN", {
                           style: "currency",
                           currency: "VND",
-                        }).format(Number(item.price))}
+                        }).format(Number(item.pricePerUnit))}
                       </td>
-                      <td>{item.deliveryDateTimes} days</td>
+                      <td>{item.minOrderQuantity}</td>
+                      <td>{item.leadTimeDays} days</td>
+                      <td>
+                        <div className="supplier-audit-times">
+                          <span>C: {formatDateTime(item.createAt)}</span>
+                          <span>U: {formatDateTime(item.updateAt)}</span>
+                        </div>
+                      </td>
                       <td>
                         <span
-                          className={`supplier-product-status ${item.isActive ? "active" : "inactive"}`}
+                          className={`supplier-product-status ${item.isDeleted ? "inactive" : "active"}`}
                         >
-                          {item.isActive ? "Active" : "Inactive"}
+                          {item.isDeleted ? "Deleted" : "Active"}
                         </span>
                       </td>
                       <td className="text-center">
                         <button
+                          disabled={!item.productId}
                           onClick={() => {
                             setEditingProduct(item);
                             setIsEditModalOpen(true);
@@ -266,51 +443,115 @@ export default function SupplierDetail() {
       {isEditModalOpen && editingProduct && (
         <div className="supplier-modal-overlay">
           <div className="supplier-modal">
-            <h3>Update Quotation</h3>
+            <h3>Update Product Mapping</h3>
             <form onSubmit={handleUpdateProduct} className="supplier-modal-form">
               <div className="supplier-form-group">
-                <label>Price (VND)</label>
+                <label>Name</label>
                 <input
-                  type="number"
+                  type="text"
                   className="supplier-input"
-                  value={editingProduct.price}
+                  value={editingProduct.name}
                   onChange={(e: ChangeEvent<HTMLInputElement>) =>
                     setEditingProduct({
                       ...editingProduct,
-                      price: e.target.value,
+                      name: e.target.value,
+                    })
+                  }
+                  required
+                />
+              </div>
+
+              <div className="supplier-form-group">
+                <label>Unit</label>
+                <input
+                  type="text"
+                  className="supplier-input"
+                  value={editingProduct.unit}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    setEditingProduct({
+                      ...editingProduct,
+                      unit: e.target.value,
+                    })
+                  }
+                  required
+                />
+              </div>
+
+              <div className="supplier-form-group">
+                <label>Description</label>
+                <input
+                  type="text"
+                  className="supplier-input"
+                  value={editingProduct.description}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    setEditingProduct({
+                      ...editingProduct,
+                      description: e.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <div className="supplier-form-group">
+                <label>Price Per Unit (VND)</label>
+                <input
+                  type="number"
+                  className="supplier-input"
+                  value={editingProduct.pricePerUnit}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    setEditingProduct({
+                      ...editingProduct,
+                      pricePerUnit: Number(e.target.value),
                     })
                   }
                   required
                 />
               </div>
               <div className="supplier-form-group">
-                <label>Delivery (Days)</label>
+                <label>Min Order Quantity</label>
                 <input
                   type="number"
                   className="supplier-input"
-                  value={editingProduct.deliveryDateTimes}
+                  value={editingProduct.minOrderQuantity}
                   onChange={(e: ChangeEvent<HTMLInputElement>) =>
                     setEditingProduct({
                       ...editingProduct,
-                      deliveryDateTimes: e.target.value,
+                      minOrderQuantity: Number(e.target.value),
                     })
                   }
                   required
                 />
               </div>
+
+              <div className="supplier-form-group">
+                <label>Lead Time (Days)</label>
+                <input
+                  type="number"
+                  className="supplier-input"
+                  value={editingProduct.leadTimeDays}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    setEditingProduct({
+                      ...editingProduct,
+                      leadTimeDays: Number(e.target.value),
+                    })
+                  }
+                  required
+                />
+              </div>
+
               <div className="supplier-checkbox-row">
                 <input
                   type="checkbox"
-                  id="isActive"
-                  checked={editingProduct.isActive}
+                  id="isDeleted"
+                  checked={editingProduct.isDeleted}
                   onChange={(e: ChangeEvent<HTMLInputElement>) =>
                     setEditingProduct({
                       ...editingProduct,
-                      isActive: e.target.checked,
+                      isDeleted: e.target.checked,
                     })
                   }
                 />
-                <label htmlFor="isActive">Active for sale</label>
+                <label htmlFor="isDeleted">Mark as deleted</label>
               </div>
               <div className="supplier-modal-actions">
                 <button

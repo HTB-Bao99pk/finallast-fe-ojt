@@ -1,16 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Edit, Trash2, Calendar, MapPin, Clock, Lock, RefreshCw } from "lucide-react";
+import { getShiftsByDate, deleteShift } from "../../../services/shiftService"; 
+import { useAuth } from "../../../context/AuthContext";
 import { http } from "../../../utils/axiosClient";
-
-async function getShiftsByDate(date) {
-    return http(`/shifts?date=${date}`);
-}
-
-async function deleteShift(id) {
-    await http(`/shifts/${id}`, { method: 'DELETE' });
-    return true;
-}
 
 const getTodayDate = () => {
     const d = new Date();
@@ -20,7 +13,7 @@ const getTodayDate = () => {
     return `${year}-${month}-${day}`;
 };
 
-const normalizeDate = (d) => {
+const normalizeDate = (d: any) => {
     if (!d) return "";
     if (Array.isArray(d)) return `${d[0]}-${String(d[1]).padStart(2, '0')}-${String(d[2]).padStart(2, '0')}`;
     if (typeof d === "string") {
@@ -34,7 +27,7 @@ const normalizeDate = (d) => {
     return String(d);
 };
 
-const displayDate = (d) => {
+const displayDate = (d: any) => {
     const std = normalizeDate(d);
     if (/^\d{4}-\d{2}-\d{2}$/.test(std)) {
         const [year, month, day] = std.split('-');
@@ -43,23 +36,49 @@ const displayDate = (d) => {
     return std;
 };
 
-const formatTime = (time) => {
-    if (!time) return "�";
+const formatTime = (time: any) => {
+    if (!time) return "—";
     if (typeof time === "string") return time.substring(0, 5);
     if (Array.isArray(time)) return `${String(time[0]).padStart(2, '0')}:${String(time[1] || 0).padStart(2, '0')}`;
-    return "�";
+    return "—";
 };
 
 export default function ShiftList() {
     const navigate = useNavigate();
-    const [shifts, setShifts] = useState([]);
+    const { user } = useAuth();
+    
+    const currentFranchiseId = user?.franchiseId || user?.raw?.franchiseId || "";
+
+    const [shifts, setShifts] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
     const [filterDate, setFilterDate] = useState(getTodayDate());
+    const [branchDisplay, setBranchDisplay] = useState("");
 
-    const fetchShiftsByDateAPI = async (dateToFetch) => {
+    // Fetch để lấy mã code của chi nhánh đang quản lý
+    useEffect(() => {
+        if (currentFranchiseId) {
+            http(`/api/franchise-service/franchises/${currentFranchiseId}`)
+                .then((res: any) => {
+                    const data = res?.result || res?.data || res;
+                    const code = data?.code || data?.franchiseCode || "";
+                    const name = data?.name || data?.franchiseName || "";
+                    
+                    if (code && name) setBranchDisplay(`[${code}] ${name}`);
+                    else if (code) setBranchDisplay(`[${code}]`);
+                    else if (name) setBranchDisplay(name);
+                    else setBranchDisplay(String(currentFranchiseId).substring(0, 8) + "...");
+                })
+                .catch(err => {
+                    console.error("Lỗi lấy thông tin chi nhánh:", err);
+                    setBranchDisplay(String(currentFranchiseId).substring(0, 8) + "...");
+                });
+        }
+    }, [currentFranchiseId]);
+
+    const fetchShiftsByDateAPI = async (dateToFetch: string) => {
         setLoading(true);
         try {
-            const data = await getShiftsByDate(dateToFetch);
+            const data = await getShiftsByDate(dateToFetch, currentFranchiseId as string);
             const list = data?.content || (Array.isArray(data) ? data : []);
             setShifts(list);
         } catch (error) {
@@ -76,25 +95,26 @@ export default function ShiftList() {
         } else {
             setShifts([]);
         }
-    }, [filterDate]);
+    }, [filterDate, currentFranchiseId]); 
 
-    const handleDelete = async (id, status) => {
+    const handleDelete = async (id: string, status: string) => {
         if (status !== "PREPARING") return alert("Error: Only shifts in PREPARING status can be deleted!");
         if (window.confirm("Are you sure you want to delete this future shift?")) {
             try {
                 await deleteShift(id);
                 alert("Deleted successfully!");
                 fetchShiftsByDateAPI(filterDate);
-            } catch (error) {
+            } catch (error: any) {
                 alert(error.message);
             }
         }
     };
 
-    const shortenId = (id) => id.length > 8 ? `SH-${id.substring(0, 5).toUpperCase()}` : id;
+    // Rút gọn ID ca làm việc
+    const shortenId = (id: string) => id?.length > 8 ? `SH-${id.substring(0, 5).toUpperCase()}` : id;
 
-    const renderStatusBadge = (status) => {
-        const styles = {
+    const renderStatusBadge = (status: string) => {
+        const styles: any = {
             PREPARING: "bg-blue-100 text-blue-700 border-blue-200",
             OPEN: "bg-green-100 text-green-700 border-green-200",
             CLOSED: "bg-gray-100 text-gray-600 border-gray-200"
@@ -157,7 +177,7 @@ export default function ShiftList() {
                     <tbody className="divide-y divide-gray-100">
                     {!loading && shifts.length === 0 ? (
                         <tr>
-                            <td colSpan="5" className="px-6 py-16 text-center text-gray-500">
+                            <td colSpan={5} className="px-6 py-16 text-center text-gray-500">
                                 <div className="flex flex-col items-center gap-2">
                                     <Calendar size={40} className="text-gray-300" />
                                     <p className="font-medium">No shifts on <b className="text-amber-600">{displayDate(filterDate) || "this day"}</b>.</p>
@@ -177,8 +197,12 @@ export default function ShiftList() {
                                     </div>
                                 </td>
                                 <td className="px-6 py-4 text-sm font-medium text-gray-600">
-                                    <div className="flex items-center gap-1.5">
-                                        <MapPin className="h-3.5 w-3.5 text-gray-400" /> {shift.branchId}
+                                    <div className="flex items-center gap-1.5" title={branchDisplay || shift.branchId}>
+                                        <MapPin className="h-3.5 w-3.5 text-gray-400 shrink-0" /> 
+                                        {/* Đã xóa hàm shortenId ở đây, hiển thị đúng Code Name hoặc ID thô nếu API lỗi */}
+                                        <span className="truncate max-w-[250px] font-bold text-gray-800">
+                                            {branchDisplay || shift.branchId}
+                                        </span>
                                     </div>
                                 </td>
                                 <td className="px-6 py-4 text-right">
@@ -209,4 +233,3 @@ export default function ShiftList() {
         </div>
     );
 }
-

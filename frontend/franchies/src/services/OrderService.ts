@@ -74,9 +74,15 @@ export type OrderStatsPayload = {
   delivered: number;
 };
 
-export const getOrdersCOD = async (params: Record<string, any> = {}) => {
+const ORDERS_PATH = '/products/orders';
+const buildUrlWithQuery = (path: string, params?: Record<string, any>) => {
+  if (!params) return path;
   const queryString = buildQueryString(params);
-  const response = await http(`/orders/cod${queryString ? "?" + queryString : ""}`);
+  return queryString ? `${path}?${queryString}` : path;
+};
+
+export const getOrdersCOD = async (params: Record<string, any> = {}) => {
+  const response = await http(buildUrlWithQuery(`${ORDERS_PATH}/cod`, params));
   const payload = unwrapResponse(response);
   return {
     orders: extractOrders(payload) as OrderRecord[],
@@ -85,8 +91,7 @@ export const getOrdersCOD = async (params: Record<string, any> = {}) => {
 };
 
 export const getCustomerOrders = async (params: Record<string, any> = {}) => {
-  const queryString = buildQueryString(params);
-  const response = await http(`/orders${queryString ? "?" + queryString : ""}`);
+  const response = await http(buildUrlWithQuery(`${ORDERS_PATH}/list`, params));
   const payload = unwrapResponse(response);
   return {
     orders: extractOrders(payload) as OrderRecord[],
@@ -94,28 +99,95 @@ export const getCustomerOrders = async (params: Record<string, any> = {}) => {
   };
 };
 
-export const getOrderById = (id: string) => {
-  return http(`/orders/${id}`);
+export const getOrderHistory = async (params: Record<string, any> = {}) => {
+  const response = await http(buildUrlWithQuery(`${ORDERS_PATH}/history`, params));
+  return unwrapResponse(response);
 };
 
-export const createOrder = (payload: Record<string, any>) => {
-  return http(`/orders`, {
+export const getOrderList = async (params: Record<string, any> = {}) => {
+  const response = await http(buildUrlWithQuery(`${ORDERS_PATH}/list`, params));
+  const payload = unwrapResponse(response);
+  return {
+    orders: extractOrders(payload) as OrderRecord[],
+    meta: payload?.meta ?? payload?.pagination ?? payload?.data ?? null,
+  };
+};
+
+export const getOrderById = (id: string) => http(`${ORDERS_PATH}/${id}`);
+
+export const getOrderStatus = (id: string) => http(`${ORDERS_PATH}/${id}/status`);
+
+export const estimateOrderTime = (id: string) => http(`${ORDERS_PATH}/${id}/estimate-time`);
+
+export const createOrder = (payload: Record<string, any>) =>
+  http(`${ORDERS_PATH}`, {
     method: "POST",
     body: JSON.stringify(payload),
   });
-};
 
-export const updateOrderStatus = (id: string, status: string) => {
-  return http(`/orders/${id}/status`, {
+export const updateOrder = (id: string, payload: Record<string, any>) =>
+  http(`${ORDERS_PATH}/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+
+export const updateOrderStatus = (id: string, status: string) =>
+  http(`${ORDERS_PATH}/${id}/status`, {
     method: "PUT",
     body: JSON.stringify({ status }),
   });
-};
+
+export const reassignOrder = (orderId: string, payload: Record<string, any>) =>
+  http(`${ORDERS_PATH}/${orderId}/reassign`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+
+export const cancelOrderItem = (orderId: string, itemId: string, reason?: string) =>
+  http(`${ORDERS_PATH}/${orderId}/items/${itemId}/cancel`, {
+    method: "PUT",
+    body: JSON.stringify({ reason }),
+  });
+
+export const cancelOrder = (id: string, payload?: Record<string, any>) =>
+  http(`${ORDERS_PATH}/${id}/cancel`, {
+    method: "PUT",
+    body: JSON.stringify(payload ?? {}),
+  });
+
+export const staffCancelOrder = (id: string, payload?: Record<string, any>) =>
+  http(`${ORDERS_PATH}/${id}/staff-cancel`, {
+    method: "PUT",
+    body: JSON.stringify(payload ?? {}),
+  });
+
+export const flagOrder = (orderId: string, payload: Record<string, any>) =>
+  http(`${ORDERS_PATH}/${orderId}/flag`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
+export const paymentCallback = (id: string, payload: Record<string, any>) =>
+  http(`${ORDERS_PATH}/${id}/payment-callback`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 
 export const getOrderStats = async (): Promise<OrderStatsPayload> => {
   const response = await http(`/orders/stats`);
   const payload = unwrapResponse(response);
   return normalizeStats(payload);
+};
+
+export const connectLiveOrders = (options?: { token?: string; onOpen?: () => void; onError?: (err: Event) => void }) => {
+  const url = new URL(`/api/orders/live`, window.location.origin);
+  if (options?.token) {
+    url.searchParams.set("access_token", options.token);
+  }
+  const eventSource = new EventSource(url.toString());
+  eventSource.onopen = () => options?.onOpen?.();
+  eventSource.onerror = (err) => options?.onError?.(err);
+  return eventSource;
 };
 
 // Aliases for cross-source compatibility.

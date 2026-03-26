@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, Calendar, CheckCircle, XCircle } from "lucide-react";
-import { getAllStaffs, getSchedulesByStaff } from "@/services/staffService";
+import { http } from "../../../utils/axiosClient";
+import { getLoggedInBranchId } from "../../../utils/branch";
+import { getSchedulesByStaffId } from "../../../services/staffScheduleService";
+
+async function getAllStaffs(page = 0, size = 10) {
+    const branchId = getLoggedInBranchId();
+    const q = new URLSearchParams({ page: String(page), size: String(size) });
+    if (branchId) q.set("branchId", branchId);
+    return http(`/shift-service/staffs?${q.toString()}`);
+}
 
 // ...existing code...
 
@@ -64,7 +73,7 @@ export default function StaffSchedules() {
         (async () => {
             setLoadingSchedules(true);
             try {
-                const data = await getSchedulesByStaff(selectedStaff.id);
+                const data = await getSchedulesByStaffId(selectedStaff.id);
                 setSchedules(Array.isArray(data) ? data : []);
             } catch (e) {
                 console.error("Error fetching schedules:", e);

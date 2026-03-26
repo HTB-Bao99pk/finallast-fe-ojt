@@ -189,7 +189,7 @@ export async function verifyToken(token: string) {
 // ===== 7. FORGOT PASSWORD =====
 export async function forgotPassword(email: string) {
   const payload = { email };
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/forgot-password`;
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/password/forgot`;
 
   try {
     console.log('[authApi.forgotPassword] Calling:', url);
@@ -212,12 +212,40 @@ export async function forgotPassword(email: string) {
   }
 }
 
-// ===== 8. RESET PASSWORD =====
-export async function resetPassword(token: string, newPassword: string) {
-  const payload = { token, newPassword };
-  const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/reset-password`;
+// ===== 8. VERIFY OTP =====
+export async function verifyOTP(email: string, otp: string) {
+  const payload = { email, otp };
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/password/verify-otp`;
 
   try {
+    console.log('[authApi.verifyOTP] Calling:', url);
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const errorData = await safeParseJson(response);
+      throwFetchError(response.status, errorData, 'Verify OTP failed');
+    }
+
+    const data = await response.json();
+    console.debug('[authApi.verifyOTP] Success');
+    return data?.data ?? data;
+  } catch (error) {
+    console.error('[authApi.verifyOTP] Error:', error);
+    throw error;
+  }
+}
+
+// ===== 9. RESET PASSWORD =====
+export async function resetPassword(email: string, resetToken: string, newPassword: string) {
+  const payload = { email, resetToken, newPassword };
+  const url = `${AUTH_SERVICE_URL}/api/auth-service/password/reset`;
+
+  try {
+    console.log('[authApi.resetPassword] Calling:', url);
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -230,6 +258,7 @@ export async function resetPassword(token: string, newPassword: string) {
     }
 
     const data = await response.json();
+    console.debug('[authApi.resetPassword] Success');
     return data?.data ?? data;
   } catch (error) {
     console.error('[authApi.resetPassword] Error:', error);
@@ -237,7 +266,8 @@ export async function resetPassword(token: string, newPassword: string) {
   }
 }
 
-// ===== 9. CHANGE PASSWORD =====
+// ===== 10. CHANGE PASSWORD =====
+
 export async function changePassword(token: string, oldPassword: string, newPassword: string) {
   const payload = { token, oldPassword, newPassword };
   const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/reset-password`;
@@ -266,9 +296,10 @@ export async function changePassword(token: string, oldPassword: string, newPass
   }
 }
 
-// ===== 10. REGISTER CUSTOMER =====
+// ===== 11. REGISTER CUSTOMER =====
+
 export async function registerCustomer({ name, email, password, address, phone, role, franchiseId }) {
-  const payload = { name, email, password, address, phone, role, franchiseId };
+  const payload = { name, email, password, address, phone, franchiseId };
   const url = `${AUTH_SERVICE_URL}/api/auth-service/auth/register`;
 
   try {
@@ -318,6 +349,7 @@ export default {
   getProfile,
   verifyToken,
   forgotPassword,
+  verifyOTP,
   resetPassword,
   changePassword,
 };

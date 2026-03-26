@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -12,8 +12,8 @@ import {
   MapPin,
   Phone,
   User,
-  ShieldCheck,
   X,
+  Apple,
 } from 'lucide-react';
 import { registerCustomer } from '../../services/authService';
 import { getErrorMessage } from '../../utils/errorMessage';
@@ -22,16 +22,15 @@ type RegisterForm = {
   name: string;
   email: string;
   password: string;
-  confirmPassword: string;
   address: string;
   phone: string;
   franchiseId: string;
 };
 
-const FRANCHISE_OPTIONS = [
-  { id: '3fa85f64-5717-4562-b3fc-2c963f66afa6', label: 'Capital Coffee Saigon' },
-  { id: 'd061c003-4593-4a3b-b9f5-eec2b6323cf9', label: 'Capital Coffee Hanoi' },
-];
+type Franchise = {
+  id: string;
+  name: string;
+};
 
 export function Register() {
   const navigate = useNavigate();
@@ -39,21 +38,64 @@ export function Register() {
     name: '',
     email: '',
     password: '',
-    confirmPassword: '',
     address: '',
     phone: '',
-    franchiseId: FRANCHISE_OPTIONS[0].id,
+    franchiseId: '',
   });
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [franchises, setFranchises] = useState<Franchise[]>([]);
+  const [loadingFranchises, setLoadingFranchises] = useState(true);
   const [error, setError] = useState('');
+  const [franchiseError, setFranchiseError] = useState('');
   const [success, setSuccess] = useState(false);
+
+  // Fetch franchises on component mount
+  useEffect(() => {
+    const fetchFranchises = async () => {
+      try {
+        setLoadingFranchises(true);
+        const response = await fetch('https://api-gate-way.onrender.com/api/franchise-service/franchises/public', {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' },
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to fetch franchises: ${response.status}`);
+        }
+
+        const data = await response.json();
+        const rawList = Array.isArray(data) ? data : data?.data || [];
+        // Map API response to Franchise format (franchiseId -> id, franchiseName -> name)
+        const franchiseList = rawList.map((f: any) => ({
+          id: f.franchiseId || f.id,
+          name: f.franchiseName || f.name,
+        }));
+        setFranchises(franchiseList);
+
+        // Auto-select first franchise if available
+        if (franchiseList.length > 0) {
+          setForm((prev) => ({ ...prev, franchiseId: franchiseList[0].id }));
+        }
+      } catch (err) {
+        console.error('Error fetching franchises:', err);
+        setFranchiseError('Không thể tải danh sách cửa hàng. Vui lòng thử lại.');
+      } finally {
+        setLoadingFranchises(false);
+      }
+    };
+
+    fetchFranchises();
+  }, []);
 
   const handleChange =
     (field: keyof RegisterForm) => (event: ChangeEvent<HTMLInputElement>) => {
       setForm((prev) => ({ ...prev, [field]: event.target.value }));
     };
+
+  const handleFranchiseChange = (franchiseId: string) => {
+    setForm((prev) => ({ ...prev, franchiseId }));
+  };
 
 
 
@@ -61,13 +103,13 @@ export function Register() {
     event.preventDefault();
     setError('');
 
-    if (!form.name || !form.email || !form.password || !form.confirmPassword || !form.phone) {
-      setError('Vui lòng điền đủ thông tin bắt buộc.');
+    if (!form.name || !form.email || !form.password || !form.phone) {
+      setError('Vui lòng điển đủ thông tin bắt buộc.');
       return;
     }
 
-    if (form.password !== form.confirmPassword) {
-      setError('Mật khẩu và xác nhận mật khẩu phải giống nhau.');
+    if (!form.franchiseId) {
+      setError('Vui lòng chọn một cửa hàng liên kết.');
       return;
     }
 
@@ -89,7 +131,7 @@ export function Register() {
         address: form.address.trim(),
         phone: form.phone.trim(),
         role: 'CUSTOMER',
-        franchiseId: form.franchiseId,
+        franchiseId: form.franchiseId, // Submit selected franchise
       });
 
       setSuccess(true);
@@ -135,7 +177,7 @@ export function Register() {
             <h1 className="font-extrabold text-3xl text-gray-900 mb-2 tracking-tight">
               Tham gia Capital Coffee
             </h1>
-            <p className="text-gray-600 font-medium">Experience the art of heritage coffee.</p>
+            <p className="text-gray-600 font-medium">Trải nghiệm nghệ thuật cà phê di sản.</p>
           </div>
 
           {!success ? (
@@ -149,8 +191,8 @@ export function Register() {
 
               {/* Full Name Field */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="name">
-                  Full Name
+                <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="name">
+                  Họ và Tên
                 </label>
                 <div className="relative">
                   <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
@@ -160,7 +202,7 @@ export function Register() {
                     value={form.name}
                     onChange={handleChange('name')}
                     placeholder="Nguyễn Văn A"
-                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
+                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
                     required
                   />
                 </div>
@@ -168,7 +210,7 @@ export function Register() {
 
               {/* Email Field */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="email">
+                <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="email">
                   Email
                 </label>
                 <div className="relative">
@@ -179,69 +221,42 @@ export function Register() {
                     value={form.email}
                     onChange={handleChange('email')}
                     placeholder="name@heritage.coffee"
-                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
+                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
                     required
                   />
                 </div>
               </div>
 
-              {/* Password Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="password">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-                    <input
-                      id="password"
-                      type={showPassword ? 'text' : 'password'}
-                      value={form.password}
-                      onChange={handleChange('password')}
-                      placeholder="••••••••"
-                      className="w-full pl-12 pr-10 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="confirmPassword">
-                    Confirm Password
-                  </label>
-                  <div className="relative">
-                    <ShieldCheck className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-                    <input
-                      id="confirmPassword"
-                      type={showConfirmPassword ? 'text' : 'password'}
-                      value={form.confirmPassword}
-                      onChange={handleChange('confirmPassword')}
-                      placeholder="••••••••"
-                      className="w-full pl-12 pr-10 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
-                    >
-                      {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
+              {/* Password Field */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="password">
+                  Mật khẩu
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
+                  <input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={form.password}
+                    onChange={handleChange('password')}
+                    placeholder="••••••••"
+                    className="w-full pl-12 pr-10 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 
               {/* Address Field */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="address">
-                  Address (Optional)
+                <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="address">
+                  Địa chỉ
                 </label>
                 <div className="relative">
                   <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
@@ -251,15 +266,15 @@ export function Register() {
                     value={form.address}
                     onChange={handleChange('address')}
                     placeholder="Ví dụ: 74 Pasteur, Q.1, TP. HCM"
-                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
+                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
                   />
                 </div>
               </div>
 
               {/* Phone Field */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="phone">
-                  Phone Number
+                <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="phone">
+                  Số điện thoại
                 </label>
                 <div className="relative">
                   <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
@@ -269,7 +284,7 @@ export function Register() {
                     value={form.phone}
                     onChange={handleChange('phone')}
                     placeholder="Ví dụ: 0986123456"
-                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
+                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
                     required
                   />
                 </div>
@@ -277,21 +292,40 @@ export function Register() {
 
               {/* Franchise Selection */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-widest text-gray-600 ml-1" htmlFor="franchiseId">
+                <label className="block text-xs font-bold uppercase tracking-widest text-black ml-1" htmlFor="franchiseId">
                   Cửa hàng liên kết
                 </label>
-                <select
-                  id="franchiseId"
-                  value={form.franchiseId}
-                  onChange={(event) => setForm((prev) => ({ ...prev, franchiseId: event.target.value }))}
-                  className="w-full px-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium"
-                >
-                  {FRANCHISE_OPTIONS.map((franchise) => (
-                    <option key={franchise.id} value={franchise.id}>
-                      {franchise.label}
+                {franchiseError && (
+                  <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-3 text-xs text-yellow-700">
+                    {franchiseError}
+                  </div>
+                )}
+                {loadingFranchises ? (
+                  <div className="flex items-center justify-center py-3 px-4 bg-gray-50 rounded-full">
+                    <Loader className="w-4 h-4 animate-spin text-gray-500 mr-2" />
+                    <span className="text-sm text-gray-500">Đang tải danh sách cửa hàng...</span>
+                  </div>
+                ) : franchises.length > 0 ? (
+                  <select
+                    id="franchiseId"
+                    value={form.franchiseId}
+                    onChange={(event) => handleFranchiseChange(event.target.value)}
+                    className="w-full px-4 py-3.5 bg-gray-50 border-none rounded-full focus:ring-2 focus:ring-[#006a33] transition-all text-sm font-medium text-black"
+                  >
+                    <option value="" disabled>
+                      -- Chọn cửa hàng --
                     </option>
-                  ))}
-                </select>
+                    {franchises.map((franchise) => (
+                      <option key={franchise.id} value={franchise.id}>
+                        {franchise.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-center text-sm text-gray-500">
+                    Không có cửa hàng nào khả dụng.
+                  </div>
+                )}
               </div>
 
               {/* Terms Checkbox */}
@@ -305,13 +339,13 @@ export function Register() {
                   />
                 </div>
                 <label className="text-xs text-gray-600 leading-tight" htmlFor="terms">
-                  I agree to the{' '}
+                  Tôi đồng ý với{' '}
                   <a href="#" className="text-[#006a33] font-bold hover:underline">
-                    Terms of Service
+                    Điều khoản Dịch vụ
                   </a>{' '}
-                  and{' '}
+                  và{' '}
                   <a href="#" className="text-[#006a33] font-bold hover:underline">
-                    Privacy Policy
+                    Chính sách Bảo mật
                   </a>.
                 </label>
               </div>
@@ -365,7 +399,7 @@ export function Register() {
                   <div className="w-full border-t border-gray-300"></div>
                 </div>
                 <div className="relative flex justify-center text-xs uppercase tracking-widest font-bold">
-                  <span className="bg-white px-4 text-gray-500">Or join with</span>
+                  <span className="bg-white px-4 text-gray-500">HOẶC ĐĂNG KÝ BẰNG</span>
                 </div>
               </div>
 
@@ -386,7 +420,7 @@ export function Register() {
                   type="button"
                   className="flex items-center justify-center space-x-2 py-3 px-4 bg-white border border-gray-300 rounded-full hover:bg-gray-50 transition-colors duration-200"
                 >
-                  <span className="text-xl">🍎</span>
+                  <Apple className="w-5 h-5 text-gray-900" />
                   <span className="text-sm font-bold">Apple</span>
                 </button>
               </div>
@@ -406,7 +440,7 @@ export function Register() {
                   }}
                   className="text-[#006a33] font-bold ml-1 hover:underline decoration-2 underline-offset-4"
                 >
-                  Sign In
+                  Đăng nhập
                 </a>
               </p>
             </div>

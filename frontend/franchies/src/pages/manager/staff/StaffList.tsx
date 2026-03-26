@@ -200,7 +200,7 @@ export default function StaffList() {
                     <tbody className="divide-y divide-gray-100">
                         {!loading && filtered.length === 0 ? (
                             <tr>
-                                <td colSpan="6" className="px-6 py-16 text-center text-gray-400">
+                                <td colSpan={6} className="px-6 py-16 text-center text-gray-400">
                                     <div className="flex flex-col items-center gap-2">
                                         <Search size={36} className="text-gray-200"/>
                                         <p className="font-medium text-sm">No staff found.</p>
