@@ -5,14 +5,14 @@ import {
   DEACTIVATE_USER_URL,
   DELETE_USER_URL,
   GET_CURRENT_USER_URL,
-} from "@/constants/apiEndPoint";
+} from "@/constants/apiEndPoints";
 import type {
   ApiResponse,
   ChangeRoleResponse,
   CreateAccountRequest,
   CreateAccountResponse,
   CurrentUserProfile,
-} from "@/types/user.types";
+} from "../types/customer";
 
 export const createAccount = async (
   payload: CreateAccountRequest
@@ -61,3 +61,4 @@ export const getCurrentUser = async (): Promise<ApiResponse<CurrentUserProfile>>
   return response.data;
 };
 
+// temp change

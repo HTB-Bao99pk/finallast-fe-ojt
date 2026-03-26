@@ -9,6 +9,7 @@ import {
   ADMIN_CUSTOMER_LOCK_URL,
   ADMIN_CUSTOMER_UNLOCK_URL,
   ADMIN_CUSTOMER_STATUS_URL,
+  CUSTOMER_UPDATE_DETAILS_URL,
 } from "../constants/apiEndPoints";
 import type {
   Customer,
@@ -16,7 +17,6 @@ import type {
   CustomerSearchResponse,
   CustomerActivityResponse,
   CustomerAuditResponse,
-  AuditLogEntry,
   ApiResponse,
 } from "../types/customer";
 import {
@@ -183,7 +183,7 @@ export const updateCustomerProfile = async (
 ): Promise<ApiResponse<Customer>> => {
   try {
     const response = await api.put(
-      ADMIN_CUSTOMER_PROFILE_URL(customerId),
+      CUSTOMER_UPDATE_DETAILS_URL(customerId),
       {
         name: data.name,
         phone: data.phone,
@@ -359,7 +359,9 @@ export const updateCustomerInfo = async (customerId: string, data: any) => {
       name: data.name || "",
       phone: data.phone || "",
       address: data.address || "",
-      status: data.status || "ACTIVE",
+      email: data.email,
+      marketingOptin: data.marketingOptin,
+      franchiseId: data.franchiseId,
     });
   } catch (error) {
     console.error("Error updating customer information from API, fallback to mock:", error);
@@ -429,8 +431,9 @@ export const getCurrentCustomerProfile = async (userId: string) => {
   }
 
   const mock = await getMockCustomerById(userId);
-  if (mock?.data) {
-    return { data: mock.data };
+  const mockCustomer = (mock as any)?.data?.customer ?? (mock as any)?.data;
+  if (mockCustomer) {
+    return { data: mockCustomer };
   }
 
   return {
@@ -609,3 +612,4 @@ export const getCustomerPreferences = async (customerId: any) => {
 export const updateCustomerPreferences = async (_customerId: any, _preferences: any) => {
   return { data: { success: true, message: "Preferences updated" } };
 };
+// temp change
