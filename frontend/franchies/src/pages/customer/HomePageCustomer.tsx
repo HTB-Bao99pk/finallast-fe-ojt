@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Star, ShoppingCart } from 'lucide-react';
 import { toast, ToastContainer } from 'react-toastify';
@@ -8,6 +8,138 @@ import { useAuth } from '../../context/AuthContext';
 import { getProductById, getProducts, getProductVariants } from '../../services/productService';
 import CartService from '../../services/CartService';
 import type { CartResponse, CartItemResponse } from '../../types/Cart';
+import { extractUserId } from '../../utils/authHelpers';
+
+// Pagination Component
+interface PaginationProps {
+    currentPage: number;
+    totalPages: number;
+    onPageChange: (page: number) => void;
+    onPreviousPage: () => void;
+    onNextPage: () => void;
+    totalItems: number;
+    itemsPerPage: number;
+}
+
+function Pagination({
+    currentPage,
+    totalPages,
+    onPageChange,
+    onPreviousPage,
+    onNextPage,
+    totalItems,
+    itemsPerPage
+}: PaginationProps) {
+    // Generate page numbers to show
+    const getPageNumbers = () => {
+        const pages: number[] = [];
+        const maxVisiblePages = 5;
+
+        if (totalPages <= maxVisiblePages) {
+            // If total pages is small, show all pages
+            for (let i = 1; i <= totalPages; i++) {
+                pages.push(i);
+            }
+        } else {
+            // Always show first page
+            pages.push(1);
+
+            if (currentPage > 3) {
+                pages.push(-1); // Ellipsis indicator
+            }
+
+            // Show current page and neighbors
+            const start = Math.max(2, currentPage - 1);
+            const end = Math.min(totalPages - 1, currentPage + 1);
+
+            for (let i = start; i <= end; i++) {
+                if (!pages.includes(i)) {
+                    pages.push(i);
+                }
+            }
+
+            if (currentPage < totalPages - 2) {
+                pages.push(-2); // Ellipsis indicator
+            }
+
+            // Always show last page
+            if (!pages.includes(totalPages)) {
+                pages.push(totalPages);
+            }
+        }
+
+        return pages;
+    };
+
+    const startItem = ((currentPage - 1) * itemsPerPage) + 1;
+    const endItem = Math.min(currentPage * itemsPerPage, totalItems);
+
+    if (totalPages <= 1) return null;
+
+    return (
+        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mt-8 px-4">
+            {/* Results info */}
+            <div className="text-sm text-gray-600 font-body">
+                Hiển thị <span className="font-semibold text-gray-900">{startItem}-{endItem}</span> của{' '}
+                <span className="font-semibold text-gray-900">{totalItems}</span> sản phẩm
+            </div>
+
+            {/* Pagination controls */}
+            <div className="flex items-center gap-2">
+                {/* Previous button */}
+                <button
+                    onClick={onPreviousPage}
+                    disabled={currentPage === 1}
+                    className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-gray-500 transition-all font-label"
+                >
+                    <span className="material-symbols-outlined text-lg">chevron_left</span>
+                    <span className="hidden sm:block">Trước</span>
+                </button>
+
+                {/* Page numbers */}
+                <div className="flex items-center gap-1">
+                    {getPageNumbers().map((page, index) => {
+                        if (page === -1 || page === -2) {
+                            return (
+                                <span
+                                    key={`ellipsis-${index}`}
+                                    className="px-3 py-2 text-sm text-gray-400 font-label"
+                                >
+                                    ...
+                                </span>
+                            );
+                        }
+
+                        return (
+                            <button
+                                key={page}
+                                onClick={() => onPageChange(page)}
+                                className={`px-3 py-2 text-sm font-medium rounded-lg transition-all font-label ${
+                                    currentPage === page
+                                        ? 'bg-emerald-600 text-white shadow-sm'
+                                        : 'text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 hover:text-gray-900'
+                                }`}
+                            >
+                                {page}
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {/* Next button */}
+                <button
+                    onClick={onNextPage}
+                    disabled={currentPage === totalPages}
+                    className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-gray-500 transition-all font-label"
+                >
+                    <span className="hidden sm:block">Tiếp</span>
+                    <span className="material-symbols-outlined text-lg">chevron_right</span>
+                </button>
+            </div>
+        </div>
+    );
+}
+
 const fallbackProducts = [
     {
         id: 1,
@@ -165,6 +297,8 @@ const fallbackProducts = [
         sizes: [{ label: 'M', extra: 0 }, { label: 'L', extra: 10000 }],
     },
 ];
+
+
 const categories = ['Tất cả', 'Cà phê', 'Trà', 'Sinh tố', 'Đá xay'];
 const categoryIcon = {
     'Cà phê': <span className="material-symbols-outlined text-sm">coffee</span>,
@@ -194,15 +328,19 @@ const normalizeCategory = (rawCategory) => {
 };
 
 const mapVariantsToSizes = (price, variants = []) => {
-    if (!Array.isArray(variants) || variants.length === 0) {
-        return [{ label: 'M', extra: 0 }];
+    if (!variants.length) {
+        return [{ label: 'M', extra: 0, variantId: null }];
     }
+
     return variants.map((variant, idx) => {
         const variantPrice = Number(variant?.price ?? price);
         const basePrice = Number(price ?? 0);
+
         return {
-            label: variant?.variantName || Option ,
+            label: variant?.variantName || variant?.name || `Size ${idx + 1}`, // Support both variantName and name
             extra: Math.max(0, variantPrice - basePrice),
+            // ✅ IMPORTANT: Backend returns "variantId" field, not "id" field
+            variantId: variant?.variantId || variant?.id // Backend uses "variantId", fallback to "id"
         };
     });
 };
@@ -227,6 +365,9 @@ const mapProductToViewModel = (product, variants = []) => {
 };
 function ProductCard({ product, onClick }) {
     const color = categoryColor[product.category];
+    // Check if this is a fallback product (number ID instead of UUID string)
+    const isDemoProduct = typeof product.id === 'number';
+console.log("pro", product);
     return (
         <button
             onClick={onClick}
@@ -237,7 +378,12 @@ function ProductCard({ product, onClick }) {
                 <span className="material-symbols-outlined text-6xl text-emerald-300 group-hover:text-emerald-400 transition-colors">
                     coffee
                 </span>
-                {product.tag && (
+                {isDemoProduct && (
+                    <span className="absolute top-3 left-3 rounded-full bg-orange-500 px-2.5 py-0.5 text-xs font-semibold text-white">
+                        DEMO
+                    </span>
+                )}
+                {!isDemoProduct && product.tag && (
                     <span className="absolute top-3 left-3 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-semibold text-white">
                         {product.tag}
                     </span>
@@ -286,6 +432,8 @@ function ProductCard({ product, onClick }) {
 // ── Product Detail Modal ──────────────────────────────────────────────────────
 function ProductModal({ product, onClose, onOrder, onAddToCart }) {
   var _a, _b;
+  // Check if this is a fallback product (number ID instead of UUID string)
+  const isDemoProduct = typeof product.id === 'number';
   const [selectedSize, setSelectedSize] = useState(product.sizes[0].label);
   const [quantity, setQuantity] = useState(1);
   useEffect(() => {
@@ -335,6 +483,20 @@ function ProductModal({ product, onClose, onOrder, onAddToCart }) {
             </div>
 
             <p className="mt-4 text-sm text-gray-600 leading-relaxed font-body">{product.description}</p>
+
+            {isDemoProduct && (
+              <div className="mt-4 rounded-lg bg-orange-50 border border-orange-200 p-3">
+                <div className="flex items-start gap-2">
+                  <span className="material-symbols-outlined text-orange-600 text-xl">info</span>
+                  <div className="flex-1">
+                    <p className="text-sm font-semibold text-orange-800">Sản phẩm mẫu (DEMO)</p>
+                    <p className="text-xs text-orange-700 mt-1">
+                      Đây là dữ liệu mẫu, không thể thêm vào giỏ hàng. Vui lòng liên hệ admin để thêm sản phẩm thực vào hệ thống.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="mt-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2 font-label">Thành phần</p>
@@ -387,22 +549,32 @@ function ProductModal({ product, onClose, onOrder, onAddToCart }) {
 
             <div className="mt-6 space-y-3">
               <button
-                onClick={() => onAddToCart?.(product, selectedSize, quantity)}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200 text-emerald-700 font-semibold py-3 hover:bg-emerald-50 transition-colors font-headline"
+                onClick={() => !isDemoProduct && onAddToCart?.(product, selectedSize, quantity)}
+                disabled={isDemoProduct}
+                className={`flex w-full items-center justify-center gap-2 rounded-xl border font-semibold py-3 transition-colors font-headline ${
+                  isDemoProduct
+                    ? 'border-gray-200 text-gray-400 bg-gray-50 cursor-not-allowed'
+                    : 'border-gray-200 text-emerald-700 hover:bg-emerald-50'
+                }`}
               >
-                <ShoppingCart className="w-5 h-5" />
-                Thêm vào giỏ hàng
+                {/* <ShoppingCart className="w-5 h-5" /> */}
+                {isDemoProduct ? 'Không khả dụng (Demo)' : 'Thêm vào giỏ hàng'}
               </button>
               <button
-                onClick={() => onOrder?.(product, selectedSize, quantity)}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 transition-colors font-headline"
+                onClick={() => !isDemoProduct && onOrder?.(product, selectedSize, quantity)}
+                disabled={isDemoProduct}
+                className={`flex w-full items-center justify-center gap-2 rounded-xl font-semibold py-3 transition-colors font-headline ${
+                  isDemoProduct
+                    ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                }`}
               >
-                <ShoppingCart className="w-5 h-5" />
-                Đặt ngay
+                {/* <ShoppingCart className="w-5 h-5" /> */}
+                {isDemoProduct ? 'Không khả dụng (Demo)' : 'Đặt ngay'}
               </button>
-              <button onClick={onClose} className="w-full rounded-xl border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors font-body">
+              {/* <button onClick={onClose} className="w-full rounded-xl border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors font-body">
                 Quay lại
-              </button>
+              </button> */}
             </div>
           </div>
         </dialog>
@@ -412,18 +584,9 @@ function ProductModal({ product, onClose, onOrder, onAddToCart }) {
 }
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-// Helper to get user UUID from auth context
+// Helper function now uses centralized extractUserId utility
 const getUserId = (user: any): string | null => {
-    const rawUser = user?.raw as Record<string, unknown> | undefined;
-    const nestedRawUser = (rawUser?.user as Record<string, unknown> | undefined) ?? {};
-
-    return (
-        (typeof rawUser?.userId === 'string' && rawUser.userId) ||
-        (typeof rawUser?.id === 'string' && rawUser.id) ||
-        (typeof nestedRawUser.userId === 'string' && nestedRawUser.userId) ||
-        (typeof nestedRawUser.id === 'string' && nestedRawUser.id) ||
-        null
-    );
+    return extractUserId(user);
 };
 
 export default function GuestPage() {
@@ -432,9 +595,20 @@ export default function GuestPage() {
     const [activeCategory, setActiveCategory] = useState("Tất cả");
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [selectedProductId, setSelectedProductId] = useState(null);
+
+    const closeProductModal = () => {
+        setSelectedProduct(null);
+        setSelectedProductId(null);
+    };
+
     const [products, setProducts] = useState([]);
     const [isLoadingProducts, setIsLoadingProducts] = useState(true);
     const [hasProductError, setHasProductError] = useState(false);
+
+    // Pagination states
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage] = useState(8); // 8 products per page (2x4 grid)
+
     // Replace localStorage cart with API cart
     const [cartData, setCartData] = useState<CartResponse | null>(null);
     const [isLoadingCart, setIsLoadingCart] = useState(false);
@@ -455,7 +629,7 @@ export default function GuestPage() {
     };
 
     // Load cart from API instead of localStorage
-    const loadCart = async () => {
+    const loadCart = useCallback(async () => {
         if (!isAuthenticated || !userId) {
             setCartData(null);
             return;
@@ -465,13 +639,31 @@ export default function GuestPage() {
             setIsLoadingCart(true);
             const cart = await CartService.getCart(userId);
             setCartData(cart);
-        } catch (error) {
+        } catch (error: any) {
             console.error('Error loading cart:', error);
-            setCartData(null);
+
+            // Handle 429 errors gracefully
+            if (error.response?.status === 429) {
+                console.warn('⚠️ Cart loading rate limited - will retry automatically');
+                // Don't show error toast for rate limiting, just log it
+            } else {
+                setCartData(null);
+            }
         } finally {
             setIsLoadingCart(false);
         }
-    };
+    }, [isAuthenticated, userId]);
+
+    // Debounced version of loadCart to prevent excessive API calls
+    const debouncedLoadCartRef = useRef<NodeJS.Timeout>();
+    const debouncedLoadCart = useCallback(() => {
+        if (debouncedLoadCartRef.current) {
+            clearTimeout(debouncedLoadCartRef.current);
+        }
+        debouncedLoadCartRef.current = setTimeout(() => {
+            loadCart();
+        }, 300); // 300ms debounce
+    }, [loadCart]);
 
     useEffect(() => {
         loadCart();
@@ -479,13 +671,18 @@ export default function GuestPage() {
 
     useEffect(() => {
         let cancelled = false;
+        let retryTimeoutId: NodeJS.Timeout;
 
-        const loadProducts = async () => {
+        const loadProductsWithRetry = async (attempt = 1, maxAttempts = 3) => {
+            if (cancelled) return;
+
             try {
                 setIsLoadingProducts(true);
-                setHasProductError(false);
+                if (attempt === 1) {
+                    setHasProductError(false);
+                }
 
-                console.log('🚀 Loading products from API...');
+                console.log(`🚀 Loading products from API (attempt ${attempt}/${maxAttempts})...`);
                 console.log('API Base URL:', import.meta.env.DEV ? '/api' : 'https://api-gate-way.onrender.com');
 
                 const response = await getProducts({ page: 0, size: 100, status: 'ACTIVE' });
@@ -496,30 +693,134 @@ export default function GuestPage() {
 
                 if (!cancelled) {
                     if (items.length > 0) {
-                        const mapped = items.map((item) => mapProductToViewModel(item));
-                        setProducts(mapped);
-                        console.log('✅ Successfully loaded products from database:', mapped.length);
-                        toast.success(`🎉 Đã tải thành công ${mapped.length} sản phẩm từ database`, {
-                            position: "top-right",
-                            autoClose: 3000,
+                        // Load variants for all products in parallel
+                        console.log('🔄 Loading variants for all products...');
+                        const productsWithVariants = await Promise.all(
+                            items.map(async (item) => {
+                                try {
+                                    const variants = await getProductVariants(String(item.id));
+                                    console.log(`🔍 Raw variants for product ${item.name}:`, variants);
+
+                                    // ✅ Debug: Check variant field structure
+                                    if (variants && variants.length > 0) {
+                                        variants.forEach((v, idx) => {
+                                            console.log(`  Variant ${idx + 1}:`, {
+                                                hasId: !!v.id,
+                                                hasVariantId: !!v.variantId,
+                                                hasName: !!v.name,
+                                                hasVariantName: !!v.variantName,
+                                                actualId: v.id || v.variantId,
+                                                actualName: v.variantName || v.name,
+                                                rawVariant: v
+                                            });
+                                        });
+                                    }
+
+                                    return mapProductToViewModel(item, variants);
+                                } catch (error) {
+                                    console.warn(`⚠️ Failed to load variants for product ${item.id}:`, error);
+                                    // Fallback to product without variants
+                                    return mapProductToViewModel(item, []);
+                                }
+                            })
+                        );
+
+                        setProducts(productsWithVariants);
+                        try {
+                            const catalog = (productsWithVariants || [])
+                                .filter((p) => p?.id && p?.name)
+                                .map((p) => ({ id: String(p.id), name: String(p.name) }));
+                            localStorage.setItem('productCatalog_v1', JSON.stringify(catalog));
+                        } catch {
+                            // ignore storage errors
+                        }
+                        console.log('✅ Successfully loaded products with variants:', productsWithVariants.length);
+
+                        // Reset error state on success
+                        setHasProductError(false);
+
+                        // 🔍 DEBUG: Log variants info for each product
+                        console.log('📊 Products with variants details:');
+                        productsWithVariants.forEach(p => {
+                            console.log(`  Product: ${p.name}`);
+                            console.log(`    ID: ${p.id}`);
+                            console.log(`    Sizes:`, p.sizes);
+                            p.sizes.forEach(s => {
+                                const isTestVariant = s.variantId && /^test-|-test-|fake-|dummy-|00000000-0000-0000-0000|ffffffff-ffff-ffff-ffff/i.test(String(s.variantId));
+                                console.log(`      - ${s.label}: variantId=${s.variantId} ${isTestVariant ? '⚠️ TEST DATA' : '✅ VALID'}`);
+                            });
                         });
+
+                        // toast.success(`Đã tải thành công ${productsWithVariants.length} sản phẩm từ database`, {
+                        //     position: "top-right",
+                        //     autoClose: 3000,
+                        // });
                     } else {
-                        // If no products from API, use fallback
-                        console.log('⚠️ No products from API, using fallback data');
+                        // If API returns empty but no error, retry once more
+                        if (attempt < 2) {
+                            console.log('⚠️ API returned empty, retrying...');
+                            const retryDelay = 2000;
+                            retryTimeoutId = setTimeout(() => loadProductsWithRetry(attempt + 1, maxAttempts), retryDelay);
+                            return;
+                        }
+
+                        // After retries, use fallback
+                        console.log('⚠️ No products from API after retries, using fallback data');
                         setProducts(fallbackProducts);
+                        try {
+                            const catalog = (fallbackProducts || [])
+                                .filter((p: any) => p?.id && p?.name)
+                                .map((p: any) => ({ id: String(p.id), name: String(p.name) }));
+                            localStorage.setItem('productCatalog_v1', JSON.stringify(catalog));
+                        } catch {
+                            // ignore storage errors
+                        }
                         setHasProductError(true);
-                        toast.warning("⚠️ Database trống, đang sử dụng dữ liệu mẫu", {
+                        toast.warning("⚠️ Database trống hoặc tạm thời không khả dụng, đang sử dụng dữ liệu mẫu", {
                             position: "top-right",
                             autoClose: 5000,
                         });
                     }
                 }
-            } catch (error) {
-                console.error('❌ Error loading products:', error);
+            } catch (error: any) {
+                console.error(`❌ Error loading products (attempt ${attempt}):`, error);
+
                 if (!cancelled) {
+                    const isServerError = error?.response?.status >= 500;
+                    const isNetworkError = !error?.response && error?.message?.toLowerCase().includes('network');
+                    const isTimeoutError = error?.message?.toLowerCase().includes('timeout');
+
+                    // Only retry for server errors, network errors, or timeouts
+                    if ((isServerError || isNetworkError || isTimeoutError) && attempt < maxAttempts) {
+                        const retryDelay = Math.min(1000 * Math.pow(2, attempt - 1), 5000); // Exponential backoff, max 5s
+                        console.log(`🔄 Retrying in ${retryDelay}ms... (${maxAttempts - attempt} attempts left)`);
+
+                        toast.warning(`⚠️ Lỗi tải sản phẩm, thử lại sau ${retryDelay/1000}s... (${attempt}/${maxAttempts})`, {
+                            position: "top-right",
+                            autoClose: retryDelay - 200,
+                        });
+
+                        retryTimeoutId = setTimeout(() => loadProductsWithRetry(attempt + 1, maxAttempts), retryDelay);
+                        return;
+                    }
+
+                    // After all retries failed, use fallback
                     setProducts(fallbackProducts);
+                    try {
+                        const catalog = (fallbackProducts || [])
+                            .filter((p: any) => p?.id && p?.name)
+                            .map((p: any) => ({ id: String(p.id), name: String(p.name) }));
+                        localStorage.setItem('productCatalog_v1', JSON.stringify(catalog));
+                    } catch {
+                        // ignore storage errors
+                    }
                     setHasProductError(true);
-                    toast.error(`❌ Lỗi kết nối database: ${error.message || 'Unknown error'}`, {
+
+                    const errorType = isServerError ? 'lỗi server' :
+                                     isNetworkError ? 'lỗi mạng' :
+                                     isTimeoutError ? 'timeout' : 'lỗi không xác định';
+
+                    toast.error(`❌ Không thể kết nối database (${errorType}), hiển thị dữ liệu mẫu`, {
                         position: "top-right",
                         autoClose: 8000,
                     });
@@ -531,11 +832,59 @@ export default function GuestPage() {
             }
         };
 
-        loadProducts();
+        loadProductsWithRetry();
+
         return () => {
             cancelled = true;
+            if (retryTimeoutId) {
+                clearTimeout(retryTimeoutId);
+            }
         };
     }, []);
+
+    // Periodic health check for service recovery
+    useEffect(() => {
+        if (!hasProductError) return; // Only run when there's an error
+
+        let healthCheckInterval: NodeJS.Timeout;
+        let cancelled = false;
+
+        const healthCheck = async () => {
+            if (cancelled) return;
+
+            try {
+                console.log('🏥 Health check: Testing API recovery...');
+                const testResponse = await getProducts({ page: 0, size: 1, status: 'ACTIVE' });
+
+                if (testResponse?.content?.length > 0) {
+                    console.log('✅ Health check: API recovered! Reloading products...');
+
+                    // Clear error state and reload
+                    setHasProductError(false);
+
+                    toast.success("🎉 Kết nối database đã phục hồi! Đang tải lại sản phẩm...", {
+                        position: "top-right",
+                        autoClose: 3000,
+                    });
+
+                    // Trigger a full reload by changing a dependency
+                    window.location.reload();
+                }
+            } catch (error) {
+                console.log('🏥 Health check: API still unavailable, will retry in 30s');
+            }
+        };
+
+        // Check every 30 seconds when in error state
+        healthCheckInterval = setInterval(healthCheck, 30000);
+
+        return () => {
+            cancelled = true;
+            if (healthCheckInterval) {
+                clearInterval(healthCheckInterval);
+            }
+        };
+    }, [hasProductError]);
 
     useEffect(() => {
         if (!selectedProductId) return;
@@ -563,7 +912,39 @@ export default function GuestPage() {
     }, [selectedProductId]);
 
     const handleAddToCart = async (product, size, quantity) => {
+        // Debug logging
+        console.log('🔍 Debug product info:', {
+            product,
+            productId: product.id,
+            productIdType: typeof product.id,
+            isDemoProduct: typeof product.id === 'number',
+            size,
+            quantity
+        });
+
+        console.log('🔍 Debug thông tin đăng nhập:', {
+            isAuthenticated,
+            userId,
+            user,
+            accessToken: localStorage.getItem('accessToken'),
+            userFromStorage: localStorage.getItem('user')
+        });
+
+        // Check if this is a fallback/demo product (number ID instead of UUID)
+        const isDemoProduct = typeof product.id === 'number';
+        if (isDemoProduct) {
+            console.warn('⚠️ This is a demo product with numeric ID:', product.id);
+            toast.warning("⚠️ Đây là sản phẩm mẫu, không thể thêm vào giỏ hàng. Vui lòng liên hệ admin để thêm sản phẩm thực.", {
+                position: "top-right",
+                autoClose: 5000,
+            });
+            return;
+        }
+
+        console.log('✅ This is a real product with UUID:', product.id);
+
         if (!isAuthenticated || !userId) {
+            console.error('❌ Lỗi xác thực:', { isAuthenticated, userId });
             toast.error("Vui lòng đăng nhập để thêm vào giỏ hàng", {
                 position: "top-right",
                 autoClose: 3000,
@@ -571,46 +952,165 @@ export default function GuestPage() {
             return;
         }
 
-        try {
-            // Find variant ID based on size
-            const variants = await getProductVariants(String(product.id));
-            const variant = variants?.find(v => v.variantName === size) || variants?.[0];
+        // Validate UUID format (but allow fallback/test UUIDs)
+        const isValidUUID = (str: string) => {
+            const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+            const fallbackUuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+            return uuidRegex.test(str) || fallbackUuidRegex.test(str);
+        };
 
-            if (!variant) {
-                toast.error("❌ Không tìm thấy sản phẩm phù hợp", {
+        if (!isValidUUID(userId)) {
+            console.error('❌ Invalid userId format:', userId);
+            toast.error("Lỗi định danh người dùng. Vui lòng đăng xuất và đăng nhập lại.", {
+                position: "top-right",
+                autoClose: 3000,
+            });
+            return;
+        }
+
+        // Declare these before try block so they're accessible in catch block
+        let selectedSizeObj;
+        let variantId;
+
+        try {
+            // ✅ OPTIMIZED: Get variant ID directly from product.sizes (already loaded with variants)
+            console.log('🔍 Product sizes:', product.sizes);
+            console.log('🔍 Selected size:', size);
+
+            // Check if product has sizes array
+            if (!product.sizes || product.sizes.length === 0) {
+                console.error('❌ Product has no sizes/variants:', product);
+                toast.error("❌ Sản phẩm này chưa có biến thể trong hệ thống. Vui lòng liên hệ admin.", {
+                    position: "top-right",
+                    autoClose: 5000,
+                });
+                return;
+            }
+
+            // Find the selected size in product.sizes array
+            selectedSizeObj = product.sizes.find(s => s.label === size);
+            variantId = selectedSizeObj?.variantId;
+
+            console.log('🔍 Selected size object:', selectedSizeObj);
+            console.log('🔍 Variant ID:', variantId);
+
+            // Validate variantId exists
+            if (!variantId) {
+                console.error('❌ No variant ID found for size:', size);
+                toast.error("❌ Không tìm thấy biến thể sản phẩm cho size này", {
                     position: "top-right",
                     autoClose: 3000,
                 });
                 return;
             }
 
-            await CartService.addToCart({
+            // Validate all UUIDs
+            if (!isValidUUID(String(product.id))) {
+                console.error('❌ Invalid productId format:', product.id);
+                toast.error("Lỗi định danh sản phẩm", {
+                    position: "top-right",
+                    autoClose: 3000,
+                });
+                return;
+            }
+
+            if (!isValidUUID(String(variantId))) {
+                console.error('❌ Invalid variantId format:', variantId);
+                toast.error("Lỗi định danh biến thể sản phẩm", {
+                    position: "top-right",
+                    autoClose: 3000,
+                });
+                return;
+            }
+
+            // ⚠️ Warning check for test/fake variant IDs
+            const variantIdStr = String(variantId);
+            if (variantIdStr.includes('aaaa') || variantIdStr.includes('1111') ||
+                variantIdStr.includes('2222') || variantIdStr.includes('test')) {
+                console.warn('⚠️ Detected test/fake variant ID:', variantIdStr);
+                // toast.warning(`⚠️ Cảnh báo: Variant ID có vẻ là dữ liệu test (${variantIdStr.substring(0, 20)}...). Sản phẩm này có thể không tồn tại trong database thực.`, {
+                //     position: "top-right",
+                //     autoClose: 8000,
+                // });
+            }
+
+            const cartPayload = {
                 customerId: userId,
                 productId: String(product.id),
-                variantId: String(variant.id),
+                variantId: String(variantId),
                 quantity
-            });
+            };
 
-            toast.success(`🛒 Đã thêm "${product.name}" vào giỏ hàng`, {
+        console.log('🛒 Adding to cart with payload:', cartPayload);
+
+        const response = await CartService.addToCart(cartPayload);
+
+        console.log('✅ Cart API response:', response);
+
+        // Backend returns { message: string }, not { success: boolean }
+        if (response && response.message) {
+            toast.success(`${'Đã thêm vào giỏ hàng'}`, {
                 position: "top-right",
                 autoClose: 2000,
             });
-            await loadCart(); // Reload cart after adding
-        } catch (error) {
-            console.error('Error adding to cart:', error);
-            toast.error("Có lỗi xảy ra khi thêm vào giỏ hàng", {
+            debouncedLoadCart();
+            closeProductModal();
+        } else {
+            // Unexpected response format
+            console.warn('⚠️ Unexpected response format:', response);
+            toast.success("Đã thêm vào giỏ hàng", {
                 position: "top-right",
-                autoClose: 3000,
+                autoClose: 2000,
             });
+            debouncedLoadCart();
+            closeProductModal();
         }
-    };
+
+    } catch (error) {
+        console.error('❌ Error adding to cart:', error);
+
+        // Extract detailed error information
+        const serverError = error?.response?.data;
+        const statusCode = error?.response?.status || error?.status;
+        const serverMsg = serverError?.message || error?.message || '';
+
+        console.error('❌ Error details:', {
+            status: statusCode,
+            serverError,
+            message: serverMsg,
+            cartPayload: {
+                customerId: userId,
+                productId: String(product.id),
+                variantId: String(variantId),
+                quantity
+            }
+        });
+
+        // Handle specific error cases
+        let msg = "Có lỗi xảy ra khi thêm vào giỏ hàng";
+
+        if (error.status === 429) {
+            return toast.warning("⏰ Hệ thống đang bận, vui lòng thử lại sau giây lát.");
+        }
+
+        if (serverMsg.toLowerCase().includes('variant') || serverMsg.includes('not found')) {
+            msg = "❌ Sản phẩm chưa được cấu hình đầy đủ trong hệ thống (thiếu Variant).";
+        } else if (serverMsg.includes('He thong dang gap loi')) {
+            msg = "🔧 Lỗi kết nối Backend/Database. Vui lòng liên hệ Admin.";
+        } else if (error.status === 400) {
+            msg = "Dữ liệu không hợp lệ. Vui lòng kiểm tra lại.";
+        }
+
+        toast.error(msg, { autoClose: 5000 });
+    }
+};
 
     const handleRemoveFromCart = async (cartItemId: number) => {
         if (!isAuthenticated || !userId) return;
 
         try {
             await CartService.removeCartItem(cartItemId);
-            await loadCart(); // Reload cart after removing
+            debouncedLoadCart(); // Reload cart after removing
             toast.success("🗑️ Đã xóa sản phẩm khỏi giỏ hàng", {
                 position: "top-right",
                 autoClose: 2000,
@@ -633,24 +1133,46 @@ export default function GuestPage() {
             return;
         }
 
-        try {
-            // Add to cart first
-            await handleAddToCart(product, size, quantity);
+        // Check if this is a fallback/demo product (number ID instead of UUID)
+        const isDemoProduct = typeof product.id === 'number';
+        if (isDemoProduct) {
+            toast.warning("⚠️ Đây là sản phẩm mẫu, không thể đặt ngay. Vui lòng liên hệ admin để thêm sản phẩm thực.", {
+                position: "top-right",
+                autoClose: 4000,
+            });
+            return;
+        }
 
-            // Navigate to cart/checkout
-            navigate('/cart');
-        } catch (error) {
-            console.error('Error processing order:', error);
-            toast.error("Có lỗi xảy ra khi đặt hàng", {
+        // Resolve variantId for selected size (same logic as add-to-cart)
+        const selectedSizeObj = product?.sizes?.find((s) => s.label === size);
+        const variantId = selectedSizeObj?.variantId;
+        if (!variantId) {
+            toast.error("❌ Không tìm thấy biến thể sản phẩm cho size này", {
                 position: "top-right",
                 autoClose: 3000,
             });
+            return;
         }
+
+        // Navigate to checkout in "buy now" mode (only this product)
+        closeProductModal();
+        navigate('/customer/checkout', {
+            state: {
+                checkoutMode: 'buy_now',
+                buyNowItem: {
+                    productId: String(product.id),
+                    variantId: String(variantId),
+                    productVariantId: String(variantId),
+                    quantity,
+                    qty: quantity,
+                },
+            },
+        });
     };
 
     // Get cart items and totals
     const cartItems = cartData?.items || [];
-    const cartTotal = cartData?.subtotal || 0;
+    const cartItemCount = cartItems.reduce((sum, item) => sum + (item.quantity || 1), 0);
 
     const handleTestAPI = async () => {
         console.log('🧪 Testing API endpoints manually...');
@@ -665,30 +1187,56 @@ export default function GuestPage() {
             const productsResponse = await getProducts({ page: 0, size: 5 });
             console.log('✅ Products API test:', productsResponse);
 
-            // Test 2: If we have products, test getting details
+            // Test 2: If we have products, test getting details + variants
             if (productsResponse?.content?.length > 0) {
                 const firstProduct = productsResponse.content[0];
-                try {
-                    const productDetail = await getProductById(String(firstProduct.id));
-                    console.log('✅ Product Detail API test:', productDetail);
+                console.log('📋 Testing first product:', firstProduct);
 
-                    // Test 3: Get variants
-                    const variants = await getProductVariants(String(firstProduct.id));
+                try {
+                    const [productDetail, variants] = await Promise.all([
+                        getProductById(String(firstProduct.id)),
+                        getProductVariants(String(firstProduct.id))
+                    ]);
+
+                    console.log('✅ Product Detail API test:', productDetail);
                     console.log('✅ Product Variants API test:', variants);
 
-                    toast.success("✅ Tất cả API endpoints hoạt động tốt!", {
+                    // 🔍 Analyze variant data quality
+                    console.log('\n🔍 VARIANT DATA ANALYSIS:');
+                    console.log(`Product: ${firstProduct.name} (ID: ${firstProduct.id})`);
+
+                    if (variants && variants.length > 0) {
+                        variants.forEach((v, idx) => {
+                            const isTestVariant = (v.id || v.variantId) && /^test-|-test-|fake-|dummy-|00000000-0000-0000-0000|ffffffff-ffff-ffff-ffff/i.test(String(v.id || v.variantId));
+
+                            console.log(`  Variant ${idx + 1}:`);
+                            console.log(`    - ID: ${v.id || v.variantId} ${isTestVariant ? '⚠️ TEST DATA' : '✅ REAL DATA'}`);
+                            console.log(`    - Name: ${v.variantName || v.name}`);
+                            console.log(`    - Price: ${v.price}`);
+                            console.log(`    - Created: ${v.createdAt || 'N/A'}`);
+
+                            if (isTestVariant) {
+                                console.warn(`    ❌ This variant has TEST/DUMMY ID pattern!`);
+                            }
+                        });
+                    } else {
+                        console.warn(`  ❌ No variants found for product ${firstProduct.id}`);
+                    }
+
+                    toast.success("✅ API test hoàn thành! Xem console để biết chi tiết.", {
                         position: "top-right",
                         autoClose: 5000,
                     });
+
                 } catch (detailError) {
                     console.error('❌ Product detail/variants API failed:', detailError);
-                    toast.warning(`⚠️ Products API OK, detail/variants API failed: ${detailError.message}`, {
+                    toast.warning(`⚠️ Products API OK, nhưng detail/variants API lỗi: ${detailError.message}`, {
                         position: "top-right",
                         autoClose: 8000,
                     });
                 }
             } else {
-                toast.warning("⚠️ Products API responds but returns no data", {
+                toast.warning("⚠️ Products API phản hồi nhưng không có dữ liệu", {
                     position: "top-right",
                     autoClose: 5000,
                 });
@@ -696,7 +1244,7 @@ export default function GuestPage() {
 
         } catch (error) {
             console.error('❌ API Test failed:', error);
-            toast.error(`❌ API Test failed: ${error.message || 'Unknown error'}`, {
+            toast.error(`❌ Kiểm tra API thất bại: ${error.message || 'Lỗi không xác định'}`, {
                 position: "top-right",
                 autoClose: 8000,
             });
@@ -704,6 +1252,39 @@ export default function GuestPage() {
     };
 
     const filtered = activeCategory === 'Tất cả' ? products : products.filter((p) => p.category === activeCategory);
+
+    // Pagination logic
+    const totalPages = Math.ceil(filtered.length / itemsPerPage);
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    const paginatedProducts = filtered.slice(startIndex, endIndex);
+
+    // Reset to page 1 when category changes
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [activeCategory]);
+
+    // Pagination handlers
+    const handlePageChange = (page: number) => {
+        setCurrentPage(page);
+        // Smooth scroll to top of products section
+        document.getElementById('products-section')?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'start'
+        });
+    };
+
+    const handlePreviousPage = () => {
+        if (currentPage > 1) {
+            handlePageChange(currentPage - 1);
+        }
+    };
+
+    const handleNextPage = () => {
+        if (currentPage < totalPages) {
+            handlePageChange(currentPage + 1);
+        }
+    };
 
     return (
         <div className="bg-surface text-on-surface flex flex-col min-h-screen">
@@ -735,9 +1316,14 @@ export default function GuestPage() {
                     <div className="flex items-center gap-6">
                         <button
                             onClick={() => navigate("/cart")}
-                            className="text-emerald-900 transition-opacity hover:opacity-80 active:scale-95 duration-200"
+                            className="relative text-emerald-900 transition-opacity hover:opacity-80 active:scale-95 duration-200"
                         >
                             <span className="material-symbols-outlined">shopping_bag</span>
+                            {cartItemCount > 0 && (
+                                <span className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white shadow-sm">
+                                    {cartItemCount > 99 ? "99+" : cartItemCount}
+                                </span>
+                            )}
                         </button>
                         {isAuthenticated ? (
                             <div className="group relative">
@@ -810,37 +1396,6 @@ export default function GuestPage() {
                     {/* Category filter & Status */}
                     <div className="mb-4">
                         {/* Status Messages */}
-                        {isLoadingProducts && (
-                            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 shadow-sm font-headline">
-                                <div className="w-4 h-4 border-2 border-blue-200 border-t-blue-700 rounded-full animate-spin"></div>
-                                Đang tải danh sách sản phẩm...
-                            </div>
-                        )}
-
-                        {hasProductError && !isLoadingProducts && (
-                            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-yellow-50 px-4 py-2 text-sm font-semibold text-yellow-700 shadow-sm font-headline">
-                                <span className="material-symbols-outlined text-sm">warning</span>
-                                Đang hiển thị dữ liệu mẫu (không kết nối được database)
-                            </div>
-                        )}
-
-                        {!hasProductError && !isLoadingProducts && products.length > 0 && (
-                            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-green-50 px-4 py-2 text-sm font-semibold text-green-700 shadow-sm font-headline">
-                                <span className="material-symbols-outlined text-sm">check_circle</span>
-                                Đang hiển thị {products.length} sản phẩm từ database
-                            </div>
-                        )}
-
-                        {/* Debug Test Button - Remove in production */}
-                        {import.meta.env.DEV && (
-                            <button
-                                onClick={handleTestAPI}
-                                className="mb-3 mr-3 inline-flex items-center gap-2 rounded-full bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 shadow-sm hover:bg-blue-100 transition-colors font-headline"
-                            >
-                                <span className="material-symbols-outlined text-sm">bug_report</span>
-                                Test API Connection
-                            </button>
-                        )}
 
                         <div className="flex flex-wrap gap-2">
                             {categories.map((cat) => (
@@ -860,66 +1415,69 @@ export default function GuestPage() {
                         </div>
                     </div>
 
-                    {/* Cart preview */}
-                    {cartItems.length > 0 && (
-                        <div className="mb-6 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <h3 className="text-base font-semibold text-gray-900 font-headline">
-                                    Giỏ hàng {isLoadingCart && "(Đang tải...)"}
-                                </h3>
-                                <div className="flex gap-2">
-                                    <button
-                                        onClick={() => navigate("/cart")}
-                                        className="rounded-full border border-emerald-600 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-700 hover:bg-emerald-50 transition font-label"
-                                    >
-                                        Chi tiết giỏ
-                                    </button>
-                                    <button
-                                        onClick={() => navigate("/cart")}
-                                        className="rounded-full border border-gray-200 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-gray-700 hover:bg-gray-50 transition font-label"
-                                    >
-                                        Thanh toán
-                                    </button>
-                                </div>
+                    {/* Products Section with Pagination */}
+                    <section id="products-section">
+                        {/* Products Info */}
+                        <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                            <div>
+                                <h2 className="text-xl font-semibold text-gray-900 font-headline">
+                                    {activeCategory === 'Tất cả' ? 'Tất cả sản phẩm' : activeCategory}
+                                </h2>
+                                <p className="text-sm text-gray-600 font-body mt-1">
+                                    {filtered.length} sản phẩm có sẵn
+                                </p>
                             </div>
-                            <div className="mt-3 space-y-2 text-sm text-gray-600">
-                                {cartItems.slice(0, 3).map((item) => (
-                                    <div key={item.cartItemId} className="flex items-center justify-between gap-2">
-                                        <div>
-                                            <p className="font-medium text-gray-800 font-headline">{item.productName}</p>
-                                            <p className="text-xs text-gray-500 font-body">{item.quantity}x</p>
-                                        </div>
-                                        <div className="flex items-center gap-3">
-                                            <span className="text-sm font-semibold text-gray-900 font-headline">
-                                                {item.totalPrice.toLocaleString("vi-VN")}đ
-                                            </span>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleRemoveFromCart(item.cartItemId)}
-                                                className="text-xs font-semibold text-red-500 hover:text-red-600 font-label"
-                                            >
-                                                Xóa
-                                            </button>
+                        </div>
+
+                        {/* Products Grid */}
+                        {isLoadingProducts ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                                {Array.from({ length: 8 }).map((_, index) => (
+                                    <div key={index} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden animate-pulse">
+                                        <div className="h-44 bg-gray-200"></div>
+                                        <div className="p-4 space-y-3">
+                                            <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+                                            <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+                                            <div className="h-6 bg-gray-200 rounded w-1/4"></div>
                                         </div>
                                     </div>
                                 ))}
-                                {cartItems.length > 3 && (
-                                    <p className="text-xs text-gray-500 font-body">Và {cartItems.length - 3} món khác...</p>
-                                )}
                             </div>
-                            <div className="mt-3 flex items-center justify-between text-sm font-semibold text-gray-900 font-headline">
-                                <span>Tổng · {cartItems.length} sản phẩm</span>
-                                <span>{cartTotal.toLocaleString("vi-VN")}đ</span>
-                            </div>
-                        </div>
-                    )}
+                        ) : paginatedProducts.length > 0 ? (
+                            <>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                                    {paginatedProducts.map((product) => (
+                                        <ProductCard key={product.id} product={product} onClick={() => { setSelectedProduct(product); setSelectedProductId(String(product.id)); }} />
+                                    ))}
+                                </div>
 
-                    {/* Grid */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                        {filtered.map((product) => (
-                            <ProductCard key={product.id} product={product} onClick={() => { setSelectedProduct(product); setSelectedProductId(String(product.id)); }} />
-                        ))}
-                    </div>
+                                {/* Pagination */}
+                                <Pagination
+                                    currentPage={currentPage}
+                                    totalPages={totalPages}
+                                    onPageChange={handlePageChange}
+                                    onPreviousPage={handlePreviousPage}
+                                    onNextPage={handleNextPage}
+                                    totalItems={filtered.length}
+                                    itemsPerPage={itemsPerPage}
+                                />
+                            </>
+                        ) : (
+                            <div className="text-center py-12">
+                                <div className="text-gray-400 mb-4">
+                                    <span className="material-symbols-outlined text-6xl">search_off</span>
+                                </div>
+                                <h3 className="text-lg font-semibold text-gray-900 font-headline mb-2">
+                                    Không tìm thấy sản phẩm
+                                </h3>
+                                <p className="text-gray-600 font-body">
+                                    Không có sản phẩm nào trong danh mục "{activeCategory}".
+                                    <br />
+                                    Hãy thử chọn danh mục khác.
+                                </p>
+                            </div>
+                        )}
+                    </section>
                 </section>
                 </div>
             </main>
@@ -954,7 +1512,7 @@ export default function GuestPage() {
             {selectedProduct && (
                 <ProductModal
                     product={selectedProduct}
-                    onClose={() => { setSelectedProduct(null); setSelectedProductId(null); }}
+                    onClose={closeProductModal}
                     onOrder={handleOrder}
                     onAddToCart={handleAddToCart}
                 />

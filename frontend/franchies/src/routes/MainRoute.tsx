@@ -97,6 +97,9 @@ import NotificationPage from "../pages/customer/Notification";
 import MenuPage from "../pages/MenuPage";
 import WarehouseRequests from "../pages/supplier/WarehouseRequests";
 import CustomerCartPage from "../pages/customer/cart/CustomerCartPage";
+import PaymentSuccess from "../pages/PaymentSuccess";
+import PaymentFailed from "../pages/PaymentFail";
+import PaymentReturn from "../pages/PaymentReturn";
 
 const MainRoute: React.FC = () => {
   return (
@@ -112,6 +115,11 @@ const MainRoute: React.FC = () => {
       </Route>
 
       <Route path="/403" element={<Forbidden />} />
+
+      {/* MoMo redirect handler + result pages */}
+      <Route path="/payment-return" element={<PaymentReturn />} />
+      <Route path="/payment-success" element={<PaymentSuccess />} />
+      <Route path="/payment-fail" element={<PaymentFailed />} />
 
       <Route element={<UserRoute />}>
         <Route path="/home" element={<HomePage />} />

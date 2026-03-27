@@ -5,6 +5,8 @@ import type {
 } from "axios";
 import { API_GATEWAY } from "../constants/api";
 import { toAppError } from "../utils/errorMessage";
+import { getStoredToken, getStoredRefreshToken, clearAuthStorage, isProtectedPath } from "../utils/authHelpers";
+import { refreshToken as refreshAccessToken } from "../services/authService";
 
 const apiUrl = import.meta.env.DEV ? "/api" : API_GATEWAY;
 
@@ -40,39 +42,7 @@ function resolveFallbackPath(url: string): string | null {
   return null;
 }
 
-// 👉 lấy token
-function getStoredToken(): string | null {
-  const directToken =
-    globalThis.localStorage?.getItem("accessToken") ??
-    globalThis.localStorage?.getItem("token") ??
-    globalThis.localStorage?.getItem("auth_token") ??
-    globalThis.sessionStorage?.getItem("accessToken") ??
-    globalThis.sessionStorage?.getItem("token") ??
-    globalThis.sessionStorage?.getItem("auth_token");
-
-  if (directToken) return directToken;
-
-  const rawUser =
-    globalThis.localStorage?.getItem("auth_user") ??
-    globalThis.localStorage?.getItem("user") ??
-    globalThis.sessionStorage?.getItem("auth_user") ??
-    globalThis.sessionStorage?.getItem("user");
-
-  if (!rawUser) return null;
-
-  try {
-    const user = JSON.parse(rawUser);
-    return (
-      user.token ||
-      user.accessToken ||
-      user.raw?.token ||
-      user.raw?.accessToken ||
-      null
-    );
-  } catch {
-    return null;
-  }
-}
+// 👉 lấy token - now using centralized version from authHelpers
 
 const api = axios.create({
   baseURL: apiUrl,
@@ -108,33 +78,64 @@ api.interceptors.request.use(
       config.headers?.["X-Skip-Auth"] === "1";
 
     const manualAuthorization =
-      config.headers.get("Authorization") ||
-      config.headers.get("authorization");
+      config.headers["Authorization"] ||
+      config.headers["authorization"];
 
     const isPublicAuthEndpoint =
       /\/auth-service(?:\/auth)?\/login|\/auth-service\/register|\/auth-service\/refresh|\/auth\/login|\/auth\/register|api-auth-service\/login|api-auth-service\/register/i.test(
         fullUrl,
       );
 
+    const isCartEndpoint = /\/products\/cart/i.test(fullUrl);
+
     if (skipAuth) {
       // Allow caller-provided Authorization for special flows.
       if (!manualAuthorization) {
-        config.headers.delete("Authorization");
-        config.headers.delete("authorization");
+        delete config.headers["Authorization"];
+        delete config.headers["authorization"];
       }
-    } else if (token && !isPublicAuthEndpoint) {
-      config.headers.set("Authorization", `Bearer ${token}`);
+    } else if ((token && !isPublicAuthEndpoint) || isCartEndpoint) {
+      // Add Authorization header if we have a token and it's not a public auth endpoint
+      if (token && !isPublicAuthEndpoint) {
+        config.headers["Authorization"] = `Bearer ${token}`;
+      }
+
+      // Add custom headers for backend authentication (required for cart endpoints)
+      try {
+        // Try to get user info from localStorage
+        const userStr = globalThis.localStorage?.getItem("user") || globalThis.localStorage?.getItem("auth_user");
+        if (userStr) {
+          const user = JSON.parse(userStr);
+          const userId = user?.id || user?.staffId || user?.raw?.userId || user?.raw?.id;
+          const userRole = user?.role || "CUSTOMER";
+          const userName = user?.username || user?.name || "Unknown";
+
+          if (userId) {
+            config.headers["X-User-Id"] = String(userId);
+            config.headers["X-User-Role"] = String(userRole).toUpperCase().replace(/^ROLE_/, "");
+            config.headers["X-User-Name"] = String(userName);
+
+            console.log(`🔑 Adding auth headers for ${isCartEndpoint ? 'cart' : 'API'} request:`, {
+              'X-User-Id': String(userId),
+              'X-User-Role': String(userRole).toUpperCase().replace(/^ROLE_/, ""),
+              'X-User-Name': String(userName)
+            });
+          }
+        }
+      } catch (error) {
+        console.warn("Failed to add custom auth headers:", error);
+      }
     } else {
-      config.headers.delete("Authorization");
-      config.headers.delete("authorization");
+      delete config.headers["Authorization"];
+      delete config.headers["authorization"];
     }
 
     if (config.data instanceof FormData) {
-      config.headers.delete("Content-Type");
+      delete config.headers["Content-Type"];
     }
 
     if (/ngrok(?:-free)?\.app|ngrok\.io/i.test(fullUrl)) {
-      config.headers.set("ngrok-skip-browser-warning", "1");
+      config.headers["ngrok-skip-browser-warning"] = "1";
     }
 
     return config;
@@ -144,42 +145,99 @@ api.interceptors.request.use(
 
 
 // ================= RESPONSE =================
+let refreshPromise: Promise<string | null> | null = null;
+
+async function ensureFreshAccessToken(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise;
+
+  const rt = getStoredRefreshToken();
+  if (!rt) return null;
+
+  refreshPromise = (async () => {
+    try {
+      const data: any = await refreshAccessToken(rt);
+      const nextAccess =
+        data?.accessToken ||
+        data?.token ||
+        data?.access ||
+        data?.data?.accessToken ||
+        data?.data?.token ||
+        null;
+      const nextRefresh = data?.refreshToken || data?.data?.refreshToken || null;
+
+      if (typeof nextAccess === "string" && nextAccess.trim()) {
+        localStorage.setItem("accessToken", nextAccess);
+      }
+      if (typeof nextRefresh === "string" && nextRefresh.trim()) {
+        localStorage.setItem("refreshToken", nextRefresh);
+      }
+
+      return typeof nextAccess === "string" && nextAccess.trim() ? nextAccess : null;
+    } catch (e) {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     let skipGlobalErrorLog = false;
 
-    if (error.response) {
-      if (error.response.status === 401) {
-        const skipRedirect =
-          error.config?.headers?.["X-Skip-401-Redirect"] === "true" ||
-          error.config?.headers?.["X-Skip-401-Redirect"] === "1";
-        skipGlobalErrorLog = skipRedirect;
+    if (error?.response?.status === 401) {
+      const originalConfig = error.config as any;
+      const skipRedirect =
+        originalConfig?.headers?.["X-Skip-401-Redirect"] === "true" ||
+        originalConfig?.headers?.["X-Skip-401-Redirect"] === "1";
+      skipGlobalErrorLog = skipRedirect;
 
-        if (!skipRedirect) {
-          [
-            "token",
-            "accessToken",
-            "auth_token",
-            "refreshToken",
-            "refresh_token",
-            "auth_user",
-            "user",
-            "auth_expires_in",
-          ].forEach((key) => {
-            globalThis.localStorage?.removeItem(key);
-            globalThis.sessionStorage?.removeItem(key);
-          });
+      const requestUrl = String(originalConfig?.url || "");
+      const isAuthRefresh = /\/auth\/refresh|\/auth-service\/auth\/refresh/i.test(requestUrl);
 
+      // Try refresh + retry ONCE (for any protected API like coupon/points)
+      if (!skipRedirect && !isAuthRefresh && !originalConfig?._retry) {
+        originalConfig._retry = true;
+        const nextAccess = await ensureFreshAccessToken();
+
+        if (nextAccess) {
+          originalConfig.headers = originalConfig.headers || {};
+          originalConfig.headers["Authorization"] = `Bearer ${nextAccess}`;
+          return api(originalConfig);
+        }
+      }
+
+      if (!skipRedirect) {
+        console.warn("[Axios] 401 Unauthorized detected", {
+          url: originalConfig?.url,
+          method: originalConfig?.method,
+          hasToken: !!getStoredToken(),
+          pathname: globalThis.location?.pathname,
+        });
+
+        const currentPath = globalThis.location?.pathname;
+        const isProtectedRoute = isProtectedPath(currentPath);
+
+        if (!isProtectedRoute) {
+          clearAuthStorage();
           if (globalThis.location && globalThis.location.pathname !== "/login") {
             globalThis.location.href = "/login";
           }
+        } else {
+          console.warn(
+            "[Axios] 401 on protected path - letting ProtectedRoute handle it",
+            currentPath
+          );
         }
       }
-      if (!skipGlobalErrorLog) {
-        console.error("API Error Response:", error.response.data);
-      }
-    } else {
+    }
+
+    if (error.response && !skipGlobalErrorLog) {
+      console.error("API Error Response:", error.response.data);
+    } else if (!error.response) {
       console.error("API Error:", error.message);
     }
 

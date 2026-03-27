@@ -57,6 +57,7 @@ export interface Invoice {
 export interface InvoiceItem {
     id?: string;
     productId: string;
+    productName?: string;
     price: number;
     quantity: number;
     total: number;

@@ -1,5 +1,5 @@
 import { useAuth } from '../context/AuthContext';
-import HomePageGuest from './Guest/HomePageGuest';
+import HomePageGuest from '../pages/guest/HomePageGuest';
 import HomePageCustomer from './customer/HomePageCustomer';
 
 /**

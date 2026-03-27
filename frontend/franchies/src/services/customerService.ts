@@ -16,7 +16,6 @@ import type {
   CustomerSearchResponse,
   CustomerActivityResponse,
   CustomerAuditResponse,
-  AuditLogEntry,
   ApiResponse,
 } from "../types/customer";
 import {

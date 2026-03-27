@@ -4,7 +4,7 @@ import {
   NOTIFICATION_LOGS_URL,
   NOTIFICATION_LOGS_STATS_URL,
   NOTIFICATION_LOGS_BY_EMAIL_URL,
-} from "../constants/apiEndPoint";
+} from "../constants/apiEndPoints";
 
 /**
  * Email Log Interface - Từ Notification Service
