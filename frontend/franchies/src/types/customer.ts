@@ -163,6 +163,7 @@ export interface CustomerSearchRequest {
   email?: string;
   phone?: string;
   status?: string;
+  role?: string;
   page?: number;
   size?: number;
   sortBy?: string;

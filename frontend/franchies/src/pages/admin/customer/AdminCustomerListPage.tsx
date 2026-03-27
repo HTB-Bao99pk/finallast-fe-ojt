@@ -67,6 +67,14 @@ const filterCustomersByStatus = (customers: Customer[], statusFilter: string): C
   return customers.filter(c => c.status === statusFilter);
 };
 
+// Helper to filter customers by role
+const filterCustomersByRole = (customers: Customer[], roleFilter: string): Customer[] => {
+  if (roleFilter === "ALL" || roleFilter === "") {
+    return customers;
+  }
+  return customers.filter(c => c.role === roleFilter);
+};
+
 // Helper to search customers locally
 const filterCustomersBySearch = (customers: Customer[], searchTerm: string): Customer[] => {
   if (!searchTerm) return customers;
@@ -93,6 +101,7 @@ export default function AdminCustomerListPage() {
   const [statsLoading, setStatsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [roleFilter, setRoleFilter] = useState<string>("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
@@ -154,7 +163,18 @@ export default function AdminCustomerListPage() {
     }
   }, [user, refreshTrigger]);
 
+  // ========== EFFECT 1.5: Reset pagination when filters change ==========
+  // Whenever search, status, or role filter changes, reset to page 1
+  // This happens BEFORE Effect 2 loads data, so Effect 2 will use currentPage=1
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter, roleFilter]);
+
   // ========== EFFECT 2: Load paginated data for table ==========
+  // Strategy: 
+  // 1. Call API with all filters including role (in case backend supports it)
+  // 2. Apply role filter locally (as safety net if backend doesn't support)
+  // 3. Paginate on the filtered result, NOT on raw API result
   useEffect(() => {
     const loadPaginatedData = async () => {
       try {
@@ -164,15 +184,18 @@ export default function AdminCustomerListPage() {
         console.log('[AdminCustomerListPage] Loading paginated customers:', {
           searchTerm,
           statusFilter,
+          roleFilter,
           currentPage,
           itemsPerPage
         });
 
+        // Try to pass roleFilter to API (for backend support)
         const res = await searchCustomers({
           name: searchTerm,
           status: statusFilter === "ALL" ? "" : statusFilter,
-          page: currentPage,
-          size: itemsPerPage,
+          role: roleFilter === "ALL" ? "" : roleFilter,
+          page: 1, // Always fetch first page to get full data for local filtering
+          size: 10000, // Large pagesize to get more data (adjust if needed)
         });
 
         console.log('[AdminCustomerListPage] searchCustomers result:', {
@@ -182,35 +205,47 @@ export default function AdminCustomerListPage() {
           totalPages: res.data?.totalPages
         });
 
-        if (res.success && res.data) {
-          console.log('[AdminCustomerListPage] Paginated search result:', {
-            searchTerm,
-            statusFilter,
-            success: res.success,
-            contentCount: res.data?.content?.length || 0,
-            totalElements: res.data?.totalElements,
-            totalPages: res.data?.totalPages,
-          });
+        if (res.success && res.data?.content) {
+          // Get items from this page
+          let items = res.data.content || [];
           
-          // Log details of first few customers returned
-          if (res.data?.content?.length > 0) {
-            console.log('[AdminCustomerListPage] Sample of paginated results:', 
-              res.data.content.slice(0, 2).map(c => ({
-                id: c.id,
-                name: c.name,
-                status: c.status,
-                email: c.email
-              }))
-            );
+          // IMPORTANT: Apply role filter locally as well (API may not support it yet)
+          if (roleFilter !== "ALL") {
+            items = items.filter(c => c.role === roleFilter);
           }
           
-          setPaginatedCustomers(res.data.content || []);
-          setTotalPages(res.data.totalPages || 1);
-          setTotalItems(res.data.totalElements || 0);
+          console.log('[AdminCustomerListPage] After local role filtering:', {
+            filteredCount: items.length,
+            originalCount: res.data.content?.length
+          });
+          
+          // Now apply pagination on the filtered items
+          const totalFilteredItems = items.length;
+          const totalPages = Math.ceil(totalFilteredItems / itemsPerPage);
+          
+          // Extract current page subset
+          const startIndex = (currentPage - 1) * itemsPerPage;
+          const endIndex = startIndex + itemsPerPage;
+          const pageItems = items.slice(startIndex, endIndex);
+          
+          console.log('[AdminCustomerListPage] Pagination applied:', {
+            totalFilteredItems,
+            totalPages,
+            currentPage,
+            pageItemsCount: pageItems.length,
+            startIndex,
+            endIndex
+          });
+          
+          setPaginatedCustomers(pageItems);
+          setTotalPages(totalPages);
+          setTotalItems(totalFilteredItems);
         } else {
           console.warn('[AdminCustomerListPage] Search API returned success: false', res);
           setPaginatedCustomers([]);
           setError('Failed to load customers: API returned false');
+          setTotalPages(1);
+          setTotalItems(0);
         }
       } catch (error) {
         console.error('[AdminCustomerListPage] Error loading paginated customers:', {
@@ -220,6 +255,8 @@ export default function AdminCustomerListPage() {
         });
         setError("Failed to load customers. Please try again.");
         setPaginatedCustomers([]);
+        setTotalPages(1);
+        setTotalItems(0);
       } finally {
         setLoading(false);
       }
@@ -228,7 +265,7 @@ export default function AdminCustomerListPage() {
     if (user) {
       loadPaginatedData();
     }
-  }, [user, searchTerm, statusFilter, currentPage, refreshTrigger]);
+  }, [user, searchTerm, statusFilter, roleFilter, currentPage, refreshTrigger]);
 
   // ============ ACTION HANDLERS ============
 
@@ -472,9 +509,10 @@ export default function AdminCustomerListPage() {
     const variants: Record<string, string> = {
       ADMIN: "bg-red-100 text-red-800",
       MANAGER: "bg-purple-100 text-purple-800",
-      STAFF: "bg-orange-100 text-orange-800",
-      CUSTOMER: "bg-blue-100 text-blue-800",
       SUPPLIER: "bg-green-100 text-green-800",
+      WAREHOUSE_MANAGER: "bg-blue-100 text-blue-800",
+      INVENTORY_MANAGER: "bg-cyan-100 text-cyan-800",
+      CUSTOMER: "bg-blue-100 text-blue-800",
     };
     return variants[role || "CUSTOMER"] || "bg-gray-100 text-gray-800";
   };
@@ -485,17 +523,17 @@ export default function AdminCustomerListPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">
-            Customer Management
+            User Management
           </h1>
           <p className="text-gray-600 mt-1">
-            Manage customer information and status
+            Manage user information and status
           </p>
         </div>
         </div>
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white rounded-lg border border-gray-200 p-4">
-          <p className="text-sm text-gray-600">Total Customers</p>
+          <p className="text-sm text-gray-600">Total Users</p>
           <p className="text-2xl font-bold text-gray-900 mt-2">
             {counts.total}
           </p>
@@ -521,7 +559,7 @@ export default function AdminCustomerListPage() {
         </div>
       </div>
 
-      {/* Create Customer Modal Trigger */}
+      {/* Create User Form */}
       <CreateCustomerForm
         franchiseId={user?.franchiseId || ""}
         onSuccess={() => {
@@ -585,6 +623,34 @@ export default function AdminCustomerListPage() {
               <option value="LOCKED">Locked</option>
             </select>
           </div>
+
+          {/* Role Filter */}
+          <div className="min-w-[150px]">
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Role
+            </label>
+            <select
+              value={roleFilter}
+              onChange={(e) => {
+                const newFilter = e.target.value;
+                console.log('[AdminCustomerListPage] Role filter changed:', {
+                  from: roleFilter,
+                  to: newFilter,
+                });
+                setRoleFilter(newFilter);
+                setCurrentPage(1); // Reset to page 1
+              }}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
+            >
+              <option value="ALL">All Roles</option>
+              <option value="ADMIN">Admin</option>
+              <option value="MANAGER">Manager</option>
+              <option value="SUPPLIER">Supplier</option>
+              <option value="WAREHOUSE_MANAGER">Warehouse Manager</option>
+              <option value="INVENTORY_MANAGER">Inventory Manager</option>
+              <option value="CUSTOMER">Customer</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -599,11 +665,11 @@ export default function AdminCustomerListPage() {
       <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
         {loading ? (
           <div className="p-8 text-center text-gray-600">
-            Loading customers...
+            Loading users...
           </div>
         ) : paginatedCustomers.length === 0 ? (
           <div className="p-8 text-center text-gray-600">
-            No customers found
+            No users found
           </div>
         ) : (
           <>
@@ -620,13 +686,29 @@ export default function AdminCustomerListPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {paginatedCustomers.map((customer) => {
+                {(() => {
+                  // paginatedCustomers is already filtered by search + status + role + paginated
+                  // No additional filtering needed here
+                  if (paginatedCustomers.length === 0) {
+                    return (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center p-8 text-gray-600">
+                          {loading
+                            ? "Loading users..."
+                            : "No users found matching the filters"}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  }
+                  
+                  return paginatedCustomers.map((customer) => {
                   // Debug logging for each row
                   if (process.env.NODE_ENV === 'development') {
                     console.log(`[AdminCustomerListPage] Rendering row for ${customer.id}:`, {
                       id: customer.id,
                       name: customer.name,
                       status: customer.status,
+                      role: customer.role,
                       statusLabel: customer.status === "ACTIVE" ? "Active" : 
                                      customer.status === "INACTIVE" ? "Inactive" :
                                      customer.status === "LOCKED" ? "Locked" :
@@ -732,7 +814,8 @@ export default function AdminCustomerListPage() {
                     </TableCell>
                   </TableRow>
                   );
-                })}
+                });
+                })()}
               </TableBody>
             </Table>
 

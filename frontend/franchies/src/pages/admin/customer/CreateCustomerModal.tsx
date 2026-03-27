@@ -74,26 +74,41 @@ export function CreateCustomerModal({
 }: CreateCustomerModalProps) {
   const { currentUser } = useAuth();
   type InternalRole =
-    | "STAFF"
     | "MANAGER"
     | "SUPPLIER"
-    | "INVENTORY_MANAGEMENT";
+    | "WAREHOUSE_MANAGER"
+    | "INVENTORY_MANAGER";
 
   const ROLE_OPTIONS: Array<{ value: InternalRole; label: string }> = useMemo(
     () => [
-      { value: "STAFF", label: "Staff" },
       { value: "MANAGER", label: "Manager" },
       { value: "SUPPLIER", label: "Supplier" },
-      { value: "INVENTORY_MANAGEMENT", label: "Inventory Management" },
+      { value: "WAREHOUSE_MANAGER", label: "Warehouse Manager" },
+      { value: "INVENTORY_MANAGER", label: "Inventory Manager" },
     ],
     []
   );
 
-  const requiresFranchise = (role: InternalRole) =>
-    ["STAFF", "MANAGER", "SUPPLIER", "INVENTORY_MANAGEMENT"].includes(role);
+  /**
+   * Helper: Determine if a role requires franchiseId
+   * Assumption: All operational roles tied to a specific franchise require franchiseId
+   * - MANAGER: manages a specific franchise
+   * - SUPPLIER: supplies to specific franchises
+   * - WAREHOUSE_MANAGER: manages warehouse for a specific franchise
+   * - INVENTORY_MANAGER: manages inventory for a specific franchise
+   */
+  const requiresFranchise = (role: InternalRole): boolean =>
+    ["MANAGER", "SUPPLIER", "WAREHOUSE_MANAGER", "INVENTORY_MANAGER"].includes(
+      role
+    );
 
-  const requiresStaffProfile = (role: InternalRole) =>
-    role === "STAFF" || role === "MANAGER";
+  /**
+   * Helper: Determine if a role requires staff profile creation
+   * Currently only MANAGER requires staff profile creation
+   * (STAFF role removed in new business logic)
+   */
+  const requiresStaffProfile = (role: InternalRole): boolean =>
+    role === "MANAGER";
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +124,7 @@ export function CreateCustomerModal({
     address: "",
     phone: "",
     franchiseId: franchiseId || undefined,
-    roleName: "STAFF",
+    roleName: "MANAGER",
     gender: "OTHER",
     dateOfBirth: "",
   });
@@ -287,7 +302,7 @@ export function CreateCustomerModal({
             address: "",
             phone: "",
             franchiseId: franchiseId || undefined,
-            roleName: "STAFF",
+            roleName: "MANAGER",
             gender: "OTHER",
             dateOfBirth: "",
           });
