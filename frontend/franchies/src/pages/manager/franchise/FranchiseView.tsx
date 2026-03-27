@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Building2, Eye, Globe, MapPin, ChevronUp, ChevronDown, Settings, Users } from 'lucide-react';
+import { Search, Building2, Eye, Globe, MapPin, ChevronUp, ChevronDown, Settings, Users, FileText } from 'lucide-react';
 import franchiseService from '@/services/franchiseService';
 import {
   FranchiseStatusBadge,
@@ -146,6 +146,9 @@ export function FranchiseView() {
                       <div className="flex items-center justify-center gap-1">
                         <button onClick={() => navigate(`/manager/franchise-detail?id=${f.franchiseId}`)} title="View Detail" className="p-1.5 hover:bg-gray-100 rounded-lg">
                           <Eye className="w-4 h-4 text-gray-500"/>
+                        </button>
+                        <button onClick={() => navigate(`/manager/contracts?franchiseId=${encodeURIComponent(String(f.franchiseId ?? ''))}`)} title="View Contracts" className="p-1.5 hover:bg-emerald-50 rounded-lg">
+                          <FileText className="w-4 h-4 text-emerald-600"/>
                         </button>
                         <button onClick={() => navigate(`/manager/franchise-staff/${f.franchiseId}`)} title="Manage Staff" className="p-1.5 hover:bg-blue-50 rounded-lg">
                           <Users className="w-4 h-4 text-blue-600"/>

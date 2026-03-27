@@ -15,7 +15,7 @@ export interface Contract {
   contractNumber: string;
   franchiseId: string;
   franchiseCode: string;
-  franchiseName: string;
+  franchiseName?: string;
   status: 'DRAFT' | 'ACTIVE' | 'TERMINATED' | 'EXPIRED' | 'PENDING_ACTIVATION';
   startDate: string;
   endDate: string;
@@ -36,8 +36,12 @@ export interface PaginatedResponse<T> {
   content: T[];
   totalElements: number;
   totalPages: number;
-  currentPage: number;
-  pageSize: number;
+  currentPage?: number;
+  pageSize?: number;
+  page?: number;
+  size?: number;
+  first?: boolean;
+  last?: boolean;
 }
 
 export interface CreateContractRequest {
@@ -64,6 +68,87 @@ export interface SearchContractParams {
   page?: number;
   size?: number;
   sort?: string;
+}
+
+const toRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+
+const toFiniteNumber = (value: unknown, fallback = 0): number => {
+  const numericValue = Number(value);
+  return Number.isFinite(numericValue) ? numericValue : fallback;
+};
+
+export function extractContractPageData(payload: unknown): PaginatedResponse<Contract> {
+  const root = toRecord(payload);
+  const level1 = toRecord(root.data);
+  const level2 = toRecord(level1.data);
+
+  const pageSource =
+    [level2, level1, root].find(
+      (candidate) => Array.isArray(candidate.content)
+    ) ?? {};
+
+  const content = Array.isArray(pageSource.content)
+    ? (pageSource.content as Contract[])
+    : [];
+
+  return {
+    content,
+    totalElements: toFiniteNumber(pageSource.totalElements, content.length),
+    totalPages: toFiniteNumber(pageSource.totalPages, content.length > 0 ? 1 : 0),
+    currentPage: toFiniteNumber(
+      pageSource.currentPage ?? pageSource.page ?? pageSource.number,
+      0,
+    ),
+    pageSize: toFiniteNumber(pageSource.pageSize ?? pageSource.size, content.length),
+    page: toFiniteNumber(pageSource.page ?? pageSource.currentPage ?? pageSource.number, 0),
+    size: toFiniteNumber(pageSource.size ?? pageSource.pageSize, content.length),
+    first: Boolean(pageSource.first),
+    last: Boolean(pageSource.last),
+  };
+}
+
+async function getAllContracts(
+  size: number = 100,
+  sort: string = 'createdAt,desc',
+): Promise<Contract[]> {
+  const allContracts: Contract[] = [];
+  const seenContractIds = new Set<string>();
+
+  let currentPage = 0;
+
+  while (true) {
+    const response = await contractService.getContractList(currentPage, size, sort);
+    const pageData = extractContractPageData(response);
+
+    pageData.content.forEach((contract) => {
+      const contractId = String(contract?.contractId ?? '').trim();
+      if (contractId && seenContractIds.has(contractId)) return;
+      if (contractId) seenContractIds.add(contractId);
+      allContracts.push(contract);
+    });
+
+    const effectivePage = toFiniteNumber(
+      pageData.currentPage ?? pageData.page,
+      currentPage,
+    );
+    const effectiveSize = toFiniteNumber(
+      pageData.pageSize ?? pageData.size,
+      size,
+    );
+    const totalPages = toFiniteNumber(pageData.totalPages, 0);
+    const isLastPage =
+      pageData.last === true ||
+      (totalPages > 0
+        ? effectivePage >= totalPages - 1
+        : pageData.content.length < effectiveSize);
+
+    if (isLastPage) break;
+
+    currentPage = effectivePage + 1;
+  }
+
+  return allContracts;
 }
 
 const contractService = {
@@ -117,6 +202,8 @@ const contractService = {
   ): Promise<AxiosResponse<ApiResponse<Contract>>> {
     return await api.put<ApiResponse<Contract>>(CONTRACT_TERMINATE_URL(id), data);
   },
+
+  getAllContracts,
 };
 
 export default contractService;

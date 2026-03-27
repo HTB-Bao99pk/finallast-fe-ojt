@@ -4,6 +4,9 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { createAccount } from "../../../services/UserManagementService";
 import { getAdminFranchises } from "../../../services/franchiseService";
+import { createStaff as createStaffAPI } from "../../../services/staffService";
+import { useAuth } from "../../../context/AuthContext";
+import { extractUserId } from "../../../utils/authHelpers";
 import type { FranchiseSummary } from "../../../types/franchise";
 import type { CreateAccountRequest } from "../../../types/user";
 
@@ -14,12 +17,62 @@ interface CreateCustomerModalProps {
   onSuccess?: () => void;
 }
 
+type AdminCreateAccountForm = CreateAccountRequest & {
+  gender: string;
+  dateOfBirth: string;
+};
+
+const toRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+
+const pickString = (...values: unknown[]): string => {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value.trim();
+    }
+  }
+
+  return "";
+};
+
+const maxDob = () => {
+  const date = new Date();
+  date.setFullYear(date.getFullYear() - 18);
+  return date.toISOString().slice(0, 10);
+};
+
+const extractCreatedAccountUserId = (response: unknown): string => {
+  const payload = toRecord(response);
+  const data = toRecord(payload.data);
+  const result = toRecord(payload.result);
+  const dataData = toRecord(data.data);
+  const dataResult = toRecord(data.result);
+  const resultData = toRecord(result.data);
+  const resultResult = toRecord(result.result);
+
+  return pickString(
+    data.id,
+    data.userId,
+    result.id,
+    result.userId,
+    dataData.id,
+    dataData.userId,
+    dataResult.id,
+    dataResult.userId,
+    resultData.id,
+    resultData.userId,
+    resultResult.id,
+    resultResult.userId
+  );
+};
+
 export function CreateCustomerModal({
   isOpen,
   onClose,
   franchiseId,
   onSuccess,
 }: CreateCustomerModalProps) {
+  const { currentUser } = useAuth();
   type InternalRole =
     | "STAFF"
     | "MANAGER"
@@ -39,6 +92,9 @@ export function CreateCustomerModal({
   const requiresFranchise = (role: InternalRole) =>
     ["STAFF", "MANAGER", "SUPPLIER", "INVENTORY_MANAGEMENT"].includes(role);
 
+  const requiresStaffProfile = (role: InternalRole) =>
+    role === "STAFF" || role === "MANAGER";
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -47,13 +103,15 @@ export function CreateCustomerModal({
   const [franchisesLoading, setFranchisesLoading] = useState(false);
   const [franchisesError, setFranchisesError] = useState<string | null>(null);
 
-  const [formData, setFormData] = useState<CreateAccountRequest>({
+  const [formData, setFormData] = useState<AdminCreateAccountForm>({
     email: "",
     name: "",
     address: "",
     phone: "",
     franchiseId: franchiseId || undefined,
     roleName: "STAFF",
+    gender: "OTHER",
+    dateOfBirth: "",
   });
 
   const handleInputChange = (
@@ -71,10 +129,20 @@ export function CreateCustomerModal({
       if (requiresFranchise(nextRole)) {
         const existing = prev.franchiseId?.trim();
         const fallback = franchiseId?.trim();
-        return { ...next, franchiseId: existing || fallback || undefined };
+        return {
+          ...next,
+          gender: prev.gender,
+          dateOfBirth: prev.dateOfBirth,
+          franchiseId: existing || fallback || undefined,
+        };
       }
 
-      return { ...next, franchiseId: undefined };
+      return {
+        ...next,
+        gender: prev.gender,
+        dateOfBirth: prev.dateOfBirth,
+        franchiseId: undefined,
+      };
     });
   };
 
@@ -160,6 +228,14 @@ export function CreateCustomerModal({
       }
     }
 
+    if (requiresStaffProfile(role) && (!formData.gender || !formData.dateOfBirth)) {
+      setError("Gender and Date of Birth are required for staff/manager account creation.");
+      return;
+    }
+
+    let accountCreated = false;
+    let staffCreated = false;
+
     try {
       setLoading(true);
       setError(null);
@@ -170,10 +246,37 @@ export function CreateCustomerModal({
       };
 
       const response = await createAccount(payload);
+      const accountUserId = extractCreatedAccountUserId(response);
+      const creatorUserId = extractUserId(currentUser);
+      const isAccountCreated = response.success === true || accountUserId.length > 0;
       
       console.log("[CreateCustomerModal] Response:", response);
       
-      if (response.success) {
+      if (!isAccountCreated) {
+        setError(response.message || "Failed to create account");
+        return;
+      }
+      accountCreated = true;
+
+      if (requiresStaffProfile(role)) {
+        if (!accountUserId) {
+          throw new Error("Account created response missing user id.");
+        }
+
+        await createStaffAPI({
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          phone: formData.phone.trim(),
+          gender: formData.gender,
+          dateOfBirth: formData.dateOfBirth,
+          branchId: formData.franchiseId?.trim(),
+          userId: accountUserId,
+          managerUserId: creatorUserId || accountUserId,
+        });
+        staffCreated = true;
+      }
+
+      if (isAccountCreated) {
         setSuccess(true);
         setTimeout(() => {
           onSuccess?.();
@@ -185,18 +288,26 @@ export function CreateCustomerModal({
             phone: "",
             franchiseId: franchiseId || undefined,
             roleName: "STAFF",
+            gender: "OTHER",
+            dateOfBirth: "",
           });
           setSuccess(false);
         }, 1500);
-      } else {
-        setError(response.message || "Failed to create account");
       }
     } catch (err: any) {
       console.error("[CreateCustomerModal] Error:", err);
       const errorMsg = err?.response?.data?.message ||
+        err?.response?.data?.result?.userId ||
+        err?.response?.data?.result?.phone ||
+        err?.response?.data?.result?.dateOfBirth ||
+        err?.response?.data?.result?.gender ||
         err?.message ||
-        "Error creating account";
-      setError(errorMsg);
+        "Error creating account/staff profile";
+      setError(
+        accountCreated && !staffCreated
+          ? `Account created but staff profile creation failed: ${errorMsg}`
+          : errorMsg
+      );
     } finally {
       setLoading(false);
     }
@@ -290,7 +401,7 @@ export function CreateCustomerModal({
             <Input
               type="tel"
               name="phone"
-              placeholder="+1 (555) 123-4567"
+              placeholder="0912345678"
               value={formData.phone}
               onChange={handleInputChange}
               disabled={loading || success}
@@ -370,6 +481,42 @@ export function CreateCustomerModal({
               {franchisesError && (
                 <p className="text-xs text-red-600 mt-1">{franchisesError}</p>
               )}
+            </div>
+          )}
+
+          {requiresStaffProfile(formData.roleName as InternalRole) && (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Gender <span className="text-red-600">*</span>
+                </label>
+                <select
+                  name="gender"
+                  value={formData.gender}
+                  onChange={handleInputChange}
+                  disabled={loading || success}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-gray-50"
+                >
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Date of Birth <span className="text-red-600">*</span>
+                </label>
+                <Input
+                  type="date"
+                  name="dateOfBirth"
+                  max={maxDob()}
+                  value={formData.dateOfBirth}
+                  onChange={handleInputChange}
+                  disabled={loading || success}
+                  required
+                />
+              </div>
             </div>
           )}
         </form>

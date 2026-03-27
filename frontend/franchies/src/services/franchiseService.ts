@@ -32,6 +32,10 @@ export function FRANCHISE_CHANGE_OWNER_URL(id) {
   return `/franchise-service/franchises/${id}/change-owner`;
 }
 
+export function FRANCHISE_OWNER_PROFILE_URL(ownerId) {
+  return `/franchise-service/franchises/owners/${ownerId}/profile`;
+}
+
 export function FRANCHISE_MENU_PROFILE_URL(id) {
   return `/franchise-service/franchises/${id}/menu-profile`;
 }
@@ -85,18 +89,33 @@ export async function deactivateFranchise(franchiseId) {
   });
 }
 
-export async function attachOwner(franchiseId, payload) {
+function buildActionUserHeaders(actionUser) {
+  if (!actionUser) return undefined;
+
+  return {
+    'X-User': actionUser,
+  };
+}
+
+export async function attachOwner(franchiseId, payload, actionUser) {
   return http(FRANCHISE_OWNER_URL(franchiseId), {
     method: 'POST',
+    headers: buildActionUserHeaders(actionUser),
     body: JSON.stringify(payload),
   });
 }
 
-export async function changeOwner(franchiseId, payload) {
+export async function changeOwner(franchiseId, payload, actionUser) {
   return http(FRANCHISE_CHANGE_OWNER_URL(franchiseId), {
     method: 'PUT',
+    headers: buildActionUserHeaders(actionUser),
     body: JSON.stringify(payload),
   });
+}
+
+export async function getFranchiseOwnerProfile(ownerId) {
+  const response = await http(FRANCHISE_OWNER_PROFILE_URL(ownerId));
+  return response?.data ?? response;
 }
 
 export async function assignMenuProfile(franchiseId, menuProfileId) {
@@ -142,6 +161,7 @@ const franchiseService = {
   FRANCHISE_SUSPEND_URL,
   FRANCHISE_OWNER_URL,
   FRANCHISE_CHANGE_OWNER_URL,
+  FRANCHISE_OWNER_PROFILE_URL,
   FRANCHISE_MENU_PROFILE_URL,
   FRANCHISE_APPROVE_SUPPLIERS_URL,
   OPENING_HOURS_URL,
@@ -153,8 +173,11 @@ const franchiseService = {
   suspend: (franchiseId) => suspendFranchise(franchiseId),
   activate: (franchiseId) => activateFranchise(franchiseId),
   deactivate: (franchiseId) => deactivateFranchise(franchiseId),
-  attachOwner: (franchiseId, payload) => attachOwner(franchiseId, payload),
-  changeOwner: (franchiseId, payload) => changeOwner(franchiseId, payload),
+  attachOwner: (franchiseId, payload, actionUser) =>
+    attachOwner(franchiseId, payload, actionUser),
+  changeOwner: (franchiseId, payload, actionUser) =>
+    changeOwner(franchiseId, payload, actionUser),
+  getOwnerProfile: (ownerId) => getFranchiseOwnerProfile(ownerId),
   assignMenuProfile: (franchiseId, menuProfileId) => assignMenuProfile(franchiseId, menuProfileId),
   approveSuppliers: (franchiseId, supplierIds) => approveSuppliers(franchiseId, supplierIds),
   getMenuProfiles: () => getMenuProfiles(),
