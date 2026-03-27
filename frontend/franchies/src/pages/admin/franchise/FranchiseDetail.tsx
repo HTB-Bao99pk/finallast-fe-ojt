@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   activateFranchise,
+  attachOwner,
+  changeOwner,
   deactivateFranchise,
   getFranchiseDetail,
+  getFranchiseOwnerProfile,
 } from '../../../services/franchiseService';
 import {
   AlertTriangle,
@@ -26,6 +29,8 @@ import {
   FranchiseStatusBadge,
   normalizeFranchiseStatus,
 } from '../../../components/franchise/FranchiseBadges';
+import { useAuth } from '../../../context/AuthContext';
+import { extractUserId } from '../../../utils/authHelpers';
 
 const DEFAULT_FRANCHISE = {
   franchiseId: '',
@@ -39,9 +44,234 @@ const DEFAULT_FRANCHISE = {
   featureFlags: {},
 };
 
-const OWNERSHIP_HISTORY: any[] = [];
 const CONTRACTS: any[] = [];
 const AUDIT: any[] = [];
+const TODAY = new Date().toISOString().slice(0, 10);
+
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function readString(...values) {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+  }
+
+  return '';
+}
+
+function normalizeFranchisePayload(payload) {
+  return {
+    ...DEFAULT_FRANCHISE,
+    ...(payload ?? {}),
+    featureFlags: isObject(payload?.featureFlags) ? payload.featureFlags : {},
+  };
+}
+
+function normalizeOwnershipStatus(value) {
+  const normalized = readString(value).toUpperCase();
+
+  if (!normalized) return 'ACTIVE';
+  if (normalized === 'CURRENT') return 'ACTIVE';
+
+  return normalized;
+}
+
+function normalizeOwnerRecord(owner, fallbackStatus = 'ACTIVE') {
+  if (!isObject(owner)) return null;
+
+  const ownerId = readString(owner.ownerId, owner.id, owner.userId);
+  const name = readString(
+    owner.name,
+    owner.fullName,
+    owner.ownerName,
+    owner.username,
+    owner.displayName
+  );
+  const email = readString(owner.email, owner.ownerEmail, owner.contactEmail);
+  const role = readString(owner.role, owner.roleName, owner.ownerRole, 'Owner');
+  const startDate = readString(
+    owner.startDate,
+    owner.assignedSince,
+    owner.effectiveDate,
+    owner.createdAt,
+    owner.updatedAt
+  );
+  const status = normalizeOwnershipStatus(readString(owner.status, fallbackStatus));
+
+  if (!ownerId && !name && !email) {
+    return null;
+  }
+
+  return {
+    ownerId: ownerId || name || email,
+    name: name || ownerId || 'Unknown owner',
+    email: email || '-',
+    role,
+    startDate: startDate || '-',
+    status,
+  };
+}
+
+function getCurrentOwner(franchise) {
+  const ownerFromObject = normalizeOwnerRecord(franchise?.owner, 'ACTIVE');
+  if (ownerFromObject) {
+    return ownerFromObject;
+  }
+
+  const ownerId = readString(franchise?.ownerId);
+  if (!ownerId) return null;
+
+  return {
+    ownerId,
+    name: ownerId,
+    email: '-',
+    role: readString(franchise?.ownerRole, 'Owner'),
+    startDate: readString(franchise?.ownerEffectiveDate, franchise?.updatedAt) || '-',
+    status: 'ACTIVE',
+  };
+}
+
+function isSameOwner(candidate, ownerUserId) {
+  const normalizedOwnerUserId = readString(ownerUserId);
+  if (!normalizedOwnerUserId || !isObject(candidate)) return false;
+
+  const candidateIdentifiers = [
+    candidate.userId,
+    candidate.id,
+    candidate.ownerId,
+    candidate.customerId,
+    candidate.staffId,
+  ];
+
+  return candidateIdentifiers.some(
+    (identifier) => readString(identifier) === normalizedOwnerUserId
+  );
+}
+
+function hasMeaningfulOwnerProfile(owner, ownerUserId) {
+  if (!isObject(owner)) return false;
+
+  const normalizedOwnerId = readString(
+    ownerUserId,
+    owner.ownerId,
+    owner.userId,
+    owner.id
+  );
+  const ownerName = readString(
+    owner.name,
+    owner.fullName,
+    owner.ownerName,
+    owner.username,
+    owner.displayName
+  );
+  const ownerEmail = readString(owner.email, owner.ownerEmail, owner.contactEmail);
+  const hasDisplayName = ownerName && ownerName !== normalizedOwnerId;
+  const hasDisplayEmail = ownerEmail && ownerEmail !== '-';
+
+  return Boolean(hasDisplayName || hasDisplayEmail);
+}
+
+function mergeOwnerProfile(owner, staffProfile) {
+  if (!owner) return null;
+  if (!isObject(staffProfile)) return owner;
+  const profileUserId = readString(staffProfile.userId);
+
+  if (owner.ownerId && !isSameOwner(staffProfile, owner.ownerId)) {
+    return owner;
+  }
+
+  return {
+    ...owner,
+    ownerId: profileUserId || owner.ownerId,
+    staffId: readString(staffProfile.staffId, staffProfile.id, owner.staffId),
+    name: readString(staffProfile.name, owner.name) || owner.name,
+    email: readString(staffProfile.email, owner.email) || owner.email,
+    phone: readString(staffProfile.phone),
+  };
+}
+
+function shouldShowOwnerIdentifier(owner) {
+  if (!owner?.ownerId) return false;
+
+  const normalizedName = readString(owner.name);
+  const normalizedEmail = readString(owner.email);
+  const hasDisplayName = normalizedName && normalizedName !== owner.ownerId;
+  const hasDisplayEmail = normalizedEmail && normalizedEmail !== '-';
+
+  return !(hasDisplayName || hasDisplayEmail);
+}
+
+function getOwnershipHistory(franchise, currentOwner) {
+  const sources = [
+    franchise?.ownershipHistory,
+    franchise?.ownerHistory,
+    franchise?.ownerships,
+    franchise?.owners,
+  ];
+
+  for (const source of sources) {
+    if (!Array.isArray(source) || source.length === 0) continue;
+
+    const normalized = source
+      .map((owner) => normalizeOwnerRecord(owner, 'INACTIVE'))
+      .filter(Boolean);
+
+    if (normalized.length > 0) {
+      return normalized;
+    }
+  }
+
+  return currentOwner ? [currentOwner] : [];
+}
+
+function getOwnerInitials(name) {
+  const trimmed = readString(name);
+  if (!trimmed) return 'OW';
+
+  const initials = trimmed
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0]?.toUpperCase())
+    .join('')
+    .slice(0, 2);
+
+  return initials || trimmed.slice(0, 2).toUpperCase();
+}
+
+function formatDisplayDate(value) {
+  const input = readString(value);
+  if (!input) return '-';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(input)) return input;
+
+  const parsed = new Date(input);
+  if (Number.isNaN(parsed.getTime())) {
+    return input;
+  }
+
+  return parsed.toLocaleDateString('en-CA');
+}
+
+function resolveActionUser(user) {
+  return (
+    readString(user?.username, user?.name, user?.email, extractUserId(user)) ||
+    'admin_user'
+  );
+}
+
+async function resolveOwnerProfile(ownerUserId) {
+  const normalizedOwnerUserId = readString(ownerUserId);
+
+  if (!normalizedOwnerUserId) return null;
+
+  try {
+    return await getFranchiseOwnerProfile(normalizedOwnerUserId);
+  } catch {
+    return null;
+  }
+}
 
 function EditIdentityDrawer({ franchise, onClose }) {
   const [form, setForm] = useState({
@@ -173,32 +403,21 @@ function EditIdentityDrawer({ franchise, onClose }) {
   );
 }
 
-function AssignOwnerModal({ onClose, action }) {
+function AssignOwnerModal({
+  onClose,
+  action,
+  onConfirm,
+  submitting,
+  error,
+  currentOwner,
+}) {
   const [form, setForm] = useState({
-    ownerId: '',
-    role: 'Franchise Owner',
-    effectiveDate: '',
+    targetOwnerId: '',
+    role: 'OWNER',
+    effectiveDate: TODAY,
   });
-  const [saved, setSaved] = useState(false);
-
-  if (saved) {
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-        <div className="w-full max-w-sm rounded-2xl bg-white p-8 text-center shadow-xl">
-          <CheckCircle className="mx-auto mb-3 h-12 w-12 text-green-500" />
-          <p className="font-semibold text-gray-900">
-            Owner {action === 'assign' ? 'Assigned' : 'Changed'}
-          </p>
-          <button
-            onClick={onClose}
-            className="mt-4 rounded-lg bg-amber-600 px-6 py-2 font-medium text-white"
-          >
-            Done
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const ownerLabel = action === 'assign' ? 'Owner ID' : 'New Owner ID';
+  const submitLabel = action === 'assign' ? 'Assign Owner' : 'Change Owner';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -213,18 +432,25 @@ function AssignOwnerModal({ onClose, action }) {
         </div>
 
         <div className="space-y-4 p-6">
+          {action === 'change' && currentOwner?.ownerId && (
+            <div className="rounded-lg bg-gray-50 p-3 text-xs text-gray-600">
+              Current owner ID:{' '}
+              <span className="font-mono text-gray-900">{currentOwner.ownerId}</span>
+            </div>
+          )}
+
           <div>
             <label htmlFor="ao-owner" className="mb-1 block text-sm font-medium text-gray-700">
-              Owner ID
+              {ownerLabel}
             </label>
             <input
               id="ao-owner"
               type="text"
-              value={form.ownerId}
+              value={form.targetOwnerId}
               onChange={(event) =>
-                setForm((current) => ({ ...current, ownerId: event.target.value }))
+                setForm((current) => ({ ...current, targetOwnerId: event.target.value }))
               }
-              placeholder="user-XXX"
+              placeholder="3fa85f64-5717-4562-b3fc-2c963f66afa6"
               className="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
           </div>
@@ -233,17 +459,16 @@ function AssignOwnerModal({ onClose, action }) {
             <label htmlFor="ao-role" className="mb-1 block text-sm font-medium text-gray-700">
               Role
             </label>
-            <select
+            <input
               id="ao-role"
+              type="text"
               value={form.role}
               onChange={(event) =>
                 setForm((current) => ({ ...current, role: event.target.value }))
               }
-              className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
-            >
-              <option>Franchise Owner</option>
-              <option>Franchise Manager</option>
-            </select>
+              placeholder="OWNER"
+              className="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
           </div>
 
           <div>
@@ -260,20 +485,28 @@ function AssignOwnerModal({ onClose, action }) {
               className="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
           </div>
+
+          {error && (
+            <div className="rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {error}
+            </div>
+          )}
         </div>
 
         <div className="flex gap-3 px-6 pb-6 pt-0">
           <button
             onClick={onClose}
+            disabled={submitting}
             className="flex-1 rounded-lg border border-gray-200 py-2.5 text-sm text-gray-700 hover:bg-gray-50"
           >
             Cancel
           </button>
           <button
-            onClick={() => setSaved(true)}
+            onClick={() => onConfirm(form)}
+            disabled={submitting}
             className="flex-1 rounded-lg bg-amber-600 py-2.5 text-sm font-medium text-white hover:bg-amber-700"
           >
-            Confirm
+            {submitting ? 'Processing...' : submitLabel}
           </button>
         </div>
       </div>
@@ -282,6 +515,7 @@ function AssignOwnerModal({ onClose, action }) {
 }
 
 export function FranchiseDetail() {
+  const { currentUser } = useAuth();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const id = searchParams.get('id') ?? 'fr-001';
@@ -299,8 +533,17 @@ export function FranchiseDetail() {
   const [error, setError] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
   const [actionMsg, setActionMsg] = useState('');
+  const [ownerActionLoading, setOwnerActionLoading] = useState(false);
+  const [ownerActionError, setOwnerActionError] = useState('');
+  const [ownerProfile, setOwnerProfile] = useState(null);
 
   const normalizedFranchiseStatus = normalizeFranchiseStatus(franchise.status);
+  const currentOwner = mergeOwnerProfile(getCurrentOwner(franchise), ownerProfile);
+  const ownershipHistory = getOwnershipHistory(franchise, currentOwner).map((owner) =>
+    mergeOwnerProfile(owner, ownerProfile)
+  );
+  const hasCurrentOwner = Boolean(currentOwner);
+  const actionUser = resolveActionUser(currentUser);
 
   const tabs = [
     { key: 'overview', label: 'Overview' },
@@ -321,7 +564,7 @@ export function FranchiseDetail() {
         const payload = response?.data ?? response;
 
         if (mounted && payload) {
-          setFranchise(payload);
+          setFranchise(normalizeFranchisePayload(payload));
         }
       } catch (err) {
         const message =
@@ -342,6 +585,56 @@ export function FranchiseDetail() {
       mounted = false;
     };
   }, [id]);
+
+  useEffect(() => {
+    let mounted = true;
+    const ownerUserId = readString(
+      franchise?.ownerId,
+      franchise?.owner?.ownerId,
+      franchise?.owner?.userId,
+      franchise?.owner?.id
+    );
+    const ownerAlreadyExpanded = hasMeaningfulOwnerProfile(
+      franchise?.owner,
+      ownerUserId
+    );
+
+    if (!ownerUserId || ownerAlreadyExpanded) {
+      setOwnerProfile(null);
+      return () => {
+        mounted = false;
+      };
+    }
+
+    async function loadOwnerProfile() {
+      try {
+        const response = await resolveOwnerProfile(ownerUserId);
+
+        if (mounted) {
+          setOwnerProfile(response ?? null);
+        }
+      } catch {
+        if (mounted) {
+          setOwnerProfile(null);
+        }
+      }
+    }
+
+    loadOwnerProfile();
+
+    return () => {
+      mounted = false;
+    };
+  }, [franchise?.ownerId, franchise?.owner]);
+
+  async function reloadDetail() {
+    const response = await getFranchiseDetail(id);
+    const payload = response?.data ?? response;
+
+    if (payload) {
+      setFranchise(normalizeFranchisePayload(payload));
+    }
+  }
 
   async function handleActivate() {
     if (actionLoading) return;
@@ -386,6 +679,92 @@ export function FranchiseDetail() {
     } finally {
       setActionLoading(false);
       setTimeout(() => setActionMsg(''), 3000);
+    }
+  }
+
+  async function handleOwnerSubmit(form) {
+    if (ownerActionLoading || !showAssignOwner) return;
+
+    const currentAction = showAssignOwner;
+    const targetOwnerId = readString(form?.targetOwnerId);
+    const role = readString(form?.role);
+    const effectiveDate = readString(form?.effectiveDate);
+
+    if (!id) {
+      setOwnerActionError('Missing franchise id');
+      return;
+    }
+
+    if (!targetOwnerId) {
+      setOwnerActionError(
+        currentAction === 'assign' ? 'Owner ID is required' : 'New owner ID is required'
+      );
+      return;
+    }
+
+    if (!role) {
+      setOwnerActionError('Role is required');
+      return;
+    }
+
+    if (!effectiveDate) {
+      setOwnerActionError('Effective date is required');
+      return;
+    }
+
+    setOwnerActionLoading(true);
+    setOwnerActionError('');
+
+    try {
+      const response =
+        currentAction === 'assign'
+          ? await attachOwner(
+              id,
+              {
+                ownerId: targetOwnerId,
+                role,
+                effectiveDate,
+              },
+              actionUser
+            )
+          : await changeOwner(
+              id,
+              {
+                newOwnerId: targetOwnerId,
+                role,
+                effectiveDate,
+              },
+              actionUser
+            );
+
+      if (response?.success === false) {
+        throw new Error(
+          response?.message ||
+            (currentAction === 'assign'
+              ? 'Failed to assign owner'
+              : 'Failed to change owner')
+        );
+      }
+
+      await reloadDetail();
+      setShowAssignOwner(null);
+      setActionMsg(
+        currentAction === 'assign'
+          ? 'Owner assigned successfully'
+          : 'Owner changed successfully'
+      );
+      setTimeout(() => setActionMsg(''), 3000);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : currentAction === 'assign'
+            ? 'Failed to assign owner'
+            : 'Failed to change owner';
+
+      setOwnerActionError(message);
+    } finally {
+      setOwnerActionLoading(false);
     }
   }
 
@@ -556,15 +935,31 @@ export function FranchiseDetail() {
               <h3 className="font-semibold text-gray-900">Current Owner</h3>
               <div className="flex gap-2">
                 <button
-                  onClick={() => setShowAssignOwner('assign')}
-                  className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50"
+                  onClick={() => {
+                    setOwnerActionError('');
+                    setShowAssignOwner('assign');
+                  }}
+                  disabled={hasCurrentOwner || ownerActionLoading}
+                  className={`flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs ${
+                    hasCurrentOwner || ownerActionLoading
+                      ? 'cursor-not-allowed text-gray-400'
+                      : 'text-gray-700 hover:bg-gray-50'
+                  }`}
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Assign Owner
                 </button>
                 <button
-                  onClick={() => setShowAssignOwner('change')}
-                  className="flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs text-white hover:bg-amber-700"
+                  onClick={() => {
+                    setOwnerActionError('');
+                    setShowAssignOwner('change');
+                  }}
+                  disabled={!hasCurrentOwner || ownerActionLoading}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-white ${
+                    !hasCurrentOwner || ownerActionLoading
+                      ? 'cursor-not-allowed bg-amber-300'
+                      : 'bg-amber-600 hover:bg-amber-700'
+                  }`}
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Change Owner
@@ -572,30 +967,43 @@ export function FranchiseDetail() {
               </div>
             </div>
 
-            {OWNERSHIP_HISTORY.filter((owner) => owner.status === 'ACTIVE').map((owner) => (
-              <div
-                key={owner.ownerId}
-                className="flex items-center gap-4 rounded-lg border border-amber-100 bg-amber-50 p-4"
-              >
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-600 font-bold text-white">
-                  {owner.name
-                    .split(' ')
-                    .map((part) => part[0])
-                    .join('')
-                    .slice(0, 2)}
+            {currentOwner ? (
+              <div className="rounded-lg border border-amber-100 bg-amber-50 p-4">
+                <div className="flex items-center gap-4">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-600 font-bold text-white">
+                    {getOwnerInitials(currentOwner.name)}
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-semibold text-gray-900">{currentOwner.name}</p>
+                    <p className="text-sm text-gray-500">{currentOwner.email}</p>
+                    <p className="mt-0.5 text-xs text-gray-400">
+                      {currentOwner.role} - Since {formatDisplayDate(currentOwner.startDate)}
+                    </p>
+                    {shouldShowOwnerIdentifier(currentOwner) && (
+                      <p className="mt-2 font-mono text-xs text-gray-500">
+                        {currentOwner.ownerId}
+                      </p>
+                    )}
+                    {currentOwner.phone && (
+                      <p className="mt-1 text-xs text-gray-500">{currentOwner.phone}</p>
+                    )}
+                  </div>
+                  <span className="rounded-full bg-green-100 px-2 py-1 text-xs text-green-700">
+                    Active
+                  </span>
                 </div>
-                <div className="flex-1">
-                  <p className="font-semibold text-gray-900">{owner.name}</p>
-                  <p className="text-sm text-gray-500">{owner.email}</p>
-                  <p className="mt-0.5 text-xs text-gray-400">
-                    {owner.role} - Since {owner.startDate}
-                  </p>
-                </div>
-                <span className="rounded-full bg-green-100 px-2 py-1 text-xs text-green-700">
-                  Active
-                </span>
+
+                <p className="mt-4 text-xs text-gray-500">
+                  {hasCurrentOwner
+                    ? 'Use Change Owner to transfer ownership to another account.'
+                    : 'No owner has been assigned yet.'}
+                </p>
               </div>
-            ))}
+            ) : (
+              <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-6 text-sm text-gray-500">
+                No owner has been assigned to this franchise yet.
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
@@ -614,28 +1022,38 @@ export function FranchiseDetail() {
                 </tr>
               </thead>
               <tbody>
-                {OWNERSHIP_HISTORY.map((owner) => (
-                  <tr
-                    key={owner.ownerId}
-                    className="border-b border-gray-50 hover:bg-gray-50"
-                  >
-                    <td className="px-3 py-2.5 font-medium text-gray-900">{owner.name}</td>
-                    <td className="px-3 py-2.5 text-gray-600">{owner.email}</td>
-                    <td className="px-3 py-2.5 text-gray-600">{owner.role}</td>
-                    <td className="px-3 py-2.5 text-gray-600">{owner.startDate}</td>
-                    <td className="px-3 py-2.5">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                          owner.status === 'ACTIVE'
-                            ? 'bg-green-100 text-green-700'
-                            : 'bg-gray-100 text-gray-500'
-                        }`}
-                      >
-                        {owner.status}
-                      </span>
+                {ownershipHistory.length > 0 ? (
+                  ownershipHistory.map((owner) => (
+                    <tr
+                      key={owner.ownerId}
+                      className="border-b border-gray-50 hover:bg-gray-50"
+                    >
+                      <td className="px-3 py-2.5 font-medium text-gray-900">{owner.name}</td>
+                      <td className="px-3 py-2.5 text-gray-600">{owner.email}</td>
+                      <td className="px-3 py-2.5 text-gray-600">{owner.role}</td>
+                      <td className="px-3 py-2.5 text-gray-600">
+                        {formatDisplayDate(owner.startDate)}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                            owner.status === 'ACTIVE'
+                              ? 'bg-green-100 text-green-700'
+                              : 'bg-gray-100 text-gray-500'
+                          }`}
+                        >
+                          {owner.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={5} className="px-3 py-6 text-center text-sm text-gray-500">
+                      No ownership history available yet.
                     </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>
@@ -744,7 +1162,15 @@ export function FranchiseDetail() {
       {showAssignOwner && (
         <AssignOwnerModal
           action={showAssignOwner}
-          onClose={() => setShowAssignOwner(null)}
+          currentOwner={currentOwner}
+          error={ownerActionError}
+          onClose={() => {
+            if (ownerActionLoading) return;
+            setOwnerActionError('');
+            setShowAssignOwner(null);
+          }}
+          onConfirm={handleOwnerSubmit}
+          submitting={ownerActionLoading}
         />
       )}
     </div>

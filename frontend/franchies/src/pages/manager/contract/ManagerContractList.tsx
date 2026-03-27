@@ -369,9 +369,7 @@ export function ManagerContractList() {
                   <th className="px-4 py-3 text-left font-medium text-gray-600">
                     Royalty
                   </th>
-                  <th className="px-4 py-3 text-center font-medium text-gray-600">
-                    Actions
-                  </th>
+                  {/* Actions column removed per request */}
                 </tr>
               </thead>
 
@@ -410,29 +408,14 @@ export function ManagerContractList() {
                       <td className="px-4 py-3 text-gray-600">
                         {contract.royaltyRate}%
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-center">
-                          <button
-                            onClick={() =>
-                              navigate(
-                                `/manager/contract-detail?id=${contract.contractId}&franchiseId=${contract.franchiseId}`,
-                              )
-                            }
-                            type="button"
-                            title="View contract detail"
-                            className="rounded-lg p-1.5 hover:bg-gray-100"
-                          >
-                            <Eye className="h-4 w-4 text-gray-500" />
-                          </button>
-                        </div>
-                      </td>
+                      {/* Actions cell removed: view button intentionally omitted */}
                     </tr>
                   );
                 })}
 
                 {pagedContracts.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="px-4 py-14 text-center text-gray-500">
+                    <td colSpan={7} className="px-4 py-14 text-center text-gray-500">
                       <Building2 className="mx-auto mb-2 h-10 w-10 text-gray-300" />
                       <p className="font-medium text-gray-700">
                         No contracts found for this franchise
