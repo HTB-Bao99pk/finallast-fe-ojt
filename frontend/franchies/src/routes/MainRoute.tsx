@@ -78,6 +78,8 @@ import CreateStaff from "../pages/manager/staff/CreateStaff";
 import UpdateStaff from "../pages/manager/staff/UpdateStaff";
 import StaffSchedules from "../pages/manager/staff/StaffSchedules";
 import InventoryManagement from "../pages/manager/InventoryManagement";
+import ManagerContractList from "../pages/manager/contract/ManagerContractList";
+import ManagerContractDetail from "../pages/manager/contract/ManagerContractDetail";
 import StaffDashboard from "../pages/staff/StaffDashboard";
 import StaffScheduleView from "../pages/staff/StaffScheduleView";
 import StaffAttendanceView from "../pages/staff/StaffAttendanceView";
@@ -92,7 +94,6 @@ import RedemptionHistory from "@/pages/admin/Redemption/RedemptionHistory";
 import ReportManagerment from "@/pages/admin/report/ReportManagerment";
 import HomePageCustomer from "../pages/customer/HomePageCustomer";
 import CustomerPortalPage from "@/pages/customer/CustomerPortalPage";
-import MembershipPage from "../pages/customer/MemberShip";
 import NotificationPage from "../pages/customer/Notification";
 import MenuPage from "../pages/MenuPage";
 import WarehouseRequests from "../pages/supplier/WarehouseRequests";
@@ -211,6 +212,8 @@ const MainRoute: React.FC = () => {
           <Route path="franchise-detail" element={<FranchiseDetailView />} />
           <Route path="franchise-config" element={<FranchiseConfigPage />} />
           <Route path="franchise-staff/:id" element={<ManagerFranchiseStaffPage />} />
+          <Route path="contracts" element={<ManagerContractList />} />
+          <Route path="contract-detail" element={<ManagerContractDetail />} />
           <Route path="opening-hours" element={<OpeningHoursPage />} />
           <Route path="supplier-request" element={<SupplierRequestPage />} />
           <Route path="inventory" element={<InventoryManagement />} />
