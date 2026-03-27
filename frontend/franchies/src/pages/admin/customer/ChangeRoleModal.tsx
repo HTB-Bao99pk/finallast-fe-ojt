@@ -27,7 +27,16 @@ export function ChangeRoleModal({
   const [success, setSuccess] = useState(false);
   const [selectedRole, setSelectedRole] = useState(currentRole);
 
-  const roles = ["CUSTOMER", "STAFF", "MANAGER", "ADMIN"];
+  // Available roles for change role action
+  // STAFF removed from business logic - replaced with WAREHOUSE_MANAGER and INVENTORY_MANAGER
+  const roles = [
+    "CUSTOMER",
+    "ADMIN",
+    "MANAGER",
+    "SUPPLIER",
+    "WAREHOUSE_MANAGER",
+    "INVENTORY_MANAGER",
+  ];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

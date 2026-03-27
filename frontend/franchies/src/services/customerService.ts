@@ -43,7 +43,7 @@ export const searchCustomers = async (
   try {
     console.log('[customerApi] Searching customers with params:', searchParams);
     
-    // Build payload - exclude status if it's empty/ALL
+    // Build payload - exclude empty filters
     const payload: Record<string, any> = {
       name: searchParams.name || "",
       email: searchParams.email || "",
@@ -59,6 +59,11 @@ export const searchCustomers = async (
     // Only include status if it has a value
     if (searchParams.status && searchParams.status !== "") {
       payload.status = searchParams.status;
+    }
+
+    // Only include role if it has a value (support backend role filtering if available)
+    if (searchParams.role && searchParams.role !== "") {
+      payload.role = searchParams.role;
     }
     
     console.log('[customerApi] Final payload:', payload);
