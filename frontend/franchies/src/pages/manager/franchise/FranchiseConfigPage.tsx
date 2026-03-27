@@ -1,7 +1,8 @@
-import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Building2, ChevronDown } from 'lucide-react';
 import { getManagerFranchises } from '../../../services/franchiseService';
-import { Settings, Clock, Package, ShieldCheck, ArrowUpRight } from 'lucide-react';
+import { OpeningHoursPage } from './OpeningHoursPage';
 
 type FranchiseItem = {
   franchiseId?: string;
@@ -11,7 +12,8 @@ type FranchiseItem = {
 };
 
 export function FranchiseConfigPage() {
-  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedFranchiseId = searchParams.get('id');
 
   const [franchises, setFranchises] = useState<FranchiseItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -19,91 +21,77 @@ export function FranchiseConfigPage() {
   const [selectedFranchise, setSelectedFranchise] = useState<FranchiseItem | null>(null);
   const [showDropdown, setShowDropdown] = useState(false);
 
-  const cards = [
-    {
-      icon: Clock,
-      label: 'Opening Hours',
-      desc: 'Configure store operating hours',
-      configured: false,
-      path: '/manager/opening-hours',
-      cta: 'Edit Hours',
-    },
-    {
-      icon: Package,
-      label: 'Menu Profile',
-      desc: 'Manage menu items and pricing',
-      configured: false,
-      path: '/manager/franchise-config',
-      cta: 'View Profile',
-    },
-    {
-      icon: Settings,
-      label: 'Warehouse Mapping',
-      desc: 'Map warehouse inventory',
-      configured: false,
-      path: '/manager/franchise-config',
-      cta: 'View Mapping',
-    },
-    {
-      icon: ShieldCheck,
-      label: 'Supplier List',
-      desc: 'Manage approved suppliers',
-      configured: false,
-      path: '/manager/supplier-request',
-      cta: 'Manage Suppliers',
-    },
-  ];
-
   useEffect(() => {
     let mounted = true;
 
-    async function load() {
+    async function loadFranchises() {
       setLoading(true);
       setError('');
 
       try {
-        const resp = await getManagerFranchises();
-        const list = resp?.data?.content ?? resp?.content ?? resp?.data ?? resp;
+        const response = await getManagerFranchises();
+        const list = response?.data?.content ?? response?.content ?? response?.data ?? response;
 
-        if (mounted && Array.isArray(list)) {
-          setFranchises(list as FranchiseItem[]);
-          if (list.length > 0) {
-            setSelectedFranchise(list[0] as FranchiseItem);
-          }
-        } else if (mounted) {
+        if (!mounted) return;
+
+        if (!Array.isArray(list) || list.length === 0) {
           setFranchises([]);
           setSelectedFranchise(null);
+          return;
+        }
+
+        const items = list as FranchiseItem[];
+        const matched =
+          items.find((item) => item.franchiseId === selectedFranchiseId) ?? items[0];
+
+        setFranchises(items);
+        setSelectedFranchise(matched);
+
+        if (matched?.franchiseId && matched.franchiseId !== selectedFranchiseId) {
+          setSearchParams({ id: matched.franchiseId }, { replace: true });
         }
       } catch (err: unknown) {
         if (mounted) {
-          const msg = err instanceof Error ? err.message : 'Failed to load franchises';
-          setError(msg);
+          const message =
+            err instanceof Error ? err.message : 'Failed to load franchises';
+          setError(message);
         }
       } finally {
-        if (mounted) setLoading(false);
+        if (mounted) {
+          setLoading(false);
+        }
       }
     }
 
-    load();
+    loadFranchises();
 
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [selectedFranchiseId, setSearchParams]);
+
+  const handleSelectFranchise = (franchise: FranchiseItem) => {
+    setSelectedFranchise(franchise);
+    setShowDropdown(false);
+
+    if (franchise.franchiseId) {
+      setSearchParams({ id: franchise.franchiseId });
+    }
+  };
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">Franchise Configuration</h1>
-        <p className="text-gray-600 mt-1">
-          Manage operational configuration and readiness for your franchises
+        <p className="mt-1 text-gray-600">
+          View and update opening hours for your franchises
         </p>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-4">
-        <h3 className="font-semibold text-gray-900 mb-2">Your Franchises</h3>
+      <div className="rounded-xl border border-gray-200 bg-white p-4">
+        <h3 className="mb-2 font-semibold text-gray-900">Your Franchises</h3>
 
-        {loading && <p className="text-sm text-gray-600">Loading...</p>}
+        {loading && <p className="text-sm text-gray-600">Loading franchises...</p>}
         {error && <p className="text-sm text-red-600">{error}</p>}
         {!loading && franchises.length === 0 && (
           <p className="text-sm text-gray-600">No franchises found.</p>
@@ -112,38 +100,41 @@ export function FranchiseConfigPage() {
         {franchises.length > 0 && selectedFranchise && (
           <div className="relative">
             <button
-              onClick={() => setShowDropdown((prev) => !prev)}
-              className="w-full p-4 border rounded-lg bg-white hover:bg-gray-50 text-left transition-colors"
+              onClick={() => setShowDropdown((current) => !current)}
+              className="flex w-full items-center justify-between rounded-lg border bg-white p-4 text-left transition-colors hover:bg-gray-50"
             >
-              <div className="font-medium text-gray-900">
-                {selectedFranchise.franchiseName || selectedFranchise.franchiseCode}
+              <div>
+                <div className="font-medium text-gray-900">
+                  {selectedFranchise.franchiseName || selectedFranchise.franchiseCode}
+                </div>
+                <div className="mt-1 text-xs text-gray-500">
+                  {selectedFranchise.franchiseCode} | {selectedFranchise.region || '-'}
+                </div>
               </div>
-              <div className="text-xs text-gray-500 mt-1">
-                {selectedFranchise.franchiseCode} | {selectedFranchise.region || '-'}
-              </div>
+              <ChevronDown
+                className={`h-4 w-4 text-gray-400 transition-transform ${
+                  showDropdown ? 'rotate-180' : ''
+                }`}
+              />
             </button>
 
             {showDropdown && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white border rounded-lg shadow-lg z-10">
-                {franchises.map((f) => (
+              <div className="absolute left-0 right-0 top-full z-10 mt-2 rounded-lg border bg-white shadow-lg">
+                {franchises.map((franchise) => (
                   <button
-                    key={f.franchiseId || f.franchiseCode}
-                    onClick={() => {
-                      setSelectedFranchise(f);
-                      setShowDropdown(false);
-                    }}
-                    className={`w-full text-left p-3 border-b last:border-b-0 hover:bg-amber-50 transition-colors ${
-                      selectedFranchise.franchiseId === f.franchiseId ||
-                      selectedFranchise.franchiseCode === f.franchiseCode
+                    key={franchise.franchiseId || franchise.franchiseCode}
+                    onClick={() => handleSelectFranchise(franchise)}
+                    className={`w-full border-b p-3 text-left transition-colors last:border-b-0 hover:bg-amber-50 ${
+                      selectedFranchise.franchiseId === franchise.franchiseId
                         ? 'bg-amber-100'
                         : ''
                     }`}
                   >
                     <div className="font-medium text-gray-900 text-sm">
-                      {f.franchiseName || f.franchiseCode}
+                      {franchise.franchiseName || franchise.franchiseCode}
                     </div>
                     <div className="text-xs text-gray-500">
-                      {f.franchiseCode} | {f.region || '-'}
+                      {franchise.franchiseCode} | {franchise.region || '-'}
                     </div>
                   </button>
                 ))}
@@ -153,47 +144,30 @@ export function FranchiseConfigPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {cards.map((card) => (
-          <div
-            key={card.label}
-            className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 flex flex-col"
-          >
-            <div className="flex items-start justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center">
-                  <card.icon className="w-5 h-5 text-amber-600" />
-                </div>
-                <div>
-                  <p className="font-semibold text-gray-900">{card.label}</p>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                      card.configured ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
-                    }`}
-                  >
-                    {card.configured ? 'Configured' : 'Not Configured'}
-                  </span>
-                </div>
-              </div>
+      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="border-b border-gray-100 px-6 py-5">
+          <div className="flex items-start gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50">
+              <Building2 className="h-5 w-5 text-amber-600" />
             </div>
-
-            <p className="text-sm text-gray-500 flex-1">{card.desc}</p>
-
-            <button
-              onClick={() => {
-                const href = selectedFranchise
-                  ? `${card.path}?id=${selectedFranchise.franchiseId || selectedFranchise.franchiseCode}`
-                  : card.path;
-                navigate(href);
-              }}
-              className="mt-4 w-full flex items-center justify-center gap-2 py-2 text-sm font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 rounded-lg transition-colors"
-            >
-              {card.cta} <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
+            <div>
+              <p className="text-lg font-semibold text-gray-900">Opening Hours</p>
+              <p className="mt-1 text-sm text-gray-500">
+                {selectedFranchise
+                  ? `Manage weekly schedule for ${selectedFranchise.franchiseName || selectedFranchise.franchiseCode}`
+                  : 'Select a franchise to view opening hours'}
+              </p>
+            </div>
           </div>
-        ))}
+        </div>
+
+        <div className="p-6">
+          <OpeningHoursPage
+            franchiseId={selectedFranchise?.franchiseId ?? null}
+            showHeader={false}
+          />
+        </div>
       </div>
     </div>
   );
 }
-

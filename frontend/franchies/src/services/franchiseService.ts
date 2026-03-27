@@ -20,11 +20,6 @@ export function FRANCHISE_DEACTIVATE_URL(id) {
   return `/franchise-service/franchises/${id}/deactivate`;
 }
 
-// Configuration helper
-export function FRANCHISE_CONFIGURATION_URL(id) {
-  return `/franchise-service/franchises/${id}/configuration`;
-}
-
 export function FRANCHISE_SUSPEND_URL(id) {
   return `/franchise-service/franchises/${id}/suspend`;
 }
@@ -70,10 +65,6 @@ export async function getManagerFranchises() {
 
 export async function getFranchiseDetail(franchiseId) {
   return http(FRANCHISE_DETAIL_URL(franchiseId));
-}
-
-export async function getFranchiseConfiguration(franchiseId) {
-  return http(FRANCHISE_CONFIGURATION_URL(franchiseId));
 }
 
 export async function suspendFranchise(franchiseId) {
@@ -130,6 +121,10 @@ export async function getSuppliers(page = 0, size = 200) {
   return http(`/suppliers?page=${page}&size=${size}`);
 }
 
+export async function getOpeningHours(franchiseId) {
+  return http(OPENING_HOURS_URL(franchiseId));
+}
+
 export async function updateOpeningHours(franchiseId, openingHours) {
   return http(OPENING_HOURS_URL(franchiseId), {
     method: 'PUT',
@@ -144,7 +139,6 @@ const franchiseService = {
   FRANCHISE_DETAIL_URL,
   FRANCHISE_ACTIVATE_URL,
   FRANCHISE_DEACTIVATE_URL,
-  FRANCHISE_CONFIGURATION_URL,
   FRANCHISE_SUSPEND_URL,
   FRANCHISE_OWNER_URL,
   FRANCHISE_CHANGE_OWNER_URL,
@@ -156,7 +150,6 @@ const franchiseService = {
   getAll: () => getAdminFranchises(),
   create: (payload) => createFranchise(payload),
   getById: (franchiseId) => getFranchiseDetail(franchiseId),
-  getConfiguration: (franchiseId) => getFranchiseConfiguration(franchiseId),
   suspend: (franchiseId) => suspendFranchise(franchiseId),
   activate: (franchiseId) => activateFranchise(franchiseId),
   deactivate: (franchiseId) => deactivateFranchise(franchiseId),
@@ -166,6 +159,7 @@ const franchiseService = {
   approveSuppliers: (franchiseId, supplierIds) => approveSuppliers(franchiseId, supplierIds),
   getMenuProfiles: () => getMenuProfiles(),
   getSuppliers: (page = 0, size = 200) => getSuppliers(page, size),
+  getOpeningHours: (franchiseId) => getOpeningHours(franchiseId),
   updateOpeningHours: (franchiseId, openingHours) => updateOpeningHours(franchiseId, openingHours),
   getManagerFranchises: () => getManagerFranchises(),
   getAdminFranchises: () => getAdminFranchises(),

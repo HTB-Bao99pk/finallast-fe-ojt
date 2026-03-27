@@ -150,7 +150,7 @@ export function FranchiseView() {
                         <button onClick={() => navigate(`/manager/franchise-staff/${f.franchiseId}`)} title="Manage Staff" className="p-1.5 hover:bg-blue-50 rounded-lg">
                           <Users className="w-4 h-4 text-blue-600"/>
                         </button>
-                        <button onClick={() => navigate(`/manager/franchise-config`)} title="View Config" className="p-1.5 hover:bg-amber-50 rounded-lg">
+                        <button onClick={() => navigate(`/manager/franchise-config?id=${f.franchiseId}`)} title="View Config" className="p-1.5 hover:bg-amber-50 rounded-lg">
                           <Settings className="w-4 h-4 text-amber-500"/>
                         </button>
                       </div>
