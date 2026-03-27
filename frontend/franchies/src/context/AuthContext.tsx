@@ -2,7 +2,7 @@
 import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { http } from '../api/axios';
 import { CUSTOMER_ENGAGEMENT_REGISTER_URL } from '../constants/apiEndPoints';
-import { decodeJwtPayload, getRoleFromToken, parseLoginResponse } from '../utils/authHelpers';
+import { decodeJwtPayload, getRoleFromToken, parseLoginResponse, clearAuthStorage } from '../utils/authHelpers';
 import { logout as logoutAPI } from '../services/authService';
 
 type AuthUser = {
@@ -392,23 +392,8 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     setUser(null);
     setRole('CUSTOMER');
 
-    try {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('user');
-      localStorage.removeItem('role');
-    } catch {
-      // ignore
-    }
-
-    try {
-      sessionStorage.removeItem('accessToken');
-      sessionStorage.removeItem('refreshToken');
-      sessionStorage.removeItem('user');
-      sessionStorage.removeItem('role');
-    } catch {
-      // ignore
-    }
+    // Use centralized auth storage clearing
+    clearAuthStorage();
 
     try {
       if (http?.defaults?.headers) {

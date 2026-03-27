@@ -1,8 +1,8 @@
 // Request types
 export interface CreateAddCartRequest {
-  customerId: string;  // UUID as string
-  productId: string;   // UUID as string
-  variantId: string;   // UUID as string - required by backend
+  customerId: string;  
+  productId: string;   
+  variantId: string;   
   quantity: number;
 }
 
@@ -16,7 +16,7 @@ export interface CartItemResponse {
   cartItemId: number;
   productId: string;
   productName: string;
-  productImage: string;
+  productImage?: string; // Optional vì API có thể không trả về
   productPrice: number;
   quantity: number;
   totalPrice: number;

@@ -28,7 +28,7 @@ import {
   lockCustomerAccount,
   unlockCustomerAccount,
   changeCustomerStatus,
-} from "../../../services/CustomerService";
+} from "../../../services/customerService";
 import type { Customer, AuditLogEntry, Order } from "../../../types/customer";
 
 export default function AdminCustomerDetailPage() {

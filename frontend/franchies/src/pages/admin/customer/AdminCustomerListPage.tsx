@@ -21,7 +21,7 @@ import {
   getAllCustomerProfiles,
   lockCustomerAccount,
   unlockCustomerAccount
-} from "../../../services/CustomerService";
+} from "../../../services/customerService";
 import {
   changeUserRole,
   deactivateUser,

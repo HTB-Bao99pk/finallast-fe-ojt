@@ -8,22 +8,48 @@ export const PRODUCT_URL = "/products/";
 export const POINTS_URL = "/points";
 
 //Payment URLs
-export const CART_URL = "/api/products/cart";
-export const CART_ADD_URL = "/api/products/cart/add";
-export const CART_ITEM_URL = "/api/products/cart/item";
-export const CART_ITEM_DELETE_URL = "/api/products/cart/item";
+// Cart Service - Using localhost:8180
+export const CART_BASE_URL = "http://localhost:8180";
+export const CART_URL = `${CART_BASE_URL}/api/products/cart`;
+export const CART_ADD_URL = `${CART_BASE_URL}/api/products/cart/add`;
+export const CART_ITEM_URL = `${CART_BASE_URL}/api/products/cart/item`;
+export const CART_ITEM_DELETE_URL = `${CART_BASE_URL}/api/products/cart/item`;
 
-export const INVOICE_URL = "/api/products/invoices";
-export const INVOICE_CREATE_URL = "/api/products/invoices/create";
-export const INVOICE_CHECKOUT_URL = "/api/products/invoices";
+export const INVOICE_BASE_URL = "http://localhost:8180";
+export const INVOICE_URL = `${INVOICE_BASE_URL}/api/products/invoices`;
+export const INVOICE_CREATE_URL = `${INVOICE_BASE_URL}/api/products/invoices/create`;
+export const INVOICE_CHECKOUT_URL = `${INVOICE_BASE_URL}/api/products/invoices`;
 
-export const PAYMENT_URL = "/api/payment";
-
-export const MOMO_URL = "/api/momo";
-export const MOMO_CREATE_URL = "/api/momo/create";
-export const MOMO_RETURN_URL = "/api/momo/return";
+export const PAYMENT_BASE_URL = "http://localhost:8180";
+export const PAYMENT_URL = `${PAYMENT_BASE_URL}/api/products/payment`;
+export const MOMO_URL = `${PAYMENT_BASE_URL}/api/products/momo`;
+export const MOMO_CREATE_URL = `${PAYMENT_BASE_URL}/api/products/momo/create`;
+export const MOMO_RETURN_URL = `${PAYMENT_BASE_URL}/api/products/momo/return`;
 
 export const NOTIFICATION_URL = "/api/notifications";
+
+// ============================================================
+// Notification Service APIs
+// ============================================================
+export const NOTIFICATION_BASE_URL = "/api/notification-service";
+
+// Templates
+export const NOTIFICATION_TEMPLATES_URL =
+  "/api/notification-service/templates";
+export const NOTIFICATION_TEMPLATE_BY_ID_URL = (id: number) =>
+  `/api/notification-service/templates/${id}`;
+
+// Logs
+export const NOTIFICATION_LOGS_URL =
+  "/api/notification-service/logs";
+export const NOTIFICATION_LOGS_STATS_URL =
+  "/api/notification-service/logs/statistics";
+export const NOTIFICATION_LOGS_BY_STATUS_URL =
+  "/api/notification-service/logs/by-status";
+export const NOTIFICATION_LOGS_BY_TYPE_URL =
+  "/api/notification-service/logs/by-type";
+export const NOTIFICATION_LOGS_BY_EMAIL_URL =
+  "/api/notification-service/logs/by-email";
 
 // Engagement Service - Promotion APIs
 export const PROMOTION_BASE_URL = `${API_ENDPOINT.ENGAGEMENT}/promotions`;
@@ -208,6 +234,9 @@ export const ADMIN_CUSTOMER_UNLOCK_URL = (userId: string) =>
 
 export const ADMIN_CUSTOMER_STATUS_URL = (userId: string) =>
   `/api/auth-service/admin/customers/${userId}/profile/status`;
+
+export const CUSTOMER_UPDATE_DETAILS_URL = (userId: string) =>
+  `/api/auth-service/public/internal/customers/${userId}/details`;
 
 // ============================================================
 // Supplier Service APIs (MERGED - NO DATA LOSS)
